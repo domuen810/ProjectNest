@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using ProjectNest.Domain.Brands;
+using ProjectNest.Domain.Malls;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Infrastructure.Persistence;
 
@@ -12,13 +14,26 @@ public static class StoreEndpoints
         app.MapGet("/api/stores", async (
             ProjectNestDbContext dbContext,
             CancellationToken cancellationToken) =>
-                await dbContext.Stores
-                    .AsNoTracking()
+                await (
+                    from store in dbContext.Stores.AsNoTracking()
+                    join brand in dbContext.Brands.AsNoTracking()
+                        on store.BrandId equals brand.Id
+                    join mall in dbContext.Malls.AsNoTracking()
+                        on store.MallId equals mall.Id
+                    select new StoreResponse(
+                        store.Id,
+                        store.BrandId,
+                        brand.Name,
+                        store.MallId,
+                        mall.Name,
+                        store.Status,
+                        store.CreatedAt,
+                        store.UpdatedAt))
                     .ToListAsync(cancellationToken))
             .WithName("GetStores")
             .WithSummary("Retrieve stores")
-            .WithDescription("Returns all stores.")
-            .Produces<List<Store>>(StatusCodes.Status200OK);
+            .WithDescription("Returns all stores with their associated Brand and Mall names.")
+            .Produces<List<StoreResponse>>(StatusCodes.Status200OK);
 
         app.MapPost("/api/stores", async Task<Results<Created<Store>, ValidationProblem>> (
             CreateStoreRequest request,
@@ -78,6 +93,17 @@ public static class StoreEndpoints
             [field] = [message]
         });
 }
+
+/// <summary>Store details and associated Brand and Mall names returned by the API.</summary>
+public sealed record StoreResponse(
+    Guid Id,
+    Guid BrandId,
+    string BrandName,
+    Guid MallId,
+    string MallName,
+    StoreStatus Status,
+    DateTime CreatedAt,
+    DateTime UpdatedAt);
 
 /// <summary>Request data for creating a Store.</summary>
 public sealed record CreateStoreRequest(
