@@ -63,8 +63,8 @@ The system is organised around business areas including Projects, Surveys, Drawi
 - .NET 10
 - ASP.NET Core Web API
 - OpenAPI
-- Entity Framework Core — planned
-- PostgreSQL — planned
+- Entity Framework Core
+- PostgreSQL
 
 ### Frontend
 
@@ -76,7 +76,7 @@ The system is organised around business areas including Projects, Surveys, Drawi
 
 - Git and GitHub
 - Feature branch and Pull Request workflow
-- Automated testing — planned
+- Automated Domain and Identity testing
 - GitHub Actions CI/CD — planned
 - Cloud deployment — planned
 
@@ -116,23 +116,18 @@ Detailed project documentation is maintained in the `docs` directory:
 
 ## Development Status
 
-Completed:
+Implemented:
 
-- Business workflow analysis
-- Requirements and MVP definition
-- Architecture design
-- Domain and logical data modelling
-- Backend solution and project structure
-- Initial dependency boundaries
-- ASP.NET Core API foundation
-- React + TypeScript frontend scaffold with Vite
+- ASP.NET Core Identity cookie authentication and role-based API authorization
+- Fixed SystemRole and JobPosition catalogs, user administration API, and administrator UI
+- Interactive one-time first-administrator CLI; it requires the Identity database schema to exist
+- Identity EF Core migration generated but not applied
+- Existing Project and Store API slices, frontend pages, and Domain tests
 
-Next:
+Still in progress:
 
-- Database foundation with Entity Framework Core and PostgreSQL
-- Initial domain implementation
-- API use cases
-- Automated testing
+- Remaining Site Survey, Drawing, Production, and Brands/Malls vertical slices
+- End-to-end tests across the frontend, API, and PostgreSQL
 - CI/CD and deployment
 
 ## Initial administrator
