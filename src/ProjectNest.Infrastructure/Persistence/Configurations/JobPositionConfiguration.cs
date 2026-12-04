@@ -13,5 +13,6 @@ public sealed class JobPositionConfiguration : IEntityTypeConfiguration<JobPosit
 
         builder.Property(position => position.Code).IsRequired();
         builder.Property(position => position.Name).IsRequired();
+        builder.HasIndex(position => position.Code).IsUnique();
     }
 }

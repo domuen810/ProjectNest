@@ -100,6 +100,12 @@ The following areas are outside the initial MVP:
 * Job Position is distinct from System Role. The MVP uses simple role-based access control (RBAC).
 * SystemRole is a predefined catalog; users cannot create roles. A User may have multiple SystemRoles, and User-SystemRole is many-to-many.
 * JobPosition is a separate predefined catalog. Every User has exactly one required JobPosition; it does not itself grant permissions.
+* The fixed SystemRole catalog contains `ADMIN`, `MANAGER`, and `STAFF`, centrally defined in `src/ProjectNest.Domain/Identity/SystemRoleCatalog.cs`.
+* `ADMIN` may perform all business operations and manage users, SystemRole assignments, JobPosition assignments, and Brands/Malls. ADMIN is not restricted by project ownership.
+* `MANAGER` may manage all Projects, surveys, drawings, production, and Brands/Malls, but may not manage users or SystemRole assignments.
+* `STAFF` may view Projects and reference data, and may operate on survey, drawing, and production records only for projects assigned to that user.
+* The fixed JobPosition catalog contains `DESIGN_MANAGER`, `DESIGNER`, `ENGINEER_MANAGER`, `ENGINEER`, and `QC_INSPECTOR`. SystemRole and JobPosition assignments are independent.
+* The first administrator is created through a one-time interactive CLI that collects name, email, password, and one JobPosition, assigns ADMIN automatically, and refuses to initialize when an administrator already exists. It must not use a default or hard-coded password.
 * Key operational history records Project status changes, responsible Designer assignment changes, DrawingRevision updates, and ProductionStageProgress changes.
 * Project assignment history records ProjectId, DesignerUserId, AssignedAt, EndedAt and AssignedByUserId; Project.ResponsibleDesignerId continues to identify the current responsible Designer.
 * ProductionProgressHistory records ProductionStageProgressId, PreviousStatus, NewStatus, ChangedAt and ChangedByUserId. ProductionStageProgress retains the current status; ReworkRecord remains a separate rework history.

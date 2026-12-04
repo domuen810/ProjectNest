@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using ProjectNest.Domain.Identity;
 using ProjectNest.Domain.Projects;
 using ProjectNest.Infrastructure.Persistence;
 
@@ -15,6 +17,7 @@ public static class ProjectEndpoints
                 await dbContext.Projects
                     .AsNoTracking()
                     .ToListAsync(cancellationToken))
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
             .WithName("GetProjects")
             .WithSummary("Retrieve projects")
             .WithDescription("Returns all projects.")
@@ -33,6 +36,7 @@ public static class ProjectEndpoints
                 ? TypedResults.NotFound()
                 : TypedResults.Ok(project);
         })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
             .WithName("GetProjectById")
             .WithSummary("Retrieve a project")
             .WithDescription("Returns a project by ID.")
@@ -41,6 +45,7 @@ public static class ProjectEndpoints
 
         app.MapPost("/api/projects", async Task<Results<Created<Project>, ValidationProblem>> (
             CreateProjectRequest request,
+            ClaimsPrincipal principal,
             ProjectNestDbContext dbContext,
             CancellationToken cancellationToken) =>
         {
@@ -55,7 +60,7 @@ public static class ProjectEndpoints
                     request.OpeningDate,
                     request.BrandNameSnapshot,
                     request.MallNameSnapshot,
-                    request.CreatedByUserId,
+                    Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!),
                     request.BrandPaymentPercentage,
                     request.MallPaymentPercentage,
                     request.MallContactName,
@@ -97,15 +102,15 @@ public static class ProjectEndpoints
                 validationErrors["storeId"] = ["Store does not exist."];
             }
 
-            if (!await dbContext.Users.AnyAsync(
-                    user => user.Id == request.CreatedByUserId,
+            if (!await dbContext.ProjectUsers.AnyAsync(
+                    user => user.Id == project.CreatedByUserId,
                     cancellationToken))
             {
-                validationErrors["createdByUserId"] = ["Created by user does not exist."];
+                validationErrors["createdByUserId"] = ["The authenticated user does not exist."];
             }
 
             if (request.ResponsibleDesignerId.HasValue &&
-                !await dbContext.Users.AnyAsync(
+                !await dbContext.ProjectUsers.AnyAsync(
                     user => user.Id == request.ResponsibleDesignerId.Value,
                     cancellationToken))
             {
@@ -122,6 +127,7 @@ public static class ProjectEndpoints
 
             return TypedResults.Created("/api/projects", project);
         })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
             .WithName("CreateProject")
             .WithSummary("Create a project")
             .WithDescription("Creates a project for an existing store.")
@@ -145,7 +151,6 @@ public sealed record CreateProjectRequest(
     DateOnly OpeningDate,
     string BrandNameSnapshot,
     string MallNameSnapshot,
-    Guid CreatedByUserId,
     decimal BrandPaymentPercentage,
     decimal MallPaymentPercentage,
     string? MallContactName = null,

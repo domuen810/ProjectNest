@@ -6,6 +6,7 @@
     <Project Path="src/ProjectNest.Infrastructure/ProjectNest.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ProjectNest.Api.Tests/ProjectNest.Api.Tests.csproj" />
     <Project Path="tests/ProjectNest.Domain.Tests/ProjectNest.Domain.Tests.csproj" />
   </Folder>
 </Solution>

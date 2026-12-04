@@ -4,6 +4,7 @@ using ProjectNest.Domain.Brands;
 using ProjectNest.Domain.Malls;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Infrastructure.Persistence;
+using ProjectNest.Domain.Identity;
 
 namespace ProjectNest.Api.Endpoints;
 
@@ -30,6 +31,7 @@ public static class StoreEndpoints
                         store.CreatedAt,
                         store.UpdatedAt))
                     .ToListAsync(cancellationToken))
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewDirectory)
             .WithName("GetStores")
             .WithSummary("Retrieve stores")
             .WithDescription("Returns all stores with their associated Brand and Mall names.")
@@ -80,6 +82,7 @@ public static class StoreEndpoints
 
             return TypedResults.Created("/api/stores", store);
         })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory)
             .WithName("CreateStore")
             .WithSummary("Create a store")
             .WithDescription("Creates a store for an existing brand and mall.")

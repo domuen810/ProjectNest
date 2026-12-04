@@ -13,6 +13,18 @@ public sealed class SystemRole
         Id = Guid.NewGuid();
     }
 
+    internal SystemRole(Guid id, string code, string name)
+    {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Role ID is required.", nameof(id));
+        }
+
+        Id = id;
+        Code = RequiredText(code, nameof(code));
+        Name = RequiredText(name, nameof(name));
+    }
+
     private static string RequiredText(string? value, string parameterName)
     {
         if (string.IsNullOrWhiteSpace(value))

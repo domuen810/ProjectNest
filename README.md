@@ -134,3 +134,13 @@ Next:
 - API use cases
 - Automated testing
 - CI/CD and deployment
+
+## Initial administrator
+
+After an authorized operator has applied the Identity database migration, run:
+
+```sh
+dotnet run --project src/ProjectNest.Api/ProjectNest.Api.csproj -- identity:init-admin
+```
+
+The command interactively prompts for the administrator's name, email, JobPosition, and password. Password input is hidden and must be entered twice. The command refuses to initialize when an administrator already exists. Applying database migrations requires separate explicit approval.
