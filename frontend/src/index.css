@@ -1462,6 +1462,380 @@ code {
   padding-bottom: 14px;
 }
 
+.lifecycle-panel {
+  overflow: hidden;
+}
+
+.lifecycle-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lifecycle-heading h2 {
+  margin: 0;
+  color: #2a3c34;
+  font-size: 1rem;
+}
+
+.lifecycle-hint {
+  margin: 0;
+  color: #849189;
+  font-size: 0.7rem;
+}
+
+.lifecycle-list {
+  margin: 0;
+  padding: 18px 22px 10px;
+  list-style: none;
+}
+
+.lifecycle-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 13px;
+}
+
+.lifecycle-item:not(:last-child)::before {
+  position: absolute;
+  top: 31px;
+  bottom: 0;
+  left: 14px;
+  width: 1px;
+  background: #dce5df;
+  content: "";
+}
+
+.lifecycle-marker {
+  z-index: 1;
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid #bdc9c1;
+  border-radius: 50%;
+  background: #fff;
+  color: #748179;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.lifecycle-item--completed .lifecycle-marker {
+  border-color: #377c58;
+  background: #377c58;
+  color: #fff;
+}
+
+.lifecycle-item--inprogress .lifecycle-marker {
+  border: 2px solid #377c58;
+  color: #2d714e;
+}
+
+.lifecycle-item--blocked .lifecycle-marker {
+  border-color: #b94d48;
+  background: #b94d48;
+  color: #fff;
+}
+
+.lifecycle-item--planned .lifecycle-marker {
+  border-style: dashed;
+  border-color: #c9b57f;
+  background: #fcf8ef;
+  color: #8d7743;
+  font-size: 1rem;
+}
+
+.lifecycle-content {
+  min-width: 0;
+}
+
+.lifecycle-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 45px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 11px;
+  border: 1px solid #e6ece8;
+  border-radius: 8px;
+  background: #fff;
+  color: #394c42;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.lifecycle-trigger:hover,
+.lifecycle-trigger:focus-visible {
+  border-color: #b9d1c0;
+  background: #f8fbf8;
+}
+
+.lifecycle-trigger:focus-visible {
+  outline: 2px solid #6b9b7a;
+  outline-offset: 2px;
+}
+
+.lifecycle-item--planned .lifecycle-trigger {
+  border-style: dashed;
+  border-color: #e9dfc6;
+  background: #fdfbf6;
+}
+
+.lifecycle-summary,
+.lifecycle-trigger-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.lifecycle-summary {
+  flex-wrap: wrap;
+}
+
+.lifecycle-summary strong {
+  color: #354a3e;
+  font-size: 0.76rem;
+}
+
+.lifecycle-date {
+  color: #849189;
+  font-size: 0.67rem;
+}
+
+.lifecycle-trigger-meta {
+  flex: 0 0 auto;
+}
+
+.lifecycle-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef1ef;
+  color: #64716a;
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lifecycle-status--completed {
+  background: #e7f2e9;
+  color: #34704d;
+}
+
+.lifecycle-status--inprogress {
+  background: #e9f0f7;
+  color: #436b8d;
+}
+
+.lifecycle-status--blocked {
+  background: #f9e9e7;
+  color: #a33e39;
+}
+
+.lifecycle-status--planned {
+  background: #f7f0df;
+  color: #806b3e;
+}
+
+.lifecycle-chevron {
+  width: 20px;
+  color: #7d8c82;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.lifecycle-details {
+  margin-top: 7px;
+  padding: 15px 16px;
+  border: 1px solid #e8eee9;
+  border-radius: 8px;
+  background: #fbfcfb;
+}
+
+.lifecycle-detail-list {
+  padding: 0;
+}
+
+.lifecycle-record-list {
+  display: grid;
+  gap: 12px;
+}
+
+.timeline-record {
+  padding: 13px;
+  border: 1px solid #e6ece8;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.timeline-record-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.timeline-record-heading h3,
+.timeline-record-heading h4 {
+  margin: 0;
+  color: #3b5044;
+  font-size: 0.75rem;
+}
+
+.timeline-record-heading p {
+  margin: 4px 0 0;
+  color: #849189;
+  font-size: 0.66rem;
+}
+
+.timeline-record-status {
+  flex: 0 0 auto;
+  color: #62736a;
+  font-size: 0.64rem;
+  font-weight: 700;
+}
+
+.timeline-file-group {
+  margin-top: 13px;
+}
+
+.timeline-file-group h4 {
+  margin: 0 0 7px;
+  color: #718078;
+  font-size: 0.66rem;
+}
+
+.timeline-file-list,
+.timeline-person-list,
+.timeline-workshop-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-file {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid #edf1ee;
+  border-radius: 6px;
+  background: #fff;
+  color: #64736a;
+  font-size: 0.64rem;
+}
+
+.timeline-file strong {
+  color: #3e5548;
+  overflow-wrap: anywhere;
+}
+
+.timeline-file time {
+  color: #89968f;
+}
+
+.timeline-file-category {
+  color: #718078;
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.timeline-person-list li,
+.timeline-workshop-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f1f5f2;
+  color: #63736a;
+  font-size: 0.64rem;
+}
+
+.timeline-person-list strong,
+.timeline-workshop-list strong {
+  color: #40564a;
+}
+
+.timeline-nested-records {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.timeline-nested-record {
+  padding: 12px;
+  border-left: 2px solid #d6e5d9;
+  background: #f8faf8;
+}
+
+.timeline-substages {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+
+.timeline-substage {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: #52645a;
+  font-size: 0.67rem;
+}
+
+.timeline-substage-mark {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #b9c5bd;
+  border-radius: 50%;
+}
+
+.timeline-substage-mark.is-complete {
+  border-color: #377c58;
+  background: #377c58;
+}
+
+.timeline-empty {
+  margin: 0;
+  color: #839087;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+
+.timeline-planned-details {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  color: #766849;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+
+.timeline-planned-details p {
+  margin: 0;
+}
+
+.timeline-unavailable-label {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f7f0df;
+  color: #806b3e;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
 .detail-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

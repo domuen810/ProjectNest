@@ -26,3 +26,8 @@ dist/
 # Test / coverage output
 coverage/
 TestResults/
+
+# Docs
+docs/project-structure-guide.md
+docs/technology-stack-inventory.md
+.github/copilot-instructions.md

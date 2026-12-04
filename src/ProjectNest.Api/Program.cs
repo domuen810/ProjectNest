@@ -7,9 +7,11 @@ using ProjectNest.Api.Authorization;
 using ProjectNest.Api.Endpoints;
 using ProjectNest.Api.Middleware;
 using ProjectNest.Application.Identity;
+using ProjectNest.Application.Projects;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Infrastructure.Identity;
 using ProjectNest.Infrastructure.Persistence;
+using ProjectNest.Infrastructure.Projects;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +80,8 @@ builder.Services.AddScoped<IIdentityManagementService>(
 builder.Services.AddScoped<IAdminBootstrapService>(
     services => services.GetRequiredService<IdentityManagementService>());
 builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticationService>();
+builder.Services.AddScoped<IProjectLifecycleTimelineRepository, EfProjectLifecycleTimelineRepository>();
+builder.Services.AddScoped<IProjectLifecycleTimelineService, ProjectLifecycleTimelineService>();
 
 var app = builder.Build();
 
@@ -135,6 +139,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapStoreEndpoints();
 app.MapProjectEndpoints();
+app.MapProjectLifecycleTimelineEndpoints();
 app.MapIdentityEndpoints();
 
 app.Run();
