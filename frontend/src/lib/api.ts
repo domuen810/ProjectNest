@@ -4,9 +4,11 @@ import type {
   CreateStoreRequest,
   IdentityUser,
   JobPosition,
+  ProjectLifecycleTimeline,
   Project,
   Store,
   SystemRole,
+  TimelineStoredFile,
   UpdateIdentityUserRequest,
 } from '../types'
 
@@ -55,6 +57,173 @@ function parseProject(value: unknown): Project {
   }
 
   return value
+}
+
+function isTimelineStatus(value: unknown): value is ProjectLifecycleTimeline['surveyStatus'] {
+  return (
+    value === 'NotStarted' ||
+    value === 'InProgress' ||
+    value === 'Completed' ||
+    value === 'Blocked'
+  )
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isArrayOf<T>(
+  value: unknown,
+  guard: (item: unknown) => item is T,
+): value is T[] {
+  return Array.isArray(value) && value.every(guard)
+}
+
+function isTimelineFile(value: unknown): value is TimelineStoredFile {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.originalFileName === 'string' &&
+    typeof value.contentType === 'string' &&
+    typeof value.fileSize === 'number' &&
+    typeof value.uploadedAt === 'string'
+  )
+}
+
+function isSurveyVisitFile(
+  value: unknown,
+): value is ProjectLifecycleTimeline['surveyWorkOrders'][number]['visits'][number]['files'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.category === 'string' &&
+    isTimelineFile(value.file)
+  )
+}
+
+function isSurveyVisit(
+  value: unknown,
+): value is ProjectLifecycleTimeline['surveyWorkOrders'][number]['visits'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.status === 'string' &&
+    typeof value.plannedDate === 'string' &&
+    isNullableString(value.actualVisitDate) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    isNullableString(value.findings) &&
+    isNullableString(value.notes) &&
+    isNullableString(value.confirmedAt) &&
+    isNullableString(value.confirmedByDesignerName) &&
+    isArrayOf(value.personnel, (person): person is { name: string; phone: string } =>
+      isRecord(person) &&
+      typeof person.name === 'string' &&
+      typeof person.phone === 'string') &&
+    isArrayOf(value.files, isSurveyVisitFile) &&
+    (value.visitReportFile === null || isTimelineFile(value.visitReportFile))
+  )
+}
+
+function isSurveyWorkOrder(
+  value: unknown,
+): value is ProjectLifecycleTimeline['surveyWorkOrders'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.surveyType === 'string' &&
+    typeof value.status === 'string' &&
+    isNullableString(value.plannedSurveyDate) &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    isNullableString(value.notes) &&
+    (value.finalSurveyReportFile === null || isTimelineFile(value.finalSurveyReportFile)) &&
+    isArrayOf(value.visits, isSurveyVisit)
+  )
+}
+
+function isDrawingRevisionFile(
+  value: unknown,
+): value is ProjectLifecycleTimeline['drawingRevisions'][number]['files'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.fileRole === 'string' &&
+    isTimelineFile(value.file)
+  )
+}
+
+function isDrawingRevision(
+  value: unknown,
+): value is ProjectLifecycleTimeline['drawingRevisions'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.stage === 'string' &&
+    typeof value.revisionNumber === 'string' &&
+    typeof value.isCurrent === 'boolean' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.changeScope === 'string' &&
+    typeof value.changeReason === 'string' &&
+    isNullableString(value.changeSummary) &&
+    isNullableString(value.feedbackOrChangeRequest) &&
+    isNullableString(value.affectedPagesOrAreas) &&
+    isArrayOf(value.files, isDrawingRevisionFile)
+  )
+}
+
+function isProductionWorkshopProgress(
+  value: unknown,
+): value is ProjectLifecycleTimeline['productionOrders'][number]['workshopProgress'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.workshopName === 'string' &&
+    typeof value.status === 'string' &&
+    isNullableString(value.lastChangedAt) &&
+    isNullableString(value.lastChangedByName)
+  )
+}
+
+function isProductionOrder(
+  value: unknown,
+): value is ProjectLifecycleTimeline['productionOrders'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.orderNumber === 'string' &&
+    typeof value.scope === 'string' &&
+    typeof value.status === 'string' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string' &&
+    isNullableString(value.currentDrawingRevisionNumber) &&
+    isArrayOf(value.workshopProgress, isProductionWorkshopProgress)
+  )
+}
+
+function parseProjectLifecycleTimeline(value: unknown): ProjectLifecycleTimeline {
+  if (
+    !isRecord(value) ||
+    typeof value.projectCreatedAt !== 'string' ||
+    (value.responsibleDesignerName !== null &&
+      typeof value.responsibleDesignerName !== 'string') ||
+    !isTimelineStatus(value.surveyStatus) ||
+    !isTimelineStatus(value.designStatus) ||
+    !isTimelineStatus(value.productionStatus) ||
+    !isArrayOf(value.surveyWorkOrders, isSurveyWorkOrder) ||
+    !isArrayOf(value.drawingRevisions, isDrawingRevision) ||
+    !isArrayOf(value.productionOrders, isProductionOrder)
+  ) {
+    throw new Error('The project timeline API returned an invalid response.')
+  }
+
+  return {
+    projectCreatedAt: value.projectCreatedAt,
+    responsibleDesignerName: value.responsibleDesignerName,
+    surveyStatus: value.surveyStatus,
+    designStatus: value.designStatus,
+    productionStatus: value.productionStatus,
+    surveyWorkOrders: value.surveyWorkOrders,
+    drawingRevisions: value.drawingRevisions,
+    productionOrders: value.productionOrders,
+  }
 }
 
 export function parseProjects(value: unknown): Project[] {
@@ -109,6 +278,15 @@ export async function fetchProject(
   signal?: AbortSignal,
 ): Promise<Project> {
   return parseProject(await getJson(`/projects/${projectId}`, signal))
+}
+
+export async function fetchProjectLifecycleTimeline(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<ProjectLifecycleTimeline> {
+  return parseProjectLifecycleTimeline(
+    await getJson(`/projects/${projectId}/timeline`, signal),
+  )
 }
 
 export async function fetchStores(signal?: AbortSignal): Promise<Store[]> {

@@ -47,6 +47,102 @@ export type Project = {
   updatedAt?: string
 }
 
+export type TimelineStageStatus =
+  | 'NotStarted'
+  | 'InProgress'
+  | 'Completed'
+  | 'Blocked'
+  | 'Planned'
+
+export type TimelineStoredFile = {
+  id: string
+  originalFileName: string
+  contentType: string
+  fileSize: number
+  uploadedAt: string
+}
+
+export type SurveyVisitFile = {
+  category: string
+  file: TimelineStoredFile
+}
+
+export type SurveyVisit = {
+  id: string
+  status: string
+  plannedDate: string
+  actualVisitDate: string | null
+  createdAt: string
+  updatedAt: string
+  findings: string | null
+  notes: string | null
+  confirmedAt: string | null
+  confirmedByDesignerName: string | null
+  personnel: { name: string; phone: string }[]
+  files: SurveyVisitFile[]
+  visitReportFile: TimelineStoredFile | null
+}
+
+export type SurveyWorkOrder = {
+  id: string
+  surveyType: string
+  status: string
+  plannedSurveyDate: string | null
+  createdAt: string
+  updatedAt: string
+  notes: string | null
+  finalSurveyReportFile: TimelineStoredFile | null
+  visits: SurveyVisit[]
+}
+
+export type DrawingRevisionFile = {
+  fileRole: string
+  file: TimelineStoredFile
+}
+
+export type DrawingRevision = {
+  id: string
+  stage: string
+  revisionNumber: string
+  isCurrent: boolean
+  createdAt: string
+  changeScope: string
+  changeReason: string
+  changeSummary: string | null
+  feedbackOrChangeRequest: string | null
+  affectedPagesOrAreas: string | null
+  files: DrawingRevisionFile[]
+}
+
+export type ProductionWorkshopProgress = {
+  workshopName: string
+  status: string
+  lastChangedAt: string | null
+  lastChangedByName: string | null
+}
+
+export type ProductionOrder = {
+  id: string
+  orderNumber: string
+  scope: string
+  status: string
+  createdAt: string
+  updatedAt: string
+  currentDrawingRevisionNumber: string | null
+  workshopProgress: ProductionWorkshopProgress[]
+}
+
+export type ProjectLifecycleTimeline = {
+  projectCreatedAt: string
+  responsibleDesignerName: string | null
+  surveyStatus: Exclude<TimelineStageStatus, 'Planned'>
+  designStatus: Exclude<TimelineStageStatus, 'Planned'>
+  productionStatus: Exclude<TimelineStageStatus, 'Planned'>
+  surveyWorkOrders: SurveyWorkOrder[]
+  drawingRevisions: DrawingRevision[]
+  productionOrders: ProductionOrder[]
+}
+
 export type CreateStoreRequest = {
   brandId: string
   mallId: string

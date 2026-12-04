@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHeading from '../../components/PageHeading'
 import StatusBadge from '../../components/StatusBadge'
-import { fetchProject, getErrorMessage } from '../../lib/api'
+import ProjectLifecycleTimeline from './ProjectLifecycleTimeline'
+import { fetchProject, fetchProjectLifecycleTimeline, getErrorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
-import type { Project } from '../../types'
+import type { Project, ProjectLifecycleTimeline as ProjectLifecycleTimelineData } from '../../types'
 
 const natures = ['New', 'Renovation']
 const categories = ['Permanent counter', 'Independent beauty room']
@@ -23,11 +24,21 @@ function Detail({ label, value }: { label: string; value: string | number | null
 export default function ProjectDetailPage() {
   const { projectId = '' } = useParams()
   const [project, setProject] = useState<Project | null>(null)
+  const [timeline, setTimeline] = useState<ProjectLifecycleTimelineData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [timelineError, setTimelineError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isTimelineLoading, setIsTimelineLoading] = useState(true)
 
   useEffect(() => {
     const controller = new AbortController()
+    setProject(null)
+    setTimeline(null)
+    setError(null)
+    setTimelineError(null)
+    setIsLoading(true)
+    setIsTimelineLoading(true)
+
     async function loadProject() {
       try {
         setProject(await fetchProject(projectId, controller.signal))
@@ -38,7 +49,18 @@ export default function ProjectDetailPage() {
       }
     }
 
+    async function loadTimeline() {
+      try {
+        setTimeline(await fetchProjectLifecycleTimeline(projectId, controller.signal))
+      } catch (loadError: unknown) {
+        if (!controller.signal.aborted) setTimelineError(getErrorMessage(loadError))
+      } finally {
+        if (!controller.signal.aborted) setIsTimelineLoading(false)
+      }
+    }
+
     void loadProject()
+    void loadTimeline()
     return () => controller.abort()
   }, [projectId])
 
@@ -76,6 +98,21 @@ export default function ProjectDetailPage() {
             </div>
             <StatusBadge kind="project" value={project.status} />
           </section>
+
+          {isTimelineLoading && (
+            <section className="panel lifecycle-panel" aria-live="polite">
+              <div className="state-block">Loading project lifecycle data…</div>
+            </section>
+          )}
+          {timelineError && (
+            <div className="alert alert-error" role="alert">
+              <strong>Project lifecycle data could not be loaded</strong>
+              <p>{timelineError}</p>
+            </div>
+          )}
+          {timeline && (
+            <ProjectLifecycleTimeline project={project} timeline={timeline} />
+          )}
 
           <div className="detail-grid">
             <section className="panel detail-panel">
@@ -151,7 +188,7 @@ export default function ProjectDetailPage() {
             </section>
           </div>
           <div className="info-banner">
-            Surveys, drawing revisions, production orders and operational history are part of the project record. Their API workflows are not available in the current frontend.
+            Timeline progress uses persisted survey, drawing and production records. Their create and edit workflows, as well as file upload and download, are not available in the current API.
           </div>
         </>
       )}
