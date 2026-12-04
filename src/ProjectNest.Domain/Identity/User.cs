@@ -32,6 +32,24 @@ public class User
         UpdatedAt = CreatedAt;
     }
 
+    public void ChangeName(string name)
+    {
+        var cleanName = RequiredText(name, nameof(name));
+        if (string.Equals(Name, cleanName, StringComparison.Ordinal)) return;
+
+        Name = cleanName;
+        Touch();
+    }
+
+    public void ChangeEmail(string email)
+    {
+        var cleanEmail = RequiredText(email, nameof(email));
+        if (string.Equals(Email, cleanEmail, StringComparison.Ordinal)) return;
+
+        Email = cleanEmail;
+        Touch();
+    }
+
     public void ChangeJobPosition(JobPosition jobPosition)
     {
         ArgumentNullException.ThrowIfNull(jobPosition);

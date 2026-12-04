@@ -13,5 +13,6 @@ public sealed class SystemRoleConfiguration : IEntityTypeConfiguration<SystemRol
 
         builder.Property(role => role.Code).IsRequired();
         builder.Property(role => role.Name).IsRequired();
+        builder.HasIndex(role => role.Code).IsUnique();
     }
 }

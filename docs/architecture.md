@@ -99,6 +99,10 @@ The initial access model follows these principles:
 - Users must be authenticated before accessing protected project information.
 - SystemRole-based access control restricts actions. The SystemRole catalog is predefined and users cannot create roles; a User may hold multiple SystemRoles.
 - Each User has exactly one required JobPosition from its separate predefined catalog. Job Position is business information and does not itself grant permissions.
+- `ADMIN` may perform all business operations and manage users, SystemRole and JobPosition assignments, and Brands/Malls; ADMIN is not restricted by project ownership.
+- `MANAGER` may manage all Projects, surveys, drawings, production, and Brands/Malls, but cannot manage users or SystemRole assignments.
+- `STAFF` may view Projects and reference data and may operate survey, drawing, and production records only for projects assigned to that user.
+- Only an interactive, one-time CLI initializes the first administrator. It prompts for name, email, password, and one fixed JobPosition, assigns ADMIN automatically, and refuses repeat initialization.
 - Users should only be given the permissions required for their role.
 - Sensitive configuration and secrets must not be stored directly in source code.
 - Access to project files must be controlled through the application rather than exposed publicly.

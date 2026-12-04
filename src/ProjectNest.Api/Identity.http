@@ -1,0 +1,59 @@
+@baseUrl = http://localhost:5105
+
+### Sign in
+# Replace the values with the first admin created by the identity:init-admin CLI.
+# VS Code REST Client retains the session cookie from this response.
+POST {{baseUrl}}/api/identity/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Get the current user
+GET {{baseUrl}}/api/identity/me
+
+### List users (ADMIN)
+GET {{baseUrl}}/api/identity/users
+
+### Create a user (ADMIN)
+# The password must satisfy the configured ASP.NET Core Identity password policy.
+# @name createUser
+POST {{baseUrl}}/api/identity/users
+Content-Type: application/json
+
+{
+  "name": "ProjectNest User",
+  "email": "user@example.test",
+  "password": "{{initialPassword}}",
+  "jobPositionCode": "DESIGNER",
+  "systemRoleCodes": ["STAFF"]
+}
+
+### Get a user (ADMIN)
+GET {{baseUrl}}/api/identity/users/{{createUser.response.body.$.id}}
+
+### Update a user (ADMIN)
+PUT {{baseUrl}}/api/identity/users/{{createUser.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "name": "ProjectNest User",
+  "email": "user@example.test",
+  "jobPositionCode": "DESIGNER",
+  "isActive": true,
+  "systemRoleCodes": ["STAFF"]
+}
+
+### Get an unknown user (404)
+GET {{baseUrl}}/api/identity/users/00000000-0000-0000-0000-000000000000
+
+### List fixed SystemRoles (ADMIN)
+GET {{baseUrl}}/api/identity/roles
+
+### List fixed JobPositions (ADMIN)
+GET {{baseUrl}}/api/identity/job-positions
+
+### Sign out
+POST {{baseUrl}}/api/identity/logout

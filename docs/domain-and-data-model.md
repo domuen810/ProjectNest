@@ -1321,7 +1321,7 @@ ProductionStageStatus
 
 ```
 
-`SystemRole` and `JobPosition` are predefined reference catalogs, not Domain enums. Their exact catalog entries are not specified here. Every User has one required JobPosition and may have multiple SystemRoles.
+`SystemRole` and `JobPosition` are predefined reference catalogs, not Domain enums. The fixed SystemRole codes are `ADMIN`, `MANAGER`, and `STAFF`; their definitions are centralized in `src/ProjectNest.Domain/Identity/SystemRoleCatalog.cs`. The fixed JobPosition codes are `DESIGN_MANAGER`, `DESIGNER`, `ENGINEER_MANAGER`, `ENGINEER`, and `QC_INSPECTOR`. Every User has one required JobPosition and may have multiple SystemRoles. The two assignments are independent.
 
 ## 9.2 Reference Data
 
