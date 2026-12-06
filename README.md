@@ -122,13 +122,32 @@ Implemented:
 - Fixed SystemRole and JobPosition catalogs, user administration API, and administrator UI
 - Interactive one-time first-administrator CLI; it requires the Identity database schema to exist
 - Identity EF Core migration generated but not applied
-- Existing Project and Store API slices, frontend pages, and Domain tests
+- Project and Store API slices and frontend pages
+- Site Survey work orders, visits, project-assignment authorization, Designer confirmation, and private file upload/download
 
 Still in progress:
 
-- Remaining Site Survey, Drawing, Production, and Brands/Malls vertical slices
+- Drawing, Production, and Brands/Malls vertical slices
 - End-to-end tests across the frontend, API, and PostgreSQL
 - CI/CD and deployment
+
+Survey file binaries use a private local file-system provider by default at
+`src/ProjectNest.Api/App_Data/stored-files`. Set `FileStorage__RootPath` to
+override this location. Files are served only through the authorized API;
+the local storage directory is excluded from Git.
+
+For local development testing only, an ADMIN can temporarily perform the
+responsible Designer's survey confirmation, final report upload and work order
+completion actions. This does not bypass required files or other business
+validation, and the actual administrator remains recorded as the actor. Enable
+the override explicitly and restart the API:
+
+```sh
+dotnet user-secrets set "Development:AllowAdminSurveyOverride" "true" --project src/ProjectNest.Api
+```
+
+Set the value to `false` to disable it. The override is off by default and is
+never honored outside the `Development` environment, regardless of the setting.
 
 ## Initial administrator
 

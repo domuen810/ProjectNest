@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatDate, formatDateTime } from '../../lib/format'
+import { downloadSurveyFile, getErrorMessage } from '../../lib/api'
 import type {
   DrawingRevision,
   Project,
@@ -47,16 +48,37 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
 function FileMetadata({
   file,
   category,
+  downloadable = false,
 }: {
   file: TimelineStoredFile
   category?: string
+  downloadable?: boolean
 }) {
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+
   return (
     <li className="timeline-file">
       {category && <span className="timeline-file-category">{category}</span>}
       <strong>{file.originalFileName}</strong>
       <span>{file.contentType} · {Math.ceil(file.fileSize / 1024)} KB</span>
       <time dateTime={file.uploadedAt}>Uploaded {formatDateTime(file.uploadedAt)}</time>
+      {downloadable && (
+        <>
+          <button
+            className="button button-secondary button-small"
+            onClick={() => {
+              setDownloadError(null)
+              void downloadSurveyFile(file.id, file.originalFileName).catch((error: unknown) =>
+                setDownloadError(getErrorMessage(error)),
+              )
+            }}
+            type="button"
+          >
+            Download
+          </button>
+          {downloadError && <span className="inline-error" role="alert">{downloadError}</span>}
+        </>
+      )}
     </li>
   )
 }
@@ -80,20 +102,21 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
         <article className="timeline-record" key={workOrder.id}>
           <div className="timeline-record-heading">
             <div>
-              <h3>{displayValue(workOrder.surveyType)}</h3>
+              <h3>Survey · #{String(workOrder.surveyNumber).padStart(3, '0')}</h3>
               <p>Created {formatDateTime(workOrder.createdAt)}</p>
             </div>
             <span className="timeline-record-status">{displayValue(workOrder.status)}</span>
           </div>
           <dl className="detail-list timeline-detail-list">
             <Detail label="Planned survey date" value={formatDate(workOrder.plannedSurveyDate)} />
+            <Detail label="Created by" value={workOrder.createdByName} />
             <Detail label="Notes" value={workOrder.notes} />
           </dl>
           {workOrder.finalSurveyReportFile && (
             <div className="timeline-file-group">
               <h4>Final survey report</h4>
               <ul className="timeline-file-list">
-                <FileMetadata file={workOrder.finalSurveyReportFile} />
+                <FileMetadata downloadable file={workOrder.finalSurveyReportFile} />
               </ul>
             </div>
           )}
@@ -103,7 +126,7 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
                 <section className="timeline-nested-record" key={visit.id}>
                   <div className="timeline-record-heading">
                     <div>
-                      <h4>Survey visit</h4>
+                      <h4>{displayValue(visit.surveyType)} visit</h4>
                       <p>
                         {visit.actualVisitDate
                           ? `Visited ${formatDate(visit.actualVisitDate)}`
@@ -112,9 +135,10 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
                     </div>
                     <span className="timeline-record-status">{displayValue(visit.status)}</span>
                   </div>
-                  {(visit.findings || visit.notes || visit.confirmedByDesignerName) && (
+                  {(visit.findings || visit.noResultReason || visit.notes || visit.confirmedByDesignerName) && (
                     <dl className="detail-list timeline-detail-list">
                       <Detail label="Findings" value={visit.findings} />
+                      <Detail label="No-result reason" value={visit.noResultReason} />
                       <Detail label="Visit notes" value={visit.notes} />
                       <Detail label="Confirmed by" value={visit.confirmedByDesignerName} />
                       <Detail label="Confirmed at" value={formatDateTime(visit.confirmedAt)} />
@@ -139,11 +163,14 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
                         {visit.files.map(({ category, file }) => (
                           <FileMetadata
                             category={displayValue(category)}
+                            downloadable
                             file={file}
                             key={file.id}
                           />
                         ))}
-                        {visit.visitReportFile && <FileMetadata file={visit.visitReportFile} />}
+                        {visit.visitReportFile && (
+                          <FileMetadata downloadable file={visit.visitReportFile} />
+                        )}
                       </ul>
                     </div>
                   )}
@@ -153,12 +180,7 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
           )}
         </article>
       ))}
-      {hasFiles && (
-        <p className="inline-note">
-          File metadata is shown from stored associations. Upload and download actions are not
-          available in the current API.
-        </p>
-      )}
+      {hasFiles && <p className="inline-note">Survey source files and reports can be downloaded here.</p>}
     </div>
   )
 }
@@ -190,8 +212,7 @@ function DrawingDetails({ revisions }: { revisions: DrawingRevision[] }) {
         ))}
       </div>
       <p className="inline-note">
-        Revision files are displayed from stored associations. Upload and download actions are not
-        available in the current API.
+        Drawing file uploads and downloads are not available in the current API.
       </p>
     </>
   )

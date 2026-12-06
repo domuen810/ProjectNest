@@ -28,22 +28,26 @@ const timeline: TimelineData = {
   surveyWorkOrders: [
     {
       id: 'survey-1',
+      surveyNumber: 1,
       surveyType: 'InitialSurvey',
       status: 'Completed',
       plannedSurveyDate: '2026-11-25',
       createdAt: '2026-11-21T08:00:00Z',
       updatedAt: '2026-11-27T08:00:00Z',
+      createdByName: null,
       notes: null,
       finalSurveyReportFile: null,
       visits: [
         {
           id: 'visit-1',
+          surveyType: 'InitialSurvey',
           status: 'Completed',
           plannedDate: '2026-11-25',
           actualVisitDate: '2026-11-26',
           createdAt: '2026-11-25T08:00:00Z',
           updatedAt: '2026-11-27T08:00:00Z',
           findings: null,
+          noResultReason: null,
           notes: null,
           confirmedAt: null,
           confirmedByDesignerName: null,
@@ -118,6 +122,8 @@ describe('ProjectLifecycleTimeline', () => {
     fireEvent.click(survey)
     const surveyDetails = screen.getByRole('region', { name: /Site Survey/ })
     expect(survey.getAttribute('aria-expanded')).toBe('true')
+    expect(within(surveyDetails).getByText(/Survey · #001/)).toBeTruthy()
+    expect(within(surveyDetails).getByText('Initial Survey visit')).toBeTruthy()
     expect(within(surveyDetails).getByText('survey-pack.pdf')).toBeTruthy()
 
     const design = screen.getByRole('button', { name: /Design/ })

@@ -61,10 +61,10 @@ Project
 └── 1 ───── 0..* ProductionOrder
 
 SurveyWorkOrder
-└── 1 ───── 0..* SurveyVisit
+└── 1 ───── 1..* SurveyVisit
 
 SurveyVisit
-├── 1 ───── 0..* SurveyPersonnel
+├── 1 ───── 1..* SurveyPersonnel
 └── 1 ───── 0..* SurveyVisitFile
 
 DrawingRevision
@@ -541,23 +541,18 @@ A `SurveyWorkOrder` represents one complete survey task.
 SurveyWorkOrder
 ├── Id
 ├── ProjectId
-├── SurveyType
+├── SurveyNumber
+├── SurveyType (legacy first-visit type)
 ├── Status
+├── StatusBeforePause?
 ├── PlannedSurveyDate?
 ├── Notes
 ├── FinalSurveyReportFileId?
 ├── CreatedAt
 ├── CreatedById
 ├── UpdatedAt
+├── Version
 └── UpdatedById
-```
-
-### SurveyType
-
-```text
-InitialSurvey
-ReMeasurement
-FollowUpSurvey
 ```
 
 ### SurveyWorkOrderStatus
@@ -565,6 +560,7 @@ FollowUpSurvey
 ```text
 Planned
 InProgress
+Paused
 Completed
 Cancelled
 ```
@@ -575,6 +571,8 @@ Relationship:
 Project 1 ───── 0..* SurveyWorkOrder
 ```
 
+`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project has at most one unfinished work order. The work order's existing `SurveyType` is retained as historical metadata; visit types determine the current workflow.
+
 ---
 
 ## 4.2 SurveyVisit
@@ -582,13 +580,14 @@ Project 1 ───── 0..* SurveyWorkOrder
 One SurveyWorkOrder may require multiple physical site visits.
 
 ```text
-SurveyWorkOrder 1 ───── 0..* SurveyVisit
+SurveyWorkOrder 1 ───── 1..* SurveyVisit
 ```
 
 ```text
 SurveyVisit
 ├── Id
 ├── SurveyWorkOrderId
+├── SurveyType
 ├── PlannedDate
 ├── ActualVisitDate?
 ├── Status
@@ -609,7 +608,9 @@ Planned
 InProgress
 ```
 
-Survey personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
+`SurveyType` is `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey`. A new work order starts with an Initial Survey visit and can have at most one non-cancelled Initial Survey visit.
+
+Each SurveyVisit requires a planned date and at least one survey person. Personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
 
 ---
 
@@ -618,7 +619,7 @@ Survey personnel may differ between visits. Each `SurveyPersonnel` record belong
 `SurveyPersonnel` records the people who took part in a particular visit. It is a value record owned by `SurveyVisit`, not an account or User assignment.
 
 ```text
-SurveyVisit 1 ───── 0..* SurveyPersonnel
+SurveyVisit 1 ───── 1..* SurveyPersonnel
 ```
 
 ```text
@@ -681,13 +682,29 @@ A separate SurveyVisitReport Entity is not required.
 
 ```text
 One SurveyWorkOrder
-→ may contain multiple SurveyVisits
+→ contains one or more SurveyVisits
+→ its first SurveyVisit is created with the work order
+→ has a number unique within its Project
+→ CreatedAt is system-generated; planned measurement dates belong to SurveyVisits
+
+One Project
+→ may have multiple historical work orders
+→ has at most one Planned, InProgress, or Paused work order
+
+Survey visits
+→ at most one visit may be Planned or InProgress at a time
+→ the current visit must be Completed or Cancelled before another visit is added
+→ completing a visit does not automatically complete the SurveyWorkOrder
+→ the responsible Designer submits the final report and explicitly completes the work order when no visit is Planned or InProgress
+→ cancelling a work order also cancels its unfinished visits
+→ a paused work order resumes to its previous Planned or InProgress status
 
 Survey personnel
+→ at least one person per visit
 → may differ between visits
 
-SurveyWorkOrder and SurveyVisit statuses
-→ Planned, InProgress, Completed, Cancelled
+SurveyWorkOrder statuses → Planned, InProgress, Paused, Completed, Cancelled
+SurveyVisit statuses → Planned, InProgress, Completed, Cancelled
 
 SurveyVisit without usable measurement results
 → NoResultReason is required when confirmed without a result
@@ -1268,6 +1285,7 @@ SurveyType
 SurveyWorkOrderStatus
 ├── Planned
 ├── InProgress
+├── Paused
 ├── Completed
 └── Cancelled
 
@@ -1470,8 +1488,11 @@ UpdatedAt           required
 ```text
 Id                          PK
 ProjectId                   FK → Projects
-SurveyType                  required (InitialSurvey, ReMeasurement, FollowUpSurvey)
-Status                      required (Planned, InProgress, Completed, Cancelled)
+SurveyNumber                required; unique within Project
+SurveyType                  required; historical first-visit type
+Status                      required (Planned, InProgress, Paused, Completed, Cancelled)
+StatusBeforePause           optional; required while Paused
+Version                     required; optimistic concurrency token for work order and visit changes
 PlannedSurveyDate           optional
 Notes                       optional
 FinalSurveyReportFileId     FK → StoredFiles, optional
@@ -1486,6 +1507,7 @@ UpdatedById                 FK → Users
 ```text
 Id                  PK
 SurveyWorkOrderId   FK → SurveyWorkOrders
+SurveyType          required (InitialSurvey, ReMeasurement, FollowUpSurvey)
 PlannedDate         required
 ActualVisitDate     optional
 Status              required (Planned, InProgress, Completed, Cancelled)
@@ -1733,9 +1755,13 @@ Cancelled Project
 
 ## 11.5 Survey Rules
 
-Both SurveyWorkOrder and SurveyVisit use `Planned`, `InProgress`, `Completed`, and `Cancelled`.
+SurveyWorkOrder uses `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancelled`. SurveyVisit does not have a `Paused` status.
 
 `ConfirmWithoutResult` requires a non-empty reason, retained as `NoResultReason`; this does not introduce an `Incomplete` status.
+
+Only the project's currently assigned responsible Designer can confirm a SurveyVisit. The visit records the confirming Designer and confirmation time. A work order is completed explicitly by that Designer after the final survey report is submitted and all visits are completed or cancelled.
+
+An Initial Survey visit requires at least one measurement or source file and a visit report before confirmation, including confirmation without a usable result. Files are optional for ReMeasurement and FollowUpSurvey visits.
 
 A cancelled SurveyVisit cannot subsequently be confirmed.
 
@@ -2299,9 +2325,9 @@ SystemRole 1 ───── 0..* UserSystemRole
 
 Project 1 ───── 0..* SurveyWorkOrder
 
-SurveyWorkOrder 1 ───── 0..* SurveyVisit
+SurveyWorkOrder 1 ───── 1..* SurveyVisit
 
-SurveyVisit 1 ───── 0..* SurveyPersonnel
+SurveyVisit 1 ───── 1..* SurveyPersonnel
 
 Project 1 ───── 0..* DrawingRevision
 

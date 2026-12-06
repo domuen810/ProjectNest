@@ -51,12 +51,13 @@ ProjectNest — Full Business Lifecycle
 │   ├── 4. Initial Site Survey Preparation
 │   │   ├── Designer reviews Mall drawings and available project information
 │   │   ├── Designer identifies missing or unclear information to verify on site
-│   │   ├── Team Manager Assistant creates Site Survey Work Order
+│   │   ├── Team Manager Assistant creates a Project-linked Site Survey Work Order with its first planned Survey Visit
 │   │   ├── Mall Contact is contacted to arrange survey
-│   │   └── Engineering coordinates Survey Personnel for the visit
+│   │   └── Engineering coordinates at least one Survey Person (name and phone) for the visit
 │   │
 │   ├── 5. Initial Site Survey
-│   │   ├── Initial Survey may require one or multiple Survey Visits
+│   │   ├── A Project has at most one unfinished, automatically numbered survey work order
+│   │   ├── Each work order starts with an Initial Survey Visit and may require re-measurement or follow-up visits
 │   │   │
 │   │   ├── Each Survey Visit records:
 │   │   │   ├── Visit Date
@@ -71,13 +72,19 @@ ProjectNest — Full Business Lifecycle
 │   │   │   │   └── Other Supporting Files
 │   │   │   └── Survey Visit Report
 │   │   │
-│   │   ├── Survey Work Order and Visit statuses: Planned, InProgress, Completed, Cancelled
+│   │   ├── Work Order statuses: Planned, InProgress, Paused, Completed, Cancelled
+│   │   ├── Visit statuses: Planned, InProgress, Completed, Cancelled
 │   │   ├── Survey Personnel may differ between Survey Visits
-│   │   ├── Additional Survey Visits arranged when required
-│   │   ├── Each Survey Visit Report retained
+│   │   ├── Only one Survey Visit may be planned or in progress at a time
+│   │   ├── Additional Survey Visits are arranged only after the current visit is completed or cancelled
+│   │   ├── Initial Survey confirmation requires a source file and a visit report; files for later visits are optional
+│   │   ├── Uploaded Survey Visit Reports retained
 │   │   │   └── Important site changes can be traced across visits
-│   │   ├── Initial Survey completed when required site information is complete
-│   │   ├── Designer prepares Final Survey Report
+│   │   ├── The current responsible Designer confirms each Survey Visit
+│   │   ├── Visit confirmation does not complete the Survey Work Order
+│   │   ├── Designer submits the Final Survey Report before explicitly completing the work order
+│   │   ├── The work order may be completed only when no visit is planned or in progress
+│   │   ├── A paused work order resumes to its prior status
 │   │   │   └── Final client-facing PDF retained
 │   │   └── Final Survey Report sent to Client
 │   │

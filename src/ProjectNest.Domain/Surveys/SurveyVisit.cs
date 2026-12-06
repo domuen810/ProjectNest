@@ -9,6 +9,7 @@ public class SurveyVisit
 
     public Guid Id { get; private set; }
     public Guid SurveyWorkOrderId { get; private set; }
+    public SurveyType SurveyType { get; private set; }
     public DateOnly PlannedDate { get; private set; }
     public DateOnly? ActualVisitDate { get; private set; }
     public SurveyVisitStatus Status { get; private set; }
@@ -27,7 +28,7 @@ public class SurveyVisit
     {
     }
 
-    public SurveyVisit(Guid surveyWorkOrderId, DateOnly plannedDate)
+    public SurveyVisit(Guid surveyWorkOrderId, DateOnly plannedDate, SurveyType surveyType = SurveyType.InitialSurvey)
     {
         if (surveyWorkOrderId == Guid.Empty)
         {
@@ -35,8 +36,14 @@ public class SurveyVisit
         }
 
         RequireDate(plannedDate, nameof(plannedDate));
+        if (!Enum.IsDefined(surveyType))
+        {
+            throw new ArgumentException("A valid survey type is required.", nameof(surveyType));
+        }
+
         Id = Guid.NewGuid();
         SurveyWorkOrderId = surveyWorkOrderId;
+        SurveyType = surveyType;
         PlannedDate = plannedDate;
         Status = SurveyVisitStatus.Planned;
         CreatedAt = DateTime.UtcNow;
@@ -86,21 +93,29 @@ public class SurveyVisit
         {
             throw new ArgumentException("Survey personnel cannot contain null entries.", nameof(surveyPersonnel));
         }
+        if (replacement.Count == 0)
+        {
+            throw new ArgumentException(
+                "At least one survey person is required for a visit.",
+                nameof(surveyPersonnel));
+        }
 
         personnel.Clear();
         personnel.AddRange(replacement);
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void AddFile(StoredFile file, SurveyFileCategory category)
+    public SurveyVisitFile AddFile(StoredFile file, SurveyFileCategory category)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!Enum.IsDefined(category))
         {
             throw new ArgumentException("Invalid survey file category.", nameof(category));
         }
-        files.Add(new SurveyVisitFile(Id, file, category));
+        var association = new SurveyVisitFile(Id, file, category);
+        files.Add(association);
         UpdatedAt = DateTime.UtcNow;
+        return association;
     }
 
     public void AttachVisitReport(StoredFile file)
@@ -151,6 +166,13 @@ public class SurveyVisit
         if (designerUserId == Guid.Empty)
         {
             throw new ArgumentException("Confirming designer is required.", nameof(designerUserId));
+        }
+
+        if (SurveyType is not (SurveyType.ReMeasurement or SurveyType.FollowUpSurvey) &&
+            (files.Count == 0 || !VisitReportFileId.HasValue))
+        {
+            throw new InvalidOperationException(
+                "A measurement or source file and a visit report are required before completing an Initial Survey visit.");
         }
 
         ConfirmedByDesignerUserId = designerUserId;

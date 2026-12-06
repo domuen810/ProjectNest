@@ -283,6 +283,11 @@ Structured operational data and `StoredFile` metadata are stored in
 or equivalent storage. Storage access remains abstracted from the
 business layer; the MVP does not mandate a specific provider.
 
+The current Site Survey implementation uses a private local file-system
+provider by default at `src/ProjectNest.Api/App_Data/stored-files`.
+`FileStorage__RootPath` overrides the storage root. The directory is outside
+the web root and excluded from Git; authorized API endpoints handle downloads.
+
 Authentication uses **ASP.NET Core Identity with secure HttpOnly
 cookies** for the internal browser application. MVP authorization uses
 simple **role-based access control (RBAC)** with a predefined SystemRole

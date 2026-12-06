@@ -135,6 +135,7 @@ public sealed class EfProjectLifecycleTimelineRepository(
                 .SelectMany(workOrder => workOrder.Visits)
                 .Where(visit => visit.ConfirmedByDesignerUserId.HasValue)
                 .Select(visit => visit.ConfirmedByDesignerUserId!.Value))
+                .Concat(surveyWorkOrders.Select(workOrder => workOrder.CreatedByUserId))
             .Append(project.ResponsibleDesignerId.GetValueOrDefault())
             .Where(id => id != Guid.Empty)
             .Distinct()
@@ -154,15 +155,20 @@ public sealed class EfProjectLifecycleTimelineRepository(
         var surveyViews = surveyWorkOrders
             .Select(workOrder => new SurveyWorkOrderTimelineView(
                 workOrder.Id,
+                workOrder.SurveyNumber,
                 workOrder.SurveyType.ToString(),
                 workOrder.Status.ToString(),
                 workOrder.PlannedSurveyDate,
                 workOrder.CreatedAt,
                 workOrder.UpdatedAt,
+                personNames.TryGetValue(workOrder.CreatedByUserId, out var creatorName)
+                    ? creatorName
+                    : null,
                 workOrder.Notes,
                 MapFile(workOrder.FinalSurveyReportFileId),
                 workOrder.Visits
-                    .OrderBy(visit => visit.PlannedDate)
+                    .OrderBy(visit => visit.CreatedAt)
+                    .ThenBy(visit => visit.Id)
                     .Select(visit => new SurveyVisitTimelineView(
                         visit.Id,
                         visit.Status.ToString(),
@@ -171,6 +177,7 @@ public sealed class EfProjectLifecycleTimelineRepository(
                         visit.CreatedAt,
                         visit.UpdatedAt,
                         visit.Findings,
+                        visit.NoResultReason,
                         visit.Notes,
                         visit.ConfirmedAt,
                         visit.ConfirmedByDesignerUserId is { } confirmerId &&
@@ -187,7 +194,8 @@ public sealed class EfProjectLifecycleTimelineRepository(
                                 file.Category.ToString(),
                                 MapStoredFile(file.StoredFile)))
                             .ToArray(),
-                        MapFile(visit.VisitReportFileId)))
+                        MapFile(visit.VisitReportFileId),
+                        visit.SurveyType.ToString()))
                     .ToArray()))
             .ToArray();
 

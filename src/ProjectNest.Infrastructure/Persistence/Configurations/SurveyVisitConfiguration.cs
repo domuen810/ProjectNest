@@ -14,10 +14,18 @@ public sealed class SurveyVisitConfiguration : IEntityTypeConfiguration<SurveyVi
         builder.HasKey(visit => visit.Id);
 
         builder.Property(visit => visit.SurveyWorkOrderId).IsRequired();
+        builder.Property(visit => visit.SurveyType).IsRequired();
         builder.Property(visit => visit.PlannedDate).IsRequired();
         builder.Property(visit => visit.Status).IsRequired();
         builder.Property(visit => visit.CreatedAt).IsRequired();
         builder.Property(visit => visit.UpdatedAt).IsRequired();
+
+        builder.HasIndex(visit => visit.SurveyWorkOrderId)
+            .IsUnique()
+            .HasFilter("\"Status\" IN (0, 1)");
+        builder.HasIndex(visit => new { visit.SurveyWorkOrderId, visit.SurveyType })
+            .IsUnique()
+            .HasFilter("\"SurveyType\" = 0 AND \"Status\" <> 3");
 
         builder.HasOne<StoredFile>()
             .WithMany()

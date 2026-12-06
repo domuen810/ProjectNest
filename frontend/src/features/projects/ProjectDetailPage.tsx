@@ -188,7 +188,7 @@ export default function ProjectDetailPage() {
             </section>
           </div>
           <div className="info-banner">
-            Timeline progress uses persisted survey, drawing and production records. Their create and edit workflows, as well as file upload and download, are not available in the current API.
+            Timeline progress uses persisted survey, drawing and production records. Survey work orders, visits and survey file downloads are available from Site surveys; Drawing and Production editing and file actions remain unavailable.
           </div>
         </>
       )}

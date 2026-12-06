@@ -6,19 +6,25 @@ using Microsoft.EntityFrameworkCore;
 using ProjectNest.Api.Authorization;
 using ProjectNest.Api.Endpoints;
 using ProjectNest.Api.Middleware;
+using ProjectNest.Application.Files;
 using ProjectNest.Application.Identity;
 using ProjectNest.Application.Projects;
+using ProjectNest.Application.Surveys;
 using ProjectNest.Domain.Identity;
+using ProjectNest.Infrastructure.Files;
 using ProjectNest.Infrastructure.Identity;
 using ProjectNest.Infrastructure.Persistence;
 using ProjectNest.Infrastructure.Projects;
+using ProjectNest.Infrastructure.Surveys;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddAntiforgery();
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<IdentityExceptionHandler>();
+builder.Services.AddExceptionHandler<SurveyExceptionHandler>();
 
 builder.Services.AddDbContext<ProjectNestDbContext>(options =>
     options.UseNpgsql(
@@ -82,6 +88,21 @@ builder.Services.AddScoped<IAdminBootstrapService>(
 builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticationService>();
 builder.Services.AddScoped<IProjectLifecycleTimelineRepository, EfProjectLifecycleTimelineRepository>();
 builder.Services.AddScoped<IProjectLifecycleTimelineService, ProjectLifecycleTimelineService>();
+builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
+builder.Services.AddScoped<ISurveyService, SurveyService>();
+builder.Services.AddSingleton<IStoredFileStorage>(_ =>
+{
+    var storagePath = builder.Configuration["FileStorage:RootPath"];
+    if (string.IsNullOrWhiteSpace(storagePath))
+    {
+        storagePath = Path.Combine(
+            builder.Environment.ContentRootPath,
+            "App_Data",
+            "stored-files");
+    }
+
+    return new LocalStoredFileStorage(storagePath);
+});
 
 var app = builder.Build();
 
@@ -128,6 +149,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
 
 if (app.Environment.IsDevelopment())
 {
@@ -140,6 +162,7 @@ if (app.Environment.IsDevelopment())
 app.MapStoreEndpoints();
 app.MapProjectEndpoints();
 app.MapProjectLifecycleTimelineEndpoints();
+app.MapSurveyEndpoints();
 app.MapIdentityEndpoints();
 
 app.Run();

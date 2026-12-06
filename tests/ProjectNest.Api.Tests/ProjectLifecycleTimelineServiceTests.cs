@@ -48,9 +48,11 @@ public sealed class ProjectLifecycleTimelineServiceTests
             null,
             null,
             null,
+            null,
             [],
             [new SurveyVisitFileTimelineView("SurveyForm", file)],
-            null);
+            null,
+            "InitialSurvey");
         var workOrders = new[]
         {
             SurveyOrder("Completed", [visit]),
@@ -164,11 +166,13 @@ public sealed class ProjectLifecycleTimelineServiceTests
         IReadOnlyList<SurveyVisitTimelineView> visits) =>
         new(
             Guid.NewGuid(),
+            1,
             "InitialSurvey",
             status,
             null,
             DateTime.UtcNow,
             DateTime.UtcNow,
+            null,
             null,
             null,
             visits);
