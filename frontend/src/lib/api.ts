@@ -6,6 +6,9 @@ import type {
   JobPosition,
   ProjectLifecycleTimeline,
   Project,
+  SurveyPersonnel,
+  SurveyWorkspace,
+  SurveyWorkspaceRecord,
   Store,
   SystemRole,
   TimelineStoredFile,
@@ -13,6 +16,8 @@ import type {
 } from '../types'
 
 const API_BASE_URL = '/api'
+
+export const RECORD_COUNTS_CHANGED_EVENT = 'projectnest:record-counts-changed'
 
 const projectFields = [
   'id',
@@ -106,12 +111,14 @@ function isSurveyVisit(
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
+    typeof value.surveyType === 'string' &&
     typeof value.status === 'string' &&
     typeof value.plannedDate === 'string' &&
     isNullableString(value.actualVisitDate) &&
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string' &&
     isNullableString(value.findings) &&
+    isNullableString(value.noResultReason) &&
     isNullableString(value.notes) &&
     isNullableString(value.confirmedAt) &&
     isNullableString(value.confirmedByDesignerName) &&
@@ -130,11 +137,15 @@ function isSurveyWorkOrder(
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
+    typeof value.surveyNumber === 'number' &&
+    Number.isInteger(value.surveyNumber) &&
+    value.surveyNumber > 0 &&
     typeof value.surveyType === 'string' &&
     typeof value.status === 'string' &&
     isNullableString(value.plannedSurveyDate) &&
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string' &&
+    isNullableString(value.createdByName) &&
     isNullableString(value.notes) &&
     (value.finalSurveyReportFile === null || isTimelineFile(value.finalSurveyReportFile)) &&
     isArrayOf(value.visits, isSurveyVisit)
@@ -289,24 +300,246 @@ export async function fetchProjectLifecycleTimeline(
   )
 }
 
+export async function fetchSurveyWorkspace(
+  filters: {
+    projectId?: string
+    surveyType?: string
+    status?: string
+    search?: string
+  } = {},
+  signal?: AbortSignal,
+): Promise<SurveyWorkspace> {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) query.set(key, value)
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  const value = await getJson(`/surveys${suffix}`, signal)
+  if (
+    !isRecord(value) ||
+    !isArrayOf(value.projects, isSurveyProjectOption) ||
+    !isArrayOf(value.workOrders, isSurveyWorkspaceRecord) ||
+    typeof value.canOverrideResponsibleDesigner !== 'boolean'
+  ) {
+    throw new Error('The surveys API returned an invalid response.')
+  }
+
+  return {
+    projects: value.projects,
+    workOrders: value.workOrders,
+    canOverrideResponsibleDesigner: value.canOverrideResponsibleDesigner,
+  }
+}
+
+function isSurveyProjectOption(value: unknown): value is SurveyWorkspace['projects'][number] {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.projectNumber === 'string' &&
+    typeof value.brandNameSnapshot === 'string' &&
+    typeof value.mallNameSnapshot === 'string' &&
+    isNullableString(value.responsibleDesignerId) &&
+    isNullableString(value.responsibleDesignerName) &&
+    typeof value.openingDate === 'string' &&
+    (value.initialArea === null || typeof value.initialArea === 'number') &&
+    (value.measuredArea === null || typeof value.measuredArea === 'number') &&
+    isNullableString(value.floor) &&
+    isNullableString(value.shopNumber) &&
+    isNullableString(value.mallContactName) &&
+    isNullableString(value.mallContactPosition) &&
+    isNullableString(value.mallContactPhone) &&
+    isNullableString(value.mallContactEmail) &&
+    typeof value.mallCity === 'string' &&
+    typeof value.mallAddress === 'string' &&
+    typeof value.hasUnfinishedWorkOrder === 'boolean'
+  )
+}
+
+function isSurveyWorkspaceRecord(value: unknown): value is SurveyWorkspaceRecord {
+  return (
+    isRecord(value) &&
+    typeof value.projectId === 'string' &&
+    typeof value.projectNumber === 'string' &&
+    typeof value.brandNameSnapshot === 'string' &&
+    typeof value.mallNameSnapshot === 'string' &&
+    isSurveyWorkOrder(value.workOrder)
+  )
+}
+
+export async function createSurveyWorkOrder(request: {
+  projectId: string
+  surveyType: string
+  plannedSurveyDate: string | null
+  notes: string | null
+  firstVisitPlannedDate: string
+  firstVisitPersonnel: SurveyPersonnel[]
+}): Promise<SurveyWorkspaceRecord> {
+  const record = await surveyJsonRequest('/surveys/work-orders', 'POST', request)
+  window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return record
+}
+
+export async function updateSurveyWorkOrder(
+  workOrderId: string,
+  request: { plannedSurveyDate: string | null; notes: string | null },
+): Promise<SurveyWorkspaceRecord> {
+  return surveyJsonRequest(`/surveys/work-orders/${workOrderId}`, 'PUT', request)
+}
+
+export async function createSurveyVisit(
+  workOrderId: string,
+  plannedDate: string,
+  surveyType: string,
+  personnel: SurveyPersonnel[],
+): Promise<SurveyWorkspaceRecord> {
+  return surveyJsonRequest(`/surveys/work-orders/${workOrderId}/visits`, 'POST', {
+    plannedDate,
+    surveyType,
+    personnel,
+  })
+}
+
+export async function updateSurveyVisit(
+  workOrderId: string,
+  visitId: string,
+  request: {
+    plannedDate: string
+    actualVisitDate: string | null
+    personnel: { name: string; phone: string }[]
+    findings: string | null
+    notes: string | null
+  },
+): Promise<SurveyWorkspaceRecord> {
+  return surveyJsonRequest(
+    `/surveys/work-orders/${workOrderId}/visits/${visitId}`,
+    'PUT',
+    request,
+  )
+}
+
+export async function transitionSurvey(
+  path: string,
+): Promise<SurveyWorkspaceRecord> {
+  return surveyJsonRequest(path, 'POST')
+}
+
+export async function confirmSurveyVisit(
+  workOrderId: string,
+  visitId: string,
+  request: { hasMeasurementResult: boolean; noResultReason: string | null },
+): Promise<SurveyWorkspaceRecord> {
+  return surveyJsonRequest(
+    `/surveys/work-orders/${workOrderId}/visits/${visitId}/confirm`,
+    'POST',
+    request,
+  )
+}
+
+export async function uploadSurveyFile(
+  path: string,
+  file: File,
+): Promise<SurveyWorkspaceRecord> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const token = await fetchSurveyAntiforgeryToken()
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { RequestVerificationToken: token },
+    body: formData,
+  })
+  if (!response.ok) {
+    throw new Error((await getApiErrorMessages(response)).join(' '))
+  }
+
+  return parseSurveyWorkspaceRecord(await response.json())
+}
+
+export async function downloadSurveyFile(
+  storedFileId: string,
+  originalFileName: string,
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/surveys/files/${storedFileId}/download`,
+  )
+  if (!response.ok) {
+    throw new Error((await getApiErrorMessages(response)).join(' '))
+  }
+
+  const objectUrl = URL.createObjectURL(await response.blob())
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = originalFileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+}
+
+async function surveyJsonRequest(
+  path: string,
+  method: 'POST' | 'PUT',
+  body?: unknown,
+): Promise<SurveyWorkspaceRecord> {
+  const token = await fetchSurveyAntiforgeryToken()
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: {
+      RequestVerificationToken: token,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!response.ok) {
+    throw new Error((await getApiErrorMessages(response)).join(' '))
+  }
+
+  return parseSurveyWorkspaceRecord(await response.json())
+}
+
+async function fetchSurveyAntiforgeryToken(): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/surveys/antiforgery`)
+  if (!response.ok) {
+    throw new Error((await getApiErrorMessages(response)).join(' '))
+  }
+
+  const value: unknown = await response.json()
+  if (!isRecord(value) || typeof value.requestToken !== 'string') {
+    throw new Error('The API did not return an antiforgery token.')
+  }
+
+  return value.requestToken
+}
+
+function parseSurveyWorkspaceRecord(value: unknown): SurveyWorkspaceRecord {
+  if (!isSurveyWorkspaceRecord(value)) {
+    throw new Error('The surveys API returned an invalid work order.')
+  }
+
+  return value
+}
+
 export async function fetchStores(signal?: AbortSignal): Promise<Store[]> {
   return parseStores(await getJson('/stores', signal))
 }
 
-export function createProject(request: CreateProjectRequest): Promise<Response> {
-  return fetch(`${API_BASE_URL}/projects`, {
+export async function createProject(request: CreateProjectRequest): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}/projects`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })
+  if (response.ok) window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return response
 }
 
-export function createStore(request: CreateStoreRequest): Promise<Response> {
-  return fetch(`${API_BASE_URL}/stores`, {
+export async function createStore(request: CreateStoreRequest): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}/stores`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })
+  if (response.ok) window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return response
 }
 
 export async function fetchCurrentIdentityUser(): Promise<IdentityUser | null> {
@@ -369,11 +602,13 @@ export async function fetchJobPositions(
 export async function createIdentityUser(
   request: CreateIdentityUserRequest,
 ): Promise<IdentityUser> {
-  return identityRequest('/identity/users', {
+  const user = await identityRequest<IdentityUser>('/identity/users', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })
+  window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return user
 }
 
 export async function updateIdentityUser(

@@ -49,10 +49,19 @@ The following areas are outside the initial MVP:
 ### Site Survey
 
 * A Site Survey Work Order can be created for a project.
-* SurveyType is `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey`.
-* SurveyWorkOrder and SurveyVisit use `Planned`, `InProgress`, `Completed`, and `Cancelled` statuses.
-* A SurveyWorkOrder may contain multiple SurveyVisits; each visit may link multiple StoredFiles, while the work order may link at most one final report StoredFile.
-* Survey personnel are recorded per SurveyVisit using name and phone; they are not Users.
+* Each SurveyVisit has type `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey`.
+* SurveyWorkOrder statuses are `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancelled`; SurveyVisit statuses are `Planned`, `InProgress`, `Completed`, and `Cancelled`.
+* Each SurveyWorkOrder has an automatically assigned number that is unique within its Project; together with the Project number it identifies the survey.
+* A Project may have multiple historical work orders but at most one `Planned`, `InProgress`, or `Paused` work order at a time.
+* A SurveyWorkOrder contains one or more SurveyVisits; its first visit is created with the work order, and each visit requires a planned measurement date and at least one survey person.
+* A SurveyWorkOrder may have at most one `Planned` or `InProgress` SurveyVisit at a time. A new visit can be created only after the current visit is completed or cancelled.
+* The first visit of a new work order is `InitialSurvey`. A work order may have at most one non-cancelled Initial Survey visit; a cancelled initial visit can be replaced.
+* SurveyWorkOrder creation time is system-generated; the planned measurement date is recorded on its SurveyVisit.
+* Each visit may link multiple StoredFiles, while the work order may link at most one final report StoredFile.
+* Survey personnel are recorded per SurveyVisit using name and phone; they are not Users and may differ between visits.
+* Only the project's currently assigned responsible Designer can confirm a SurveyVisit and submit the final survey report. Visit confirmation does not automatically complete the work order; the responsible Designer explicitly completes it after submitting the report and resolving all visits.
+* Before an Initial Survey visit can be confirmed, it must have at least one measurement or source file and a visit report, including when there is no usable measurement result. Files are optional for ReMeasurement and FollowUpSurvey visits.
+* A paused work order resumes to its previous status. Cancelling a work order also cancels its unfinished visits; records are retained.
 * The signed survey pack and related survey documents can be stored with the project.
 
 ### Drawing Management
@@ -83,7 +92,7 @@ The following areas are outside the initial MVP:
 * A project may initially have no responsible Designer and can be assigned one later.
 * Responsible Designer assignment changes are retained as history.
 * A Site Survey Work Order belongs to one project.
-* SurveyType values are `InitialSurvey`, `ReMeasurement`, and `FollowUpSurvey`; SurveyWorkOrder and SurveyVisit share the four confirmed lifecycle statuses.
+* SurveyVisit types are `InitialSurvey`, `ReMeasurement`, and `FollowUpSurvey`; work orders additionally support the `Paused` status.
 * SurveyPersonnel belongs to a SurveyVisit and records only name and phone; it has no User relationship.
 * The signed survey pack is retained as part of the project record.
 * The final mall-signed drawing revisions and their associated files are retained as part of the project record; there is no separate DrawingSet entity.

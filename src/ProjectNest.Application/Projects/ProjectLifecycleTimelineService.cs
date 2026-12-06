@@ -52,6 +52,7 @@ public sealed class ProjectLifecycleTimelineService(
         }
 
         if (activeStatuses.Contains(SurveyWorkOrderStatus.InProgress) ||
+            activeStatuses.Contains(SurveyWorkOrderStatus.Paused) ||
             activeStatuses.Contains(SurveyWorkOrderStatus.Completed) &&
             activeStatuses.Contains(SurveyWorkOrderStatus.Planned))
         {

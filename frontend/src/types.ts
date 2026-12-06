@@ -67,32 +67,76 @@ export type SurveyVisitFile = {
   file: TimelineStoredFile
 }
 
+export type SurveyPersonnel = {
+  name: string
+  phone: string
+}
+
 export type SurveyVisit = {
   id: string
+  surveyType: string
   status: string
   plannedDate: string
   actualVisitDate: string | null
   createdAt: string
   updatedAt: string
   findings: string | null
+  noResultReason: string | null
   notes: string | null
   confirmedAt: string | null
   confirmedByDesignerName: string | null
-  personnel: { name: string; phone: string }[]
+  personnel: SurveyPersonnel[]
   files: SurveyVisitFile[]
   visitReportFile: TimelineStoredFile | null
 }
 
 export type SurveyWorkOrder = {
   id: string
+  surveyNumber: number
   surveyType: string
   status: string
   plannedSurveyDate: string | null
   createdAt: string
   updatedAt: string
+  createdByName: string | null
   notes: string | null
   finalSurveyReportFile: TimelineStoredFile | null
   visits: SurveyVisit[]
+}
+
+export type SurveyProjectOption = {
+  id: string
+  projectNumber: string
+  brandNameSnapshot: string
+  mallNameSnapshot: string
+  responsibleDesignerId: string | null
+  responsibleDesignerName: string | null
+  openingDate: string
+  initialArea: number | null
+  measuredArea: number | null
+  floor: string | null
+  shopNumber: string | null
+  mallContactName: string | null
+  mallContactPosition: string | null
+  mallContactPhone: string | null
+  mallContactEmail: string | null
+  mallCity: string
+  mallAddress: string
+  hasUnfinishedWorkOrder: boolean
+}
+
+export type SurveyWorkspaceRecord = {
+  projectId: string
+  projectNumber: string
+  brandNameSnapshot: string
+  mallNameSnapshot: string
+  workOrder: SurveyWorkOrder
+}
+
+export type SurveyWorkspace = {
+  projects: SurveyProjectOption[]
+  workOrders: SurveyWorkspaceRecord[]
+  canOverrideResponsibleDesigner: boolean
 }
 
 export type DrawingRevisionFile = {

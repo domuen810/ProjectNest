@@ -27,6 +27,9 @@ dist/
 coverage/
 TestResults/
 
+# Local private file storage
+App_Data/
+
 # Docs
 docs/project-structure-guide.md
 docs/technology-stack-inventory.md

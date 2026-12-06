@@ -1,0 +1,11 @@
+@baseUrl = http://localhost:5105
+@workOrderId = 00000000-0000-0000-0000-000000000000
+@requestVerificationToken = replace-with-survey-antiforgery-token
+
+### Pause a survey work order (requires an authenticated session and antiforgery cookie)
+POST {{baseUrl}}/api/surveys/work-orders/{{workOrderId}}/pause
+RequestVerificationToken: {{requestVerificationToken}}
+
+### Resume a paused survey work order
+POST {{baseUrl}}/api/surveys/work-orders/{{workOrderId}}/resume
+RequestVerificationToken: {{requestVerificationToken}}

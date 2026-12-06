@@ -36,10 +36,12 @@ public sealed class ProjectLifecycleTimelineRepositoryTests
         var drawingFile = CreateFile("initial-design.pdf", creatorId);
         var workOrder = new SurveyWorkOrder(
             project.Id,
+            1,
             SurveyType.InitialSurvey,
             null,
             creatorId);
         var visit = new SurveyVisit(workOrder.Id, new DateOnly(2026, 12, 1));
+        visit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
         visit.AddFile(surveyFile, SurveyFileCategory.SitePhoto);
         workOrder.AddVisit(visit);
         var revision = new DrawingRevision(

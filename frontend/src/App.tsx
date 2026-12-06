@@ -7,6 +7,7 @@ import ProjectCreatePage from './features/projects/ProjectCreatePage'
 import ProjectDetailPage from './features/projects/ProjectDetailPage'
 import ProjectsPage from './features/projects/ProjectsPage'
 import StoresPage from './features/stores/StoresPage'
+import SurveyWorkspacePage from './features/surveys/SurveyWorkspacePage'
 import LoginPage from './features/identity/LoginPage'
 import OrganizationPage from './features/identity/OrganizationPage'
 import { IdentityProvider } from './features/identity/IdentityContext'
@@ -57,7 +58,7 @@ export default function App() {
               <Route path="stores" element={<StoresPage />} />
               <Route path="directory" element={<DirectoryPage />} />
               <Route path="contacts" element={<ModulePreviewPage module="contacts" />} />
-              <Route path="surveys" element={<ModulePreviewPage module="surveys" />} />
+              <Route path="surveys" element={<SurveyWorkspacePage />} />
               <Route path="drawings" element={<ModulePreviewPage module="drawings" />} />
               <Route path="production" element={<ModulePreviewPage module="production" />} />
               <Route element={<RequireAdministrator />}>

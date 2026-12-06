@@ -5,5 +5,6 @@ public enum SurveyWorkOrderStatus
     Planned,
     InProgress,
     Completed,
-    Cancelled
+    Cancelled,
+    Paused
 }

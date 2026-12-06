@@ -870,6 +870,9 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SurveyType")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("SurveyWorkOrderId")
                         .HasColumnType("uuid");
 
@@ -883,9 +886,15 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConfirmedByDesignerUserId");
 
-                    b.HasIndex("SurveyWorkOrderId");
+                    b.HasIndex("SurveyWorkOrderId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 1)");
 
                     b.HasIndex("VisitReportFileId");
+
+                    b.HasIndex("SurveyWorkOrderId", "SurveyType")
+                        .IsUnique()
+                        .HasFilter("\"SurveyType\" = 0 AND \"Status\" <> 3");
 
                     b.ToTable("SurveyVisits", (string)null);
                 });
@@ -941,6 +950,12 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("StatusBeforePause")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SurveyNumber")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SurveyType")
                         .HasColumnType("integer");
 
@@ -950,17 +965,31 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UpdatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("FinalSurveyReportFileId");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 1, 4)");
 
                     b.HasIndex("UpdatedByUserId");
 
-                    b.ToTable("SurveyWorkOrders", (string)null);
+                    b.HasIndex("ProjectId", "SurveyNumber")
+                        .IsUnique();
+
+                    b.ToTable("SurveyWorkOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SurveyWorkOrders_PauseState", "(\"Status\" = 4 AND \"StatusBeforePause\" IS NOT NULL AND \"StatusBeforePause\" IN (0, 1)) OR (\"Status\" <> 4 AND \"StatusBeforePause\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_SurveyWorkOrders_SurveyNumber", "\"SurveyNumber\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("ProjectNest.Infrastructure.Identity.ApplicationRole", b =>
@@ -1076,6 +1105,22 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("ProjectNest.Infrastructure.Surveys.SurveyWorkOrderNumberCounter", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LastIssuedNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ProjectId");
+
+                    b.ToTable("SurveyWorkOrderNumberCounters", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SurveyWorkOrderNumberCounters_LastIssuedNumber", "\"LastIssuedNumber\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("UserSystemRoles", b =>
@@ -1538,6 +1583,15 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasOne("ProjectNest.Domain.Identity.User", null)
                         .WithOne()
                         .HasForeignKey("ProjectNest.Infrastructure.Identity.ApplicationUser", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Infrastructure.Surveys.SurveyWorkOrderNumberCounter", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

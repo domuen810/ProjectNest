@@ -32,20 +32,24 @@ public sealed record SurveyVisitTimelineView(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     string? Findings,
+    string? NoResultReason,
     string? Notes,
     DateTime? ConfirmedAt,
     string? ConfirmedByDesignerName,
     IReadOnlyList<SurveyPersonnelTimelineView> Personnel,
     IReadOnlyList<SurveyVisitFileTimelineView> Files,
-    StoredFileTimelineView? VisitReportFile);
+    StoredFileTimelineView? VisitReportFile,
+    string SurveyType);
 
 public sealed record SurveyWorkOrderTimelineView(
     Guid Id,
+    int SurveyNumber,
     string SurveyType,
     string Status,
     DateOnly? PlannedSurveyDate,
     DateTime CreatedAt,
     DateTime UpdatedAt,
+    string? CreatedByName,
     string? Notes,
     StoredFileTimelineView? FinalSurveyReportFile,
     IReadOnlyList<SurveyVisitTimelineView> Visits);
