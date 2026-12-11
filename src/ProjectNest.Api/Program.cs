@@ -161,6 +161,9 @@ if (app.Environment.IsDevelopment())
 
 app.MapStoreEndpoints();
 app.MapProjectEndpoints();
+app.MapProjectReferenceEndpoints();
+app.MapOperationalReadEndpoints();
+app.MapDrawingWriteEndpoints();
 app.MapProjectLifecycleTimelineEndpoints();
 app.MapSurveyEndpoints();
 app.MapIdentityEndpoints();

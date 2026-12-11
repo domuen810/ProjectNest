@@ -122,11 +122,11 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
           )}
           {workOrder.visits.length > 0 && (
             <div className="timeline-nested-records">
-              {workOrder.visits.map((visit) => (
+              {workOrder.visits.map((visit, index) => (
                 <section className="timeline-nested-record" key={visit.id}>
                   <div className="timeline-record-heading">
                     <div>
-                      <h4>{displayValue(visit.surveyType)} visit</h4>
+                      <h4>Visit {index + 1}</h4>
                       <p>
                         {visit.actualVisitDate
                           ? `Visited ${formatDate(visit.actualVisitDate)}`
@@ -433,7 +433,7 @@ export default function ProjectLifecycleTimeline({
   ]
 
   return (
-    <section className="panel lifecycle-panel" aria-labelledby="project-lifecycle-title">
+    <section className="panel lifecycle-panel" id="timeline" aria-labelledby="project-lifecycle-title">
       <div className="panel-heading lifecycle-heading">
         <div>
           <p className="eyebrow">Project progress</p>

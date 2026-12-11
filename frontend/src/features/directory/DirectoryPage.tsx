@@ -64,7 +64,7 @@ export default function DirectoryPage() {
           </div>
         ) : (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table data-table--directory">
               <thead><tr><th>Name</th><th>{idLabel}</th><th>Stores</th></tr></thead>
               <tbody>
                 {entries.map((entry) => (
@@ -130,7 +130,7 @@ export default function DirectoryPage() {
                 <span className="count-chip">{stores.length} Stores</span>
               </div>
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table data-table--store-locations">
                   <thead><tr><th>Brand</th><th>Mall</th><th>Store status</th></tr></thead>
                   <tbody>
                     {stores.map((store) => (

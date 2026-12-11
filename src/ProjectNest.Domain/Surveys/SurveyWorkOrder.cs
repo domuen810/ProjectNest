@@ -43,7 +43,7 @@ public class SurveyWorkOrder
                 "A positive survey number is required.");
         }
 
-        if (!Enum.IsDefined(surveyType))
+        if (surveyType is not (SurveyType.InitialSurvey or SurveyType.ReMeasurement))
         {
             throw new ArgumentException("A valid survey type is required.", nameof(surveyType));
         }
@@ -93,17 +93,11 @@ public class SurveyWorkOrder
                 "A new visit cannot be added until the current visit is completed or cancelled.");
         }
 
-        if (!visits.Any(existing => existing.Status != SurveyVisitStatus.Cancelled) &&
-            visit.SurveyType != SurveyType.InitialSurvey)
+        if (visit.SurveyType != SurveyType)
         {
-            throw new InvalidOperationException("The first effective visit must be an Initial Survey.");
-        }
-        if (visit.SurveyType == SurveyType.InitialSurvey &&
-            visits.Any(existing =>
-                existing.SurveyType == SurveyType.InitialSurvey &&
-                existing.Status != SurveyVisitStatus.Cancelled))
-        {
-            throw new InvalidOperationException("This work order already has an effective Initial Survey visit.");
+            throw new ArgumentException(
+                "The visit must use its survey work order's measurement occasion.",
+                nameof(visit));
         }
 
         visits.Add(visit);

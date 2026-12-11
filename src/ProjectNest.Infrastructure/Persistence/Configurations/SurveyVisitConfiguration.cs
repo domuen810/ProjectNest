@@ -23,10 +23,6 @@ public sealed class SurveyVisitConfiguration : IEntityTypeConfiguration<SurveyVi
         builder.HasIndex(visit => visit.SurveyWorkOrderId)
             .IsUnique()
             .HasFilter("\"Status\" IN (0, 1)");
-        builder.HasIndex(visit => new { visit.SurveyWorkOrderId, visit.SurveyType })
-            .IsUnique()
-            .HasFilter("\"SurveyType\" = 0 AND \"Status\" <> 3");
-
         builder.HasOne<StoredFile>()
             .WithMany()
             .HasForeignKey(visit => visit.VisitReportFileId)

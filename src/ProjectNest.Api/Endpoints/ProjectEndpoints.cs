@@ -49,17 +49,67 @@ public static class ProjectEndpoints
             ProjectNestDbContext dbContext,
             CancellationToken cancellationToken) =>
         {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var store = await dbContext.Stores
+                .FromSqlInterpolated($"SELECT * FROM \"Stores\" WHERE \"Id\" = {request.StoreId} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken);
+
+            var validationErrors = new Dictionary<string, string[]>();
+            if (store is null)
+            {
+                validationErrors["storeId"] = ["Store does not exist."];
+            }
+            else if (string.IsNullOrWhiteSpace(store.StoreCode) ||
+                     string.IsNullOrWhiteSpace(store.UnitNumber) ||
+                     store.StoreType is null)
+            {
+                validationErrors["storeId"] = ["Complete Store Code, Unit Number, and Store Type before creating a Project for this Store."];
+            }
+            else if (!await dbContext.Brands.AnyAsync(
+                         brand => brand.Id == store.BrandId && brand.IsActive,
+                         cancellationToken))
+            {
+                validationErrors["storeId"] = ["A Project can only be created using a Store associated with an Active Brand."];
+            }
+
+            if (validationErrors.Count > 0)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return TypedResults.ValidationProblem(validationErrors);
+            }
+
+            var prefix = $"{store!.StoreCode}-";
+            var existingNumbers = await dbContext.Projects.AsNoTracking()
+                .Where(project => project.StoreId == store.Id && project.ProjectNumber.StartsWith(prefix))
+                .Select(project => project.ProjectNumber)
+                .ToListAsync(cancellationToken);
+            var lastSequence = existingNumbers
+                .Select(number => number[prefix.Length..])
+                .Where(suffix => int.TryParse(suffix, out _))
+                .Select(int.Parse)
+                .DefaultIfEmpty(0)
+                .Max();
+            var generatedProjectNumber = $"{prefix}{lastSequence + 1:D3}";
+            var brandNameSnapshot = await dbContext.Brands.AsNoTracking()
+                .Where(brand => brand.Id == store.BrandId)
+                .Select(brand => brand.Name)
+                .SingleAsync(cancellationToken);
+            var mallNameSnapshot = await dbContext.Malls.AsNoTracking()
+                .Where(mall => mall.Id == store.MallId)
+                .Select(mall => mall.Name)
+                .SingleAsync(cancellationToken);
+
             Project project;
             try
             {
                 project = new Project(
-                    request.ProjectNumber,
+                    generatedProjectNumber,
                     request.StoreId,
                     request.ProjectNature,
                     request.ProjectCategory,
                     request.OpeningDate,
-                    request.BrandNameSnapshot,
-                    request.MallNameSnapshot,
+                    brandNameSnapshot,
+                    mallNameSnapshot,
                     Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!),
                     request.BrandPaymentPercentage,
                     request.MallPaymentPercentage,
@@ -93,15 +143,6 @@ public static class ProjectEndpoints
                     exception.Message);
             }
 
-            var validationErrors = new Dictionary<string, string[]>();
-
-            if (!await dbContext.Stores.AnyAsync(
-                    store => store.Id == request.StoreId,
-                    cancellationToken))
-            {
-                validationErrors["storeId"] = ["Store does not exist."];
-            }
-
             if (!await dbContext.ProjectUsers.AnyAsync(
                     user => user.Id == project.CreatedByUserId,
                     cancellationToken))
@@ -119,11 +160,13 @@ public static class ProjectEndpoints
 
             if (validationErrors.Count > 0)
             {
+                await transaction.RollbackAsync(cancellationToken);
                 return TypedResults.ValidationProblem(validationErrors);
             }
 
             dbContext.Projects.Add(project);
             await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return TypedResults.Created("/api/projects", project);
         })
@@ -144,13 +187,10 @@ public static class ProjectEndpoints
 
 /// <summary>Request data for creating a Project.</summary>
 public sealed record CreateProjectRequest(
-    string ProjectNumber,
     Guid StoreId,
     ProjectNature ProjectNature,
     ProjectCategory ProjectCategory,
     DateOnly OpeningDate,
-    string BrandNameSnapshot,
-    string MallNameSnapshot,
     decimal BrandPaymentPercentage,
     decimal MallPaymentPercentage,
     string? MallContactName = null,

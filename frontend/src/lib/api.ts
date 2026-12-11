@@ -3,9 +3,13 @@ import type {
   CreateIdentityUserRequest,
   CreateStoreRequest,
   IdentityUser,
+  DrawingRevisionRecord,
+  ProductionOrderRecord,
   JobPosition,
   ProjectLifecycleTimeline,
   Project,
+  ProjectBrandOption,
+  ProjectMallOption,
   SurveyPersonnel,
   SurveyWorkspace,
   SurveyWorkspaceRecord,
@@ -13,6 +17,7 @@ import type {
   SystemRole,
   TimelineStoredFile,
   UpdateIdentityUserRequest,
+  UpdateStoreIdentityRequest,
 } from '../types'
 
 const API_BASE_URL = '/api'
@@ -253,6 +258,9 @@ function isStore(value: unknown): value is Store {
     typeof value.brandName === 'string' &&
     typeof value.mallId === 'string' &&
     typeof value.mallName === 'string' &&
+    (value.storeCode === null || typeof value.storeCode === 'string') &&
+    (value.unitNumber === null || typeof value.unitNumber === 'string') &&
+    (value.storeType === null || value.storeType === 0 || value.storeType === 1) &&
     typeof value.status === 'number'
   )
 }
@@ -389,12 +397,10 @@ export async function updateSurveyWorkOrder(
 export async function createSurveyVisit(
   workOrderId: string,
   plannedDate: string,
-  surveyType: string,
   personnel: SurveyPersonnel[],
 ): Promise<SurveyWorkspaceRecord> {
   return surveyJsonRequest(`/surveys/work-orders/${workOrderId}/visits`, 'POST', {
     plannedDate,
-    surveyType,
     personnel,
   })
 }
@@ -441,7 +447,7 @@ export async function uploadSurveyFile(
 ): Promise<SurveyWorkspaceRecord> {
   const formData = new FormData()
   formData.append('file', file)
-  const token = await fetchSurveyAntiforgeryToken()
+  const token = await fetchRequestAntiforgeryToken()
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { RequestVerificationToken: token },
@@ -480,7 +486,7 @@ async function surveyJsonRequest(
   method: 'POST' | 'PUT',
   body?: unknown,
 ): Promise<SurveyWorkspaceRecord> {
-  const token = await fetchSurveyAntiforgeryToken()
+  const token = await fetchRequestAntiforgeryToken()
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
@@ -496,7 +502,7 @@ async function surveyJsonRequest(
   return parseSurveyWorkspaceRecord(await response.json())
 }
 
-async function fetchSurveyAntiforgeryToken(): Promise<string> {
+export async function fetchRequestAntiforgeryToken(): Promise<string> {
   const response = await fetch(`${API_BASE_URL}/surveys/antiforgery`)
   if (!response.ok) {
     throw new Error((await getApiErrorMessages(response)).join(' '))
@@ -522,6 +528,104 @@ export async function fetchStores(signal?: AbortSignal): Promise<Store[]> {
   return parseStores(await getJson('/stores', signal))
 }
 
+export async function fetchProjectBrands(signal?: AbortSignal): Promise<ProjectBrandOption[]> {
+  const value = await getJson('/project-reference/brands', signal)
+  if (!Array.isArray(value)) throw new Error('The Brand options API returned an invalid response.')
+  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.code === 'string')) {
+    throw new Error('The Brand options API returned an invalid Brand.')
+  }
+  return value as ProjectBrandOption[]
+}
+
+export async function fetchProjectMalls(signal?: AbortSignal): Promise<ProjectMallOption[]> {
+  const value = await getJson('/project-reference/malls', signal)
+  if (!Array.isArray(value)) throw new Error('The Mall options API returned an invalid response.')
+  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.city === 'string')) {
+    throw new Error('The Mall options API returned an invalid Mall.')
+  }
+  return value as ProjectMallOption[]
+}
+
+function isDrawingRevisionRecord(value: unknown): value is DrawingRevisionRecord {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.projectId === 'string' &&
+    typeof value.projectNumber === 'string' && typeof value.revisionNumber === 'string' &&
+    typeof value.stage === 'string' && typeof value.isCurrent === 'boolean' && Array.isArray(value.files)
+}
+
+export async function fetchDrawingRevisions(projectId?: string, signal?: AbortSignal): Promise<DrawingRevisionRecord[]> {
+  const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
+  const value = await getJson(`/drawings${query}`, signal)
+  if (!Array.isArray(value) || !value.every(isDrawingRevisionRecord)) throw new Error('The Drawings API returned an invalid response.')
+  return value
+}
+
+export async function fetchDrawingRevision(id: string, signal?: AbortSignal): Promise<DrawingRevisionRecord> {
+  const value = await getJson(`/drawings/${encodeURIComponent(id)}`, signal)
+  if (!isDrawingRevisionRecord(value)) throw new Error('The Drawings API returned an invalid revision.')
+  return value
+}
+
+export async function createDrawingRevision(input: {
+  projectId: string; stage: string; changeScope: string; changeReason: string
+  changeSummary: string; feedbackOrChangeRequest: string; affectedPagesOrAreas: string
+  files: Array<{ file: File; role: string }>
+}): Promise<DrawingRevisionRecord> {
+  const form = new FormData()
+  form.append('projectId', input.projectId)
+  form.append('stage', input.stage)
+  form.append('changeScope', input.changeScope)
+  form.append('changeReason', input.changeReason)
+  form.append('changeSummary', input.changeSummary)
+  form.append('feedbackOrChangeRequest', input.feedbackOrChangeRequest)
+  form.append('affectedPagesOrAreas', input.affectedPagesOrAreas)
+  input.files.forEach(({ file, role }) => {
+    form.append('files', file)
+    form.append('fileRoles', role)
+  })
+  const token = await fetchRequestAntiforgeryToken()
+  const response = await fetch(`${API_BASE_URL}/drawings`, {
+    method: 'POST',
+    headers: { RequestVerificationToken: token },
+    body: form,
+  })
+  if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+  const value = await response.json()
+  if (!isDrawingRevisionRecord(value)) throw new Error('The Drawings API returned an invalid new revision.')
+  return value
+}
+
+export async function openDrawingFile(revisionId: string, fileId: string, fileName: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/drawings/${encodeURIComponent(revisionId)}/files/${encodeURIComponent(fileId)}/download`)
+  if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+  const objectUrl = URL.createObjectURL(await response.blob())
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+}
+
+function isProductionOrderRecord(value: unknown): value is ProductionOrderRecord {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.projectId === 'string' &&
+    typeof value.projectNumber === 'string' && typeof value.orderNumber === 'string' &&
+    typeof value.status === 'string' && Array.isArray(value.workshops)
+}
+
+export async function fetchProductionOrders(projectId?: string, signal?: AbortSignal): Promise<ProductionOrderRecord[]> {
+  const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
+  const value = await getJson(`/production/orders${query}`, signal)
+  if (!Array.isArray(value) || !value.every(isProductionOrderRecord)) throw new Error('The Production API returned an invalid response.')
+  return value
+}
+
+export async function fetchProductionOrder(id: string, signal?: AbortSignal): Promise<ProductionOrderRecord> {
+  const value = await getJson(`/production/orders/${encodeURIComponent(id)}`, signal)
+  if (!isProductionOrderRecord(value)) throw new Error('The Production API returned an invalid order.')
+  return value
+}
+
 export async function createProject(request: CreateProjectRequest): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}/projects`, {
     method: 'POST',
@@ -535,6 +639,16 @@ export async function createProject(request: CreateProjectRequest): Promise<Resp
 export async function createStore(request: CreateStoreRequest): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}/stores`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+  if (response.ok) window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return response
+}
+
+export async function updateStoreIdentity(id: string, request: UpdateStoreIdentityRequest): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}/stores/${encodeURIComponent(id)}`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   })

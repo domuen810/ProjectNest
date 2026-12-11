@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import SurveyWorkspacePage from './SurveyWorkspacePage'
 import type { SurveyWorkspace, SurveyWorkspaceRecord } from '../../types'
 import { formatDateTime } from '../../lib/format'
@@ -147,6 +147,21 @@ describe('SurveyWorkspacePage', () => {
     vi.clearAllMocks()
   })
 
+  it('renders a work order detail page from its direct route', async () => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
+    render(
+      <MemoryRouter initialEntries={['/surveys/work-orders/work-order-1']}>
+        <Routes>
+          <Route path="/surveys/work-orders/:workOrderId" element={<SurveyWorkspacePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Survey Work Order: SWO-001')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('button', { name: /Return to Surveys Register/ })).toBeTruthy()
+  })
+
   it('restores expanded work orders after reload and remembers collapse', async () => {
     mocks.identityUser = { id: 'designer-1', jobPositionCode: 'DESIGNER' }
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
@@ -157,7 +172,7 @@ describe('SurveyWorkspacePage', () => {
     first.unmount()
 
     const second = render(page())
-    const restored = await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ })
+    const restored = (await screen.findAllByRole('button', { name: /PRJ-001_001_site_survey/ }))[0]
     expect(restored.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
     second.unmount()
@@ -214,7 +229,7 @@ describe('SurveyWorkspacePage', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
-    expect((screen.getByRole('button', { name: 'Complete survey' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Complete work order' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Resume survey' }))
     await waitFor(() => expect(mocks.transitionSurvey).toHaveBeenCalledWith(
       '/surveys/work-orders/work-order-1/resume',
@@ -234,12 +249,11 @@ describe('SurveyWorkspacePage', () => {
     expect(createButton.closest('.survey-sticky-heading')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Site surveys' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Surveys' })).toBeNull()
-    expect(screen.getByText('Showing 0 survey records').closest('.survey-results-footer')).toBeTruthy()
-    expect(screen.getByLabelText('Project')).toBeTruthy()
-    expect(screen.getByLabelText('Survey type')).toBeTruthy()
-    expect(screen.getByLabelText('Status')).toBeTruthy()
-    expect(screen.getByLabelText('Search')).toBeTruthy()
-    expect(document.querySelectorAll('.survey-filters .visually-hidden')).toHaveLength(4)
+    expect(screen.getByText('Showing 1–0 of 0 Survey Work Orders').closest('.survey-results-footer')).toBeTruthy()
+    expect(screen.getByLabelText('Project Number')).toBeTruthy()
+    expect(screen.getByLabelText('Measurement Occasion')).toBeTruthy()
+    expect(screen.getByLabelText('Work Order Status')).toBeTruthy()
+    expect(screen.getByRole('searchbox')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(createButton)
 
@@ -268,6 +282,7 @@ describe('SurveyWorkspacePage', () => {
       ),
     ).toEqual([
       'PRJ-001_001_site_survey',
+      'Initial Survey',
       `Created: ${formatDateTime(createdRecord.workOrder.createdAt)}`,
       'Designer: Not assigned',
       'Progress: Visit 1 · Planned',
@@ -284,7 +299,7 @@ describe('SurveyWorkspacePage', () => {
       workOrder: {
         ...createdRecord.workOrder,
         id: 'work-order-2',
-        surveyType: 'FollowUpSurvey',
+        surveyType: 'ReMeasurement',
       },
     }
     mocks.fetchSurveyWorkspace.mockResolvedValue({
@@ -374,7 +389,7 @@ describe('SurveyWorkspacePage', () => {
     ])
     fireEvent.change(projectSelect, { target: { value: 'project-2' } })
     expect(screen.getByText('North City, 200 Other Road')).toBeTruthy()
-    expect((screen.getByLabelText('First visit type') as HTMLInputElement).value).toBe('Initial Survey')
+    expect((screen.getByLabelText('Measurement occasion') as HTMLSelectElement).value).toBe('InitialSurvey')
 
     fireEvent.change(projectSelect, { target: { value: 'project-1' } })
     fireEvent.change(screen.getByLabelText('First visit planned date'), {
@@ -465,17 +480,17 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close edit' }))
     expect(screen.queryByRole('button', { name: 'Status actions' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Start work order' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Complete work order' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Complete work order' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cancel work order' })).toBeNull()
     expect(screen.queryByLabelText('Upload source file')).toBeNull()
     expect(screen.queryByLabelText('Work order notes')).toBeNull()
     expect(screen.queryByLabelText('Planned measurement date')).toBeNull()
-    expect(screen.queryByLabelText('Final survey report')).toBeNull()
+    expect(screen.queryByLabelText('Measurement report')).toBeNull()
 
     expect(screen.queryByRole('button', { name: 'New visit' })).toBeNull()
     expect(screen.getByText('Complete the current visit before continuing.')).toBeTruthy()
 
-    const visitToggle = screen.getByRole('button', { name: /^Initial Survey/ })
+    const visitToggle = screen.getByRole('button', { name: /^Survey visit 1/ })
     expect(visitToggle.textContent).toContain('2026')
     expect(visitToggle.textContent).toContain('Alex Surveyor')
     expect(visitToggle.textContent).toContain('555-0110')
@@ -550,7 +565,7 @@ describe('SurveyWorkspacePage', () => {
 
     const nextSteps = document.querySelectorAll('.survey-timeline-item--next-step')
     expect(nextSteps).toHaveLength(2)
-    expect(nextSteps[0].textContent).toContain('Survey completed.')
+    expect(nextSteps[0].textContent).toContain('Work order completed.')
     expect(nextSteps[1].querySelector('a')?.textContent).toBe('Open project')
     expect(nextSteps[1].querySelector('button')).toBeNull()
 
@@ -611,7 +626,7 @@ describe('SurveyWorkspacePage', () => {
     render(<MemoryRouter><SurveyWorkspacePage /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
-    const visit = screen.getByRole('button', { name: /^Initial Survey/ })
+    const visit = screen.getByRole('button', { name: /^Survey visit 1/ })
     const statusButton = screen.getByRole('button', { name: `Visit 1 status: ${status === 'InProgress' ? 'In Progress' : status}` })
     fireEvent.mouseEnter(statusButton.parentElement!)
     const done = screen.getByRole('button', { name: 'Done' })
@@ -684,7 +699,7 @@ describe('SurveyWorkspacePage', () => {
     expect(within(statusButton.closest('.survey-visit')!).getByRole('button', { name: 'Confirm completion' })).toBeTruthy()
   })
 
-  it('explains missing files and actual visit date before confirmation', async () => {
+  it('explains the actual visit date requirement before confirmation', async () => {
     const designerId = 'designer-1'
     mocks.identityUser = { id: designerId, jobPositionCode: 'DESIGNER' }
     mocks.fetchSurveyWorkspace.mockResolvedValue({
@@ -696,12 +711,12 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Visit 1 status: Planned' }))
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.getByText('Upload a measurement or source file and a visit report before confirming.')).toBeTruthy()
+    expect(screen.getByText('Visit files and reports are optional.')).toBeTruthy()
     expect(screen.getByText('Record the actual visit date using Edit visit before confirming.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Confirm completion' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it.each(['ReMeasurement', 'FollowUpSurvey'])('confirms a %s visit without files', async (surveyType) => {
+  it('confirms an additional visit without files', async () => {
     mocks.identityUser = { id: 'designer-1', jobPositionCode: 'DESIGNER' }
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
@@ -712,7 +727,7 @@ describe('SurveyWorkspacePage', () => {
           ...createdRecord.workOrder,
           visits: [
             { ...createdRecord.workOrder.visits[0], status: 'Completed' },
-            { ...createdRecord.workOrder.visits[0], id: 'visit-2', surveyType, actualVisitDate: '2026-12-10' },
+            { ...createdRecord.workOrder.visits[0], id: 'visit-2', actualVisitDate: '2026-12-10' },
           ],
         },
       }],
@@ -721,8 +736,7 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Visit 2 status: Planned' }))
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.getByText('Files are optional for this visit.')).toBeTruthy()
-    expect(screen.queryByText('Upload a measurement or source file and a visit report before confirming.')).toBeNull()
+    expect(screen.getByText('Visit files and reports are optional.')).toBeTruthy()
     const confirm = screen.getByRole('button', { name: 'Confirm completion' }) as HTMLButtonElement
     expect(confirm.disabled).toBe(false)
     fireEvent.click(confirm)
@@ -835,8 +849,8 @@ describe('SurveyWorkspacePage', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Complete survey' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm survey completion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete work order' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm work order completion' }))
 
     await waitFor(() => {
       expect(mocks.transitionSurvey).toHaveBeenCalledWith(
@@ -868,20 +882,20 @@ describe('SurveyWorkspacePage', () => {
     render(<MemoryRouter><SurveyWorkspacePage /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Complete survey' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete work order' }))
     expect(screen.getByText('Complete or cancel the current visit first.')).toBeTruthy()
-    expect(screen.getByText('A final survey report is required.')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Confirm survey completion' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Upload final report' }))
+    expect(screen.getByText('A measurement report is required.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Confirm work order completion' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Upload measurement report' }))
     const file = new File(['report'], 'final-report.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByLabelText('Final survey report'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Measurement report'), { target: { files: [file] } })
     const formDataGet = vi.spyOn(FormData.prototype, 'get').mockReturnValueOnce(file)
-    fireEvent.click(screen.getByRole('button', { name: 'Upload final report' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Upload measurement report' }))
     formDataGet.mockRestore()
     await waitFor(() => expect(mocks.uploadSurveyFile).toHaveBeenCalledWith(
       '/surveys/work-orders/work-order-1/final-report', file,
     ))
-    expect(await screen.findByRole('button', { name: 'Confirm survey completion' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Confirm work order completion' })).toBeTruthy()
   })
 
   it('does not let an unassigned user submit the report or complete the survey', async () => {
@@ -894,16 +908,13 @@ describe('SurveyWorkspacePage', () => {
     render(<MemoryRouter><SurveyWorkspacePage /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Complete survey' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete work order' }))
     expect(screen.getByText('Only the assigned responsible Designer can complete this survey.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Confirm survey completion' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Upload final report' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm work order completion' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Upload measurement report' })).toBeNull()
   })
 
-  it.each([
-    ['Re Measurement', 'ReMeasurement'],
-    ['Follow Up Survey', 'FollowUpSurvey'],
-  ])('selects and creates the next visit type %s', async (label, type) => {
+  it('creates an additional visit without a visit type', async () => {
     mocks.createSurveyVisit.mockResolvedValue(createdRecord)
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
@@ -920,22 +931,21 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
     const nextStep = screen.getByRole('button', { name: 'Next step' })
     fireEvent.mouseEnter(nextStep.parentElement!)
-    expect(screen.getByRole('button', { name: 'Re Measurement' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Follow Up Survey' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add visit' })).toBeTruthy()
     fireEvent.mouseLeave(nextStep.parentElement!)
     fireEvent.click(nextStep)
-    fireEvent.click(screen.getByRole('button', { name: label }))
-    expect((screen.getByLabelText('Visit type') as HTMLInputElement).value).toBe(label)
+    fireEvent.click(screen.getByRole('button', { name: 'Add visit' }))
+    expect(screen.queryByLabelText('Visit type')).toBeNull()
     fireEvent.change(screen.getByLabelText('Planned measurement date'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Surveyor' } })
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0101' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create visit' }))
     await waitFor(() => expect(mocks.createSurveyVisit).toHaveBeenCalledWith(
-      'work-order-1', '2026-12-15', type, [{ name: 'Surveyor', phone: '555-0101' }],
+      'work-order-1', '2026-12-15', [{ name: 'Surveyor', phone: '555-0101' }],
     ))
   })
 
-  it('offers a replacement initial visit if the original was cancelled', async () => {
+  it('offers another visit after a cancelled visit', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
       workOrders: [{
@@ -949,8 +959,7 @@ describe('SurveyWorkspacePage', () => {
     render(<MemoryRouter><SurveyWorkspacePage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Next step' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Initial Survey' }))
-    expect((screen.getByLabelText('Visit type') as HTMLInputElement).value).toBe('Initial Survey')
-    expect(screen.queryByRole('button', { name: 'Follow Up Survey' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add visit' }))
+    expect(screen.queryByLabelText('Visit type')).toBeNull()
   })
 })

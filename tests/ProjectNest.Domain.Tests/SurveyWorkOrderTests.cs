@@ -99,7 +99,7 @@ public sealed class SurveyWorkOrderTests
         firstVisit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
         workOrder.AddVisit(firstVisit);
 
-        var secondVisit = new SurveyVisit(workOrder.Id, new DateOnly(2026, 12, 6), SurveyType.ReMeasurement);
+        var secondVisit = new SurveyVisit(workOrder.Id, new DateOnly(2026, 12, 6));
         secondVisit.SetPersonnel([new SurveyPersonnel("Second Surveyor", "555-0101")]);
         Assert.Throws<InvalidOperationException>(() => workOrder.AddVisit(secondVisit));
 
@@ -199,7 +199,7 @@ public sealed class SurveyWorkOrderTests
     }
 
     [Fact]
-    public void Initial_visit_is_required_and_only_cancelled_initial_can_be_replaced()
+    public void Visits_must_belong_to_the_work_orders_measurement_occasion()
     {
         var userId = Guid.NewGuid();
         var order = new SurveyWorkOrder(Guid.NewGuid(), 1, SurveyType.InitialSurvey, null, userId);
@@ -210,16 +210,26 @@ public sealed class SurveyWorkOrderTests
             return visit;
         }
 
-        Assert.Throws<InvalidOperationException>(() => order.AddVisit(Visit(SurveyType.ReMeasurement)));
+        Assert.Throws<ArgumentException>(() => order.AddVisit(Visit(SurveyType.ReMeasurement)));
         var first = Visit(SurveyType.InitialSurvey);
         order.AddVisit(first);
         first.Cancel();
         var replacement = Visit(SurveyType.InitialSurvey);
         order.AddVisit(replacement);
-        AddVisitFiles(replacement, userId);
-        replacement.ConfirmWithoutResult("No usable result", userId);
-        Assert.Throws<InvalidOperationException>(() => order.AddVisit(Visit(SurveyType.InitialSurvey)));
-        order.AddVisit(Visit(SurveyType.FollowUpSurvey));
+
+        var reSurvey = new SurveyWorkOrder(
+            Guid.NewGuid(),
+            2,
+            SurveyType.ReMeasurement,
+            null,
+            userId);
+        var reSurveyVisit = new SurveyVisit(
+            reSurvey.Id,
+            new DateOnly(2026, 12, 6),
+            SurveyType.ReMeasurement);
+        reSurveyVisit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
+        reSurvey.AddVisit(reSurveyVisit);
+        Assert.Single(reSurvey.Visits);
     }
 
     [Fact]
@@ -239,7 +249,7 @@ public sealed class SurveyWorkOrderTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Initial_visit_confirmation_requires_a_source_file_and_visit_report(bool hasResult)
+    public void Visit_confirmation_does_not_depend_on_survey_files(bool hasResult)
     {
         var userId = Guid.NewGuid();
         var visit = new SurveyVisit(Guid.NewGuid(), new DateOnly(2026, 12, 5));
@@ -250,33 +260,23 @@ public sealed class SurveyWorkOrderTests
             else visit.ConfirmWithoutResult("No usable result", userId);
         }
 
-        Assert.Throws<InvalidOperationException>(Confirm);
-        visit.AddFile(CreateReport(userId), SurveyFileCategory.MeasurementSketch);
-        Assert.Throws<InvalidOperationException>(Confirm);
-        visit.AttachVisitReport(CreateReport(userId));
         Confirm();
         Assert.Equal(SurveyVisitStatus.Completed, visit.Status);
         Assert.Equal(userId, visit.ConfirmedByDesignerUserId);
-    }
-
-    [Fact]
-    public void Visit_report_alone_does_not_allow_confirmation()
-    {
-        var userId = Guid.NewGuid();
-        var visit = new SurveyVisit(Guid.NewGuid(), new DateOnly(2026, 12, 5));
-        visit.AttachVisitReport(CreateReport(userId));
-        Assert.Throws<InvalidOperationException>(() => visit.ConfirmWithoutResult("No result", userId));
+        Assert.Empty(visit.Files);
+        Assert.Null(visit.VisitReportFileId);
     }
 
     [Theory]
-    [InlineData(SurveyType.ReMeasurement, true)]
-    [InlineData(SurveyType.ReMeasurement, false)]
-    [InlineData(SurveyType.FollowUpSurvey, true)]
-    [InlineData(SurveyType.FollowUpSurvey, false)]
-    public void Later_visit_can_be_confirmed_without_files(SurveyType surveyType, bool hasResult)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Re_survey_visit_can_be_confirmed_without_files(bool hasResult)
     {
         var userId = Guid.NewGuid();
-        var visit = new SurveyVisit(Guid.NewGuid(), new DateOnly(2026, 12, 5), surveyType);
+        var visit = new SurveyVisit(
+            Guid.NewGuid(),
+            new DateOnly(2026, 12, 5),
+            SurveyType.ReMeasurement);
         if (hasResult)
         {
             visit.RecordActualVisitDate(new DateOnly(2026, 12, 5));

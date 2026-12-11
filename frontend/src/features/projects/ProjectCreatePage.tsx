@@ -1,15 +1,19 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  createStore,
   createProject,
+  fetchProjectBrands,
+  fetchProjectMalls,
   fetchStores,
   getApiErrorMessages,
   getErrorMessage,
 } from '../../lib/api'
-import type { CreateProjectRequest, Store } from '../../types'
+import type { CreateProjectRequest, ProjectBrandOption, ProjectMallOption, Store } from '../../types'
 
 type ProjectForm = {
-  projectNumber: string
+  brandId: string
+  mallId: string
   storeId: string
   projectNature: string
   projectCategory: string
@@ -41,7 +45,8 @@ type ProjectForm = {
 }
 
 const initialForm: ProjectForm = {
-  projectNumber: '',
+  brandId: '',
+  mallId: '',
   storeId: '',
   projectNature: '',
   projectCategory: '',
@@ -106,17 +111,32 @@ export default function ProjectCreatePage() {
   const navigate = useNavigate()
   const [form, setForm] = useState(initialForm)
   const [stores, setStores] = useState<Store[] | null>(null)
+  const [brands, setBrands] = useState<ProjectBrandOption[]>([])
+  const [malls, setMalls] = useState<ProjectMallOption[]>([])
   const [storesError, setStoresError] = useState<string | null>(null)
   const [isLoadingStores, setIsLoadingStores] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
+  const [isCreateStoreOpen, setIsCreateStoreOpen] = useState(false)
+  const [newStoreCode, setNewStoreCode] = useState('')
+  const [newUnitNumber, setNewUnitNumber] = useState('')
+  const [newStoreType, setNewStoreType] = useState<0 | 1>(0)
+  const [isCreatingStore, setIsCreatingStore] = useState(false)
+  const [createStoreErrors, setCreateStoreErrors] = useState<string[]>([])
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadStores() {
       try {
-        setStores(await fetchStores(controller.signal))
+        const [storeOptions, brandOptions, mallOptions] = await Promise.all([
+          fetchStores(controller.signal),
+          fetchProjectBrands(controller.signal),
+          fetchProjectMalls(controller.signal),
+        ])
+        setStores(storeOptions)
+        setBrands(brandOptions)
+        setMalls(mallOptions)
         setStoresError(null)
       } catch (error: unknown) {
         if (!controller.signal.aborted) {
@@ -145,7 +165,6 @@ export default function ProjectCreatePage() {
     setErrors([])
 
     const store = stores?.find((candidate) => candidate.id === form.storeId)
-    const projectNumber = form.projectNumber.trim()
     const category: 0 | 1 = form.projectCategory === '1' ? 1 : 0
     const isPermanentCounter = category === 0
     const hasExistingCounter = form.hasExistingCounter === 'true'
@@ -153,9 +172,6 @@ export default function ProjectCreatePage() {
     const mallShare = Number(form.mallPaymentPercentage)
     const validationErrors: string[] = []
 
-    if (!projectNumber) {
-      validationErrors.push('Project number: A non-empty value is required.')
-    }
     if (
       !Number.isFinite(brandShare) ||
       !Number.isFinite(mallShare) ||
@@ -198,15 +214,17 @@ export default function ProjectCreatePage() {
       setIsSubmitting(false)
       return
     }
+    if (!store.storeCode || !store.unitNumber || store.storeType === null) {
+      setErrors(['Store: Complete Store Code, Unit Number, and Store Type before creating a Project.'])
+      setIsSubmitting(false)
+      return
+    }
 
     const request: CreateProjectRequest = {
-      projectNumber,
       storeId: store.id,
       projectNature: form.projectNature === '1' ? 1 : 0,
       projectCategory: category,
       openingDate: form.openingDate,
-      brandNameSnapshot: store.brandName,
-      mallNameSnapshot: store.mallName,
       brandPaymentPercentage: brandShare,
       mallPaymentPercentage: mallShare,
       counterType:
@@ -267,17 +285,66 @@ export default function ProjectCreatePage() {
   }
 
   const selectedStore = stores?.find((store) => store.id === form.storeId)
+  const selectedBrand = brands.find((brand) => brand.id === form.brandId)
+  const selectedMall = malls.find((mall) => mall.id === form.mallId)
+  const matchingStores = (stores ?? []).filter((store) => store.brandId === form.brandId && store.mallId === form.mallId)
   const isPermanentCounter = form.projectCategory === '0'
   const hasExistingCounter = form.hasExistingCounter === 'true'
+
+  async function handleCreateStore() {
+    if (!selectedBrand || !selectedMall || isCreatingStore) return
+    setIsCreatingStore(true)
+    setCreateStoreErrors([])
+    try {
+      const response = await createStore({
+        brandId: selectedBrand.id,
+        mallId: selectedMall.id,
+        storeCode: newStoreCode.trim(),
+        unitNumber: newUnitNumber.trim(),
+        storeType: newStoreType,
+        status: 0,
+      })
+      if (!response.ok) {
+        setCreateStoreErrors(await getApiErrorMessages(response))
+        return
+      }
+      const createdResponse: unknown = await response.json()
+      if (!createdResponse || typeof createdResponse !== 'object' || !('id' in createdResponse) || typeof createdResponse.id !== 'string') {
+        throw new Error('The Store was created, but the API did not return its identifier.')
+      }
+      const createdStore: Store = {
+        id: createdResponse.id,
+        brandId: selectedBrand.id,
+        brandName: selectedBrand.name,
+        mallId: selectedMall.id,
+        mallName: selectedMall.name,
+        storeCode: newStoreCode.trim().toUpperCase(),
+        unitNumber: newUnitNumber.trim(),
+        storeType: newStoreType,
+        status: 0,
+      }
+      setStores((current) => [...(current ?? []), createdStore])
+      update('storeId', createdStore.id)
+      void fetchStores().then(setStores).catch(() => undefined)
+      setNewStoreCode('')
+      setNewUnitNumber('')
+      setNewStoreType(0)
+      setIsCreateStoreOpen(false)
+    } catch (error: unknown) {
+      setCreateStoreErrors([getErrorMessage(error)])
+    } finally {
+      setIsCreatingStore(false)
+    }
+  }
 
   return (
     <div className="page-stack">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Project management / Projects</p>
-          <h1>Create project</h1>
+          <p className="eyebrow">Projects / Create</p>
+          <h1>Create Project</h1>
           <p className="page-description">
-            Capture the core project brief. Designer assignment can be completed later.
+            Create a Project under its Brand-in-Mall Store. Required fields, optional configuration and payment allocation are grouped below.
           </p>
         </div>
         <Link className="button button-secondary" to="/projects">
@@ -295,31 +362,59 @@ export default function ProjectCreatePage() {
             <span className="required-note">Required fields marked by browser validation</span>
           </div>
           <div className="field-grid">
-            <Field label="Project number">
-              <input
-                name="projectNumber"
-                value={form.projectNumber}
-                onChange={(event) => update('projectNumber', event.target.value)}
-                autoComplete="off"
-                required
-              />
+            <Field label="Brand">
+              <select value={form.brandId} onChange={(event) => setForm((current) => ({ ...current, brandId: event.target.value, mallId: '', storeId: '' }))} required>
+                <option value="">Select Brand</option>
+                {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Mall">
+              <select value={form.mallId} onChange={(event) => setForm((current) => ({ ...current, mallId: event.target.value, storeId: '' }))} disabled={!form.brandId} required>
+                <option value="">Select Mall</option>
+                {malls.map((mall) => <option key={mall.id} value={mall.id}>{mall.name} · {mall.city}</option>)}
+              </select>
             </Field>
             <Field label="Store">
               <select
                 name="storeId"
                 value={form.storeId}
                 onChange={(event) => update('storeId', event.target.value)}
-                disabled={isLoadingStores || stores === null || stores.length === 0}
+                disabled={!form.brandId || !form.mallId || isLoadingStores || stores === null || matchingStores.length === 0}
                 required
               >
-                <option value="">Select a store</option>
-                {stores?.map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.brandName} · {store.mallName}
+                <option value="">{!form.brandId || !form.mallId ? 'Choose Brand and Mall first' : matchingStores.length ? 'Select matching Store' : 'No matching Stores'}</option>
+                {matchingStores.map((store) => (
+                  <option key={store.id} value={store.id} disabled={!store.storeCode || !store.unitNumber || store.storeType === null}>
+                    {store.storeCode ?? 'Store details required'} · Unit {store.unitNumber ?? '—'}{store.storeType === null ? ' · Complete Store details before use' : ''}
                   </option>
                 ))}
               </select>
             </Field>
+            {form.brandId && form.mallId && (
+              <div className="field-grid-span-full">
+                <button className="button button-secondary button-small" type="button" onClick={() => { setIsCreateStoreOpen((open) => !open); setCreateStoreErrors([]) }}>
+                  {isCreateStoreOpen ? 'Cancel new Store' : 'Create New Store'}
+                </button>
+              </div>
+            )}
+            {isCreateStoreOpen && selectedBrand && selectedMall && (
+              <div className="field-grid-span-full panel compact-form">
+                <h3>Create New Store · {selectedBrand.name} · {selectedMall.name}</h3>
+                <p className="section-note">This Store will be associated with the selected Brand and Mall.</p>
+                <div className="field-grid field-grid-3">
+                  <Field label="Store Code"><input value={newStoreCode} onChange={(event) => setNewStoreCode(event.target.value)} required /></Field>
+                  <Field label="Unit Number"><input value={newUnitNumber} onChange={(event) => setNewUnitNumber(event.target.value)} required /></Field>
+                  <Field label="Store Type">
+                    <select value={newStoreType} onChange={(event) => setNewStoreType(event.target.value === '1' ? 1 : 0)}>
+                      <option value={0}>Permanent Counter</option>
+                      <option value={1}>Independent Beauty Room</option>
+                    </select>
+                  </Field>
+                </div>
+                {createStoreErrors.length > 0 && <div className="alert alert-error" role="alert"><ul>{createStoreErrors.map((message) => <li key={message}>{message}</li>)}</ul></div>}
+                <button className="button button-primary button-small" type="button" disabled={isCreatingStore || !newStoreCode.trim() || !newUnitNumber.trim()} onClick={() => void handleCreateStore()}>{isCreatingStore ? 'Creating Store…' : 'Save Store and Select'}</button>
+              </div>
+            )}
             <Field label="Project nature">
               <select
                 name="projectNature"
@@ -390,9 +485,9 @@ export default function ProjectCreatePage() {
               <span className="related-record-mark" aria-hidden="true">S</span>
               <div>
                 <strong>{selectedStore.brandName} · {selectedStore.mallName}</strong>
-                <p>Brand and Mall names will be saved as project snapshots.</p>
+                <p>Brand and Mall names will be saved as project snapshots. Project Number: {selectedStore.storeCode ? `${selectedStore.storeCode}-[assigned on save]` : 'Store details required'}.</p>
               </div>
-              <code>{selectedStore.id}</code>
+              <code>{selectedStore.storeCode ?? selectedStore.id}</code>
             </div>
           )}
           {storesError && (

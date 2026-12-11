@@ -51,13 +51,14 @@ ProjectNest — Full Business Lifecycle
 │   ├── 4. Initial Site Survey Preparation
 │   │   ├── Designer reviews Mall drawings and available project information
 │   │   ├── Designer identifies missing or unclear information to verify on site
-│   │   ├── Team Manager Assistant creates a Project-linked Site Survey Work Order with its first planned Survey Visit
+│   │   ├── Team Manager Assistant creates a Project-linked Site Survey Work Order for this independent measurement occasion with its first planned Survey Visit
 │   │   ├── Mall Contact is contacted to arrange survey
 │   │   └── Engineering coordinates at least one Survey Person (name and phone) for the visit
 │   │
 │   ├── 5. Initial Site Survey
 │   │   ├── A Project has at most one unfinished, automatically numbered survey work order
-│   │   ├── Each work order starts with an Initial Survey Visit and may require re-measurement or follow-up visits
+│   │   ├── Each independent measurement occasion has its own Work Order
+│   │   ├── A Work Order may contain multiple sequential Visits
 │   │   │
 │   │   ├── Each Survey Visit records:
 │   │   │   ├── Visit Date
@@ -76,13 +77,15 @@ ProjectNest — Full Business Lifecycle
 │   │   ├── Visit statuses: Planned, InProgress, Completed, Cancelled
 │   │   ├── Survey Personnel may differ between Survey Visits
 │   │   ├── Only one Survey Visit may be planned or in progress at a time
-│   │   ├── Additional Survey Visits are arranged only after the current visit is completed or cancelled
-│   │   ├── Initial Survey confirmation requires a source file and a visit report; files for later visits are optional
+│   │   ├── A new Survey Visit is started only after the current visit is completed or cancelled
 │   │   ├── Uploaded Survey Visit Reports retained
 │   │   │   └── Important site changes can be traced across visits
 │   │   ├── The current responsible Designer confirms each Survey Visit
 │   │   ├── Visit confirmation does not complete the Survey Work Order
-│   │   ├── Designer submits the Final Survey Report before explicitly completing the work order
+│   │   ├── Designer uploads the Measurement Report
+│   │   ├── Designer explicitly selects Complete Work Order after upload
+│   │   ├── Uploading the report or completing all Visits never automatically completes the Work Order
+│   │   ├── The Work Order remains unfinished until the Designer confirms completion
 │   │   ├── The work order may be completed only when no visit is planned or in progress
 │   │   ├── A paused work order resumes to its prior status
 │   │   │   └── Final client-facing PDF retained
@@ -126,10 +129,11 @@ ProjectNest — Full Business Lifecycle
 │   │   └── Production / Order Drawing prepared
 │   │
 │   ├── 11. Re-measurement / Verification Survey
+│   │   ├── If further measurement is required after the earlier Work Order is completed, create a new Re-survey Work Order
+│   │   ├── Never reopen a completed Work Order for later measurement
+│   │   ├── The Re-survey Work Order may require one or multiple sequential Survey Visits
+│   │   ├── The Re-survey Work Order follows the same Visit, report-upload, and manual completion rules as every other Work Order
 │   │   ├── Verification Survey arranged before Factory Order
-│   │   ├── Verification Survey may require one or multiple Survey Visits
-│   │   ├── Survey Visits follow the same visit and file-recording structure
-│   │   │   as the Initial Survey
 │   │   ├── Initial Survey and Production / Order Drawing checked
 │   │   │   against current site conditions
 │   │   ├── Site-condition changes and discrepancies recorded

@@ -58,9 +58,11 @@ Engineering Manager Assistant assigns Survey Personnel
         ↓
 Site Survey
         ↓
-Designer checks completeness / consistency
+Sequential Survey Visits
         ↓
-Supplement or correct if required
+Measurement Report Upload
+        ↓
+Designer explicitly completes Work Order
         ↓
 Survey Personnel + Mall Representative sign
         ↓

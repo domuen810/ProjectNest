@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import {
   createIdentityUser,
   fetchIdentityUsers,
@@ -28,6 +29,7 @@ const emptyForm: UserForm = {
 }
 
 export default function OrganizationPage() {
+  const isInvitePage = useLocation().pathname === '/organization/new'
   const [users, setUsers] = useState<IdentityUser[]>([])
   const [roles, setRoles] = useState<SystemRole[]>([])
   const [positions, setPositions] = useState<JobPosition[]>([])
@@ -70,16 +72,6 @@ export default function OrganizationPage() {
     void loadData(controller.signal)
     return () => controller.abort()
   }, [])
-
-  function startCreate() {
-    setSelectedUserId(null)
-    setForm({
-      ...emptyForm,
-      jobPositionCode: positions[0]?.code ?? '',
-    })
-    setError(null)
-    setSuccess(null)
-  }
 
   function selectUser(user: IdentityUser) {
     setSelectedUserId(user.id)
@@ -152,19 +144,25 @@ export default function OrganizationPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Administration</p>
-          <h1>Users &amp; access</h1>
-          <p>Manage user accounts, fixed job positions, and system-role assignments.</p>
+          <h1>{isInvitePage ? 'Invite User' : 'Users & access'}</h1>
+          <p>
+            {isInvitePage
+              ? 'Create a user account with a catalogued job position and system-role assignments.'
+              : 'Manage user accounts, fixed job positions, and system-role assignments.'}
+          </p>
         </div>
-        <button className="button button-primary" type="button" onClick={startCreate}>
-          Create user
-        </button>
+        {isInvitePage ? (
+          <Link className="button button-secondary" to="/organization">Back to Administration</Link>
+        ) : (
+          <Link className="button button-primary" to="/organization/new">Create user</Link>
+        )}
       </div>
 
       {error && <div className="state-block state-error" role="alert">{error}</div>}
       {success && <div className="state-block" role="status">{success}</div>}
 
-      <div className="split-panels identity-panels">
-        <section className="panel">
+      <div className={`split-panels identity-panels${isInvitePage ? ' identity-invite-panels' : ''}`}>
+        {!isInvitePage && <section className="panel">
           <div className="panel-toolbar">
             <div>
               <h2>User accounts</h2>
@@ -181,7 +179,7 @@ export default function OrganizationPage() {
             </div>
           ) : (
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table data-table--users">
                 <thead>
                   <tr><th>User</th><th>Job position</th><th>Roles</th><th>Status</th></tr>
                 </thead>
@@ -208,13 +206,15 @@ export default function OrganizationPage() {
               </table>
             </div>
           )}
-        </section>
+        </section>}
 
         <section className="form-card identity-editor">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">{selectedUserId ? 'Edit account access' : 'New account'}</p>
-              <h2>{selectedUserId ? form.name : 'Create user'}</h2>
+              <p className="eyebrow">
+                {selectedUserId ? 'Edit account access' : 'New account'}
+              </p>
+              <h2>{selectedUserId ? form.name : isInvitePage ? 'Invite User' : 'Create user'}</h2>
             </div>
           </div>
           <form className="identity-form" onSubmit={handleSubmit}>

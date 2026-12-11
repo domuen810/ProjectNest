@@ -211,7 +211,6 @@ public static class SurveyEndpoints
                     var result = await surveyService.CreateVisitAsync(
                         workOrderId,
                         request.PlannedDate,
-                        request.SurveyType,
                         request.Personnel,
                         GetUserId(principal),
                         CanManageAllProjects(principal),
@@ -468,7 +467,6 @@ public sealed record UpdateSurveyWorkOrderRequest(
 
 public sealed record CreateSurveyVisitRequest(
     DateOnly PlannedDate,
-    string SurveyType,
     IReadOnlyList<SurveyPersonnelInput> Personnel);
 
 public sealed record UpdateSurveyVisitRequest(

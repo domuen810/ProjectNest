@@ -85,8 +85,7 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
 
         if (surveyType.HasValue)
         {
-            query = query.Where(workOrder =>
-                workOrder.Visits.Any(visit => visit.SurveyType == surveyType.Value));
+            query = query.Where(workOrder => workOrder.SurveyType == surveyType.Value);
         }
 
         if (status.HasValue)
@@ -310,12 +309,6 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
         {
             throw new SurveyConflictException(
                 "Another active visit already exists for this survey work order.");
-        }
-        catch (DbUpdateException exception) when (
-            IsUniqueViolation(exception, "IX_SurveyVisits_SurveyWorkOrderId_SurveyType"))
-        {
-            throw new SurveyConflictException(
-                "This work order already has an effective Initial Survey visit.");
         }
     }
 
