@@ -571,7 +571,9 @@ Relationship:
 Project 1 ───── 0..* SurveyWorkOrder
 ```
 
-`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project has at most one unfinished work order. The work order's existing `SurveyType` is retained as historical metadata; visit types determine the current workflow.
+`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple historical Work Orders but at most one unfinished Work Order.
+
+Each independent measurement occasion has its own Work Order. A later Re-survey therefore requires a new Work Order after the earlier one is completed; a completed Work Order is never reopened for additional measurement. The existing Work Order `SurveyType` is retained only as current/historical persistence metadata until the implementation is reconciled. It must not be interpreted as allowing Initial Survey and Re-survey occasions to coexist as Visit types in one Work Order.
 
 ---
 
@@ -608,9 +610,11 @@ Planned
 InProgress
 ```
 
-`SurveyType` is `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey`. A new work order starts with an Initial Survey visit and can have at most one non-cancelled Initial Survey visit.
+Visits are sequential within their Work Order. Only one unfinished Visit may exist at a time, and the next Visit may be started only after the previous Visit is completed or cancelled.
 
 Each SurveyVisit requires a planned date and at least one survey person. Personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
+
+The retained `SurveyVisit.SurveyType` values (`InitialSurvey`, `ReMeasurement`, and `FollowUpSurvey`) are historical persistence metadata. New Visits inherit their Work Order's type. They are not user-selectable Visit types and must not be used to place a later Re-survey occasion inside an Initial Survey Work Order.
 
 ---
 
@@ -1759,11 +1763,13 @@ SurveyWorkOrder uses `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancel
 
 `ConfirmWithoutResult` requires a non-empty reason, retained as `NoResultReason`; this does not introduce an `Incomplete` status.
 
-Only the project's currently assigned responsible Designer can confirm a SurveyVisit. The visit records the confirming Designer and confirmation time. A work order is completed explicitly by that Designer after the final survey report is submitted and all visits are completed or cancelled.
+Only the project's currently assigned responsible Designer can confirm a SurveyVisit. The visit records the confirming Designer and confirmation time.
 
-An Initial Survey visit requires at least one measurement or source file and a visit report before confirmation, including confirmation without a usable result. Files are optional for ReMeasurement and FollowUpSurvey visits.
+Completing a Visit never automatically completes its Work Order. The responsible Designer uploads the measurement report and must then explicitly select `Complete Work Order`. The Work Order remains unfinished until that manual confirmation, and no Visit may remain planned or in progress.
 
 A cancelled SurveyVisit cannot subsequently be confirmed.
+
+A Re-survey after Work Order completion must create a new Work Order. Completed Work Orders are not reopened, and all new Work Orders follow the same sequential-Visit and manual-completion rules.
 
 ---
 
@@ -1900,13 +1906,19 @@ Cancelled Projects remain in the system.
 
 SURVEY
 
-One SurveyWorkOrder may require multiple SurveyVisits.
+A Project may have multiple SurveyWorkOrders, but only one unfinished SurveyWorkOrder at a time.
+
+Each independent measurement occasion, including Re-survey, uses its own SurveyWorkOrder. A completed WorkOrder is not reopened.
+
+One SurveyWorkOrder may require multiple sequential SurveyVisits.
+
+Only one unfinished SurveyVisit may exist in a WorkOrder at a time. Completing a Visit does not complete the WorkOrder.
 
 Survey personnel may differ between visits; each visit records its own name/phone SurveyPersonnel, not Users.
 
 Each visit retains its own source files and report.
 
-Final Survey Report belongs to SurveyWorkOrder.
+The measurement report belongs to SurveyWorkOrder. Uploading it does not complete the WorkOrder; the responsible Designer must explicitly confirm completion.
 
 
 DRAWING
