@@ -43,7 +43,7 @@ it('notifies the sidebar after a successful creation, but not a failed one', asy
   vi.stubGlobal('fetch', vi.fn()
     .mockResolvedValueOnce({ ok: true })
     .mockResolvedValueOnce({ ok: false }))
-  const request = { brandId: 'brand', mallId: 'mall', status: 0 as const }
+  const request = { brandId: 'brand', mallId: 'mall', storeCode: 'S-001', unitNumber: '1', storeType: 0 as const, status: 0 as const }
 
   await createStore(request)
   await createStore(request)

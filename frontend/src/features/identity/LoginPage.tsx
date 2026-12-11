@@ -14,6 +14,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -41,43 +42,67 @@ export default function LoginPage() {
 
   return (
     <main className="identity-login">
-      <section className="form-card identity-login-card">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">ProjectNest</p>
-            <h1>Sign in</h1>
-            <p>Use your ProjectNest account to continue.</p>
-          </div>
+      <div className="identity-login-content">
+        <div className="identity-login-brand" aria-label="ProjectNest">
+          <span className="identity-login-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+          <strong>ProjectNest</strong>
         </div>
-        <form className="identity-form" onSubmit={handleSubmit}>
-          <label className="field">
-            <span>Email</span>
-            <input
-              autoComplete="username"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <input
-              autoComplete="current-password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </label>
-          {error && <p className="inline-error" role="alert">{error}</p>}
-          <div className="form-actions">
-            <button className="button button-primary" disabled={isSubmitting} type="submit">
-              {isSubmitting ? 'Signing in…' : 'Sign in'}
-            </button>
+        <section className="form-card identity-login-card">
+          <div className="panel-heading">
+            <div>
+              <h1>Sign in</h1>
+              <p>Enter your credentials to access your workspace.</p>
+            </div>
           </div>
-        </form>
-      </section>
+          <form className="identity-form" onSubmit={handleSubmit}>
+            <label className="field">
+              <span>Email</span>
+              <input
+                autoComplete="email"
+                placeholder="name@workspace.com"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <span className="identity-password-field">
+                <input
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  type={isPasswordVisible ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+                <button
+                  aria-pressed={isPasswordVisible}
+                  className="identity-password-toggle"
+                  onClick={() => setIsPasswordVisible((visible) => !visible)}
+                  type="button"
+                >
+                  {isPasswordVisible ? 'Hide password' : 'Show password'}
+                </button>
+              </span>
+            </label>
+            {error && <p className="inline-error" role="alert">{error}</p>}
+            <div className="form-actions">
+              <button className="button button-primary" disabled={isSubmitting} type="submit">
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
+              </button>
+            </div>
+          </form>
+        </section>
+        <aside className="validation-annotation" aria-label="Validation state annotation">
+          <span className="annotation-dot" aria-hidden="true" />
+          <p className="annotation-text">
+            <span className="annotation-label">Validation state annotation:</span>
+            {' '}Generic inline error message renders beneath the affected field or above the submit action when credentials are invalid or required fields are empty.
+          </p>
+        </aside>
+      </div>
     </main>
   )
 }

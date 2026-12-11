@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   fetchStores: vi.fn(),
   fetchSurveyWorkspace: vi.fn(),
   fetchIdentityUsers: vi.fn(),
+  fetchDrawingRevisions: vi.fn(),
+  fetchProductionOrders: vi.fn(),
 }))
 
 vi.mock('../lib/api', () => ({
@@ -29,6 +31,8 @@ beforeEach(() => {
   mocks.fetchStores.mockResolvedValue([{}])
   mocks.fetchSurveyWorkspace.mockResolvedValue({ workOrders: [{}, {}, {}] })
   mocks.fetchIdentityUsers.mockResolvedValue([{}, {}, {}, {}])
+  mocks.fetchDrawingRevisions.mockResolvedValue([])
+  mocks.fetchProductionOrders.mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -38,47 +42,73 @@ afterEach(() => {
 })
 
 describe('AppShell navigation', () => {
+  it('uses the signed-in profile and shared header controls on the Brands & Malls page', () => {
+    const { container } = render(<MemoryRouter initialEntries={['/directory']}><AppShell /></MemoryRouter>)
+
+    expect(screen.getByText('Test user')).toBeTruthy()
+    expect(screen.queryByText('Admin User')).toBeNull()
+    expect(screen.getByText('Project Workspace')).toBeTruthy()
+    expect(container.querySelector('.breadcrumb strong')?.textContent).toBe('Brands & Malls')
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Help' })).toBeTruthy()
+  })
+
+  it.each([
+    '/',
+    '/projects',
+    '/projects/project-1',
+    '/projects/new',
+    '/surveys/work-orders/work-order-1',
+    '/drawings/new',
+    '/production/order-1',
+    '/organization',
+  ])('skips the live application shell for static preview route %s', (path) => {
+    render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>)
+
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
+    expect(mocks.fetchProjects).not.toHaveBeenCalled()
+  })
+
   it('shows icon navigation without group headings and keeps restricted links hidden', () => {
-    render(<MemoryRouter><AppShell /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/future']}><AppShell /></MemoryRouter>)
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
     const links = within(navigation).getAllByRole('link')
-    expect(links).toHaveLength(9)
+    expect(links).toHaveLength(6)
     expect(links.every((link) => link.querySelector('svg[aria-hidden="true"]'))).toBe(true)
     expect(within(navigation).queryByText('Work management')).toBeNull()
     expect(within(navigation).queryByText('Future scope')).toBeNull()
-    expect(within(navigation).queryByRole('link', { name: /Users & access/ })).toBeNull()
-    expect(within(navigation).getByRole('link', { name: /Later phases/ }).getAttribute('href')).toBe('/future')
+    expect(within(navigation).queryByRole('link', { name: /Administration/ })).toBeNull()
   })
 
   it('retains the permission-controlled link and closes the mobile menu on navigation', () => {
     mocks.permissions = ['identity.users.manage']
-    render(<MemoryRouter><AppShell /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/future']}><AppShell /></MemoryRouter>)
 
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
     expect(screen.getByRole('button', { name: 'Close navigation' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('link', { name: /Users & access/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Administration/ }))
     expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull()
   })
 
-  it('shows accessible record counts and retains preview labels', async () => {
+  it('shows accessible record counts and live operational registers', async () => {
     mocks.permissions = ['identity.users.manage']
-    render(<MemoryRouter><AppShell /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/future']}><AppShell /></MemoryRouter>)
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
     await waitFor(() => {
       expect(within(navigation).getByRole('link', { name: /Projects/ }).textContent).toContain('2')
-      expect(within(navigation).getByRole('link', { name: /Stores/ }).textContent).toContain('1')
+      expect(within(navigation).getByRole('link', { name: /Reference Data/ }).textContent).toContain('1')
       expect(within(navigation).getByRole('link', { name: /Site surveys/ }).textContent).toContain('3')
-      expect(within(navigation).getByRole('link', { name: /Users & access/ }).textContent).toContain('4')
+      expect(within(navigation).getByRole('link', { name: /Administration/ }).textContent).toContain('4')
     })
-    expect(within(navigation).getByRole('link', { name: /Drawings/ }).textContent).toContain('Preview')
-    expect(within(navigation).getByRole('link', { name: /Later phases/ }).textContent).toContain('Future')
+    expect(within(navigation).getByRole('link', { name: /Drawings/ }).textContent).toContain('0')
+    expect(within(navigation).getByRole('link', { name: /Production/ }).textContent).toContain('0')
   })
 
   it('refreshes counts after a change and shows errors instead of zero', async () => {
     mocks.fetchStores.mockRejectedValue(new Error('Unavailable'))
-    render(<MemoryRouter><AppShell /></MemoryRouter>)
-    await screen.findByLabelText('Stores count unavailable: Unavailable')
+    render(<MemoryRouter initialEntries={['/future']}><AppShell /></MemoryRouter>)
+    await screen.findByLabelText('Reference Data count unavailable: Unavailable')
     expect(mocks.fetchIdentityUsers).not.toHaveBeenCalled()
     mocks.fetchProjects.mockResolvedValue([{}, {}, {}])
     window.dispatchEvent(new Event('projectnest:record-counts-changed'))

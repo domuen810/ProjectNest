@@ -123,7 +123,7 @@ describe('ProjectLifecycleTimeline', () => {
     const surveyDetails = screen.getByRole('region', { name: /Site Survey/ })
     expect(survey.getAttribute('aria-expanded')).toBe('true')
     expect(within(surveyDetails).getByText(/Survey · #001/)).toBeTruthy()
-    expect(within(surveyDetails).getByText('Initial Survey visit')).toBeTruthy()
+    expect(within(surveyDetails).getByText('Visit 1')).toBeTruthy()
     expect(within(surveyDetails).getByText('survey-pack.pdf')).toBeTruthy()
 
     const design = screen.getByRole('button', { name: /Design/ })

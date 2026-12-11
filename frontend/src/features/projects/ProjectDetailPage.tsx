@@ -99,6 +99,14 @@ export default function ProjectDetailPage() {
             <StatusBadge kind="project" value={project.status} />
           </section>
 
+          <nav className="project-tabs" aria-label="Project sections">
+            <Link className="project-tab project-tab-active" to={`/projects/${project.id}#overview`}>Overview</Link>
+            <Link className="project-tab" to={`/surveys?projectId=${encodeURIComponent(project.id)}`}>Surveys</Link>
+            <Link className="project-tab" to={`/drawings?projectId=${encodeURIComponent(project.id)}`}>Drawings <span className="nav-status">Preview</span></Link>
+            <Link className="project-tab" to={`/production?projectId=${encodeURIComponent(project.id)}`}>Production <span className="nav-status">Preview</span></Link>
+            <a className="project-tab" href="#timeline">History</a>
+          </nav>
+
           {isTimelineLoading && (
             <section className="panel lifecycle-panel" aria-live="polite">
               <div className="state-block">Loading project lifecycle data…</div>
@@ -114,7 +122,7 @@ export default function ProjectDetailPage() {
             <ProjectLifecycleTimeline project={project} timeline={timeline} />
           )}
 
-          <div className="detail-grid">
+          <div className="detail-grid" id="overview">
             <section className="panel detail-panel">
               <div className="panel-heading">
                 <div><p className="eyebrow">Project record</p><h2>Overview</h2></div>
