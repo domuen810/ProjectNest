@@ -103,7 +103,7 @@ public sealed class SurveyServiceTests
             CancellationToken.None);
         var second = await service.CreateWorkOrderAsync(
             repository.ProjectId,
-            nameof(SurveyType.InitialSurvey),
+            nameof(SurveyType.ReMeasurement),
             null,
             null,
             new DateOnly(2026, 12, 12),
@@ -191,7 +191,7 @@ public sealed class SurveyServiceTests
     }
 
     [Fact]
-    public async Task Designer_cannot_confirm_a_visit_without_both_required_files()
+    public async Task Designer_can_confirm_a_visit_without_files()
     {
         var repository = new FakeSurveyRepository
         {
@@ -200,28 +200,26 @@ public sealed class SurveyServiceTests
         };
         repository.SetWorkOrderWithVisit();
         var service = new SurveyService(repository, new FakeStoredFileStorage());
-        repository.Visit!.AddFile(CreateReport(repository.UserId), SurveyFileCategory.MeasurementSketch);
+        await service.ConfirmVisitAsync(
+            repository.WorkOrder!.Id,
+            repository.Visit!.Id,
+            false,
+            "No usable result",
+            repository.UserId,
+            false,
+            CancellationToken.None);
 
-        await Assert.ThrowsAsync<SurveyConflictException>(() =>
-            service.ConfirmVisitAsync(repository.WorkOrder!.Id, repository.Visit.Id,
-                false, "No usable result", repository.UserId, false, CancellationToken.None));
-
-        Assert.Equal(SurveyVisitStatus.Planned, repository.Visit.Status);
-        Assert.Equal(0, repository.SaveCount);
+        Assert.Equal(SurveyVisitStatus.Completed, repository.Visit.Status);
+        Assert.Equal(1, repository.SaveCount);
     }
 
     [Fact]
-    public async Task Development_admin_override_allows_designer_actions_but_not_missing_files()
+    public async Task Development_admin_override_allows_designer_actions()
     {
         var repository = new FakeSurveyRepository { JobPositionCode = "ENGINEER" };
         repository.SetWorkOrderWithVisit();
         var service = new SurveyService(repository, new FakeStoredFileStorage());
 
-        await Assert.ThrowsAsync<SurveyConflictException>(() =>
-            service.ConfirmVisitAsync(repository.WorkOrder!.Id, repository.Visit!.Id,
-                false, "No usable result", repository.UserId, true, CancellationToken.None, true));
-
-        AddVisitFiles(repository.Visit!, repository.UserId);
         await service.ConfirmVisitAsync(repository.WorkOrder!.Id, repository.Visit!.Id,
             false, "No usable result", repository.UserId, true, CancellationToken.None, true);
         Assert.Equal(repository.UserId, repository.Visit.ConfirmedByDesignerUserId);
@@ -276,10 +274,8 @@ public sealed class SurveyServiceTests
         Assert.Equal(2, repository.SaveCount);
     }
 
-    [Theory]
-    [InlineData(SurveyType.ReMeasurement)]
-    [InlineData(SurveyType.FollowUpSurvey)]
-    public async Task Designer_can_confirm_a_later_visit_without_files(SurveyType surveyType)
+    [Fact]
+    public async Task Designer_can_confirm_an_additional_visit()
     {
         var repository = new FakeSurveyRepository
         {
@@ -304,7 +300,6 @@ public sealed class SurveyServiceTests
         var secondResult = await service.CreateVisitAsync(
             repository.WorkOrder!.Id,
             new DateOnly(2026, 12, 12),
-            surveyType.ToString(),
             [new SurveyPersonnelInput("Second Surveyor", "555-0101")],
             repository.UserId,
             canManageAllProjects: false,
@@ -333,7 +328,7 @@ public sealed class SurveyServiceTests
     }
 
     [Fact]
-    public async Task Cannot_create_a_follow_up_visit_while_a_visit_is_open()
+    public async Task Cannot_create_an_additional_visit_while_a_visit_is_open()
     {
         var repository = new FakeSurveyRepository { HasProjectAssignment = true };
         repository.SetWorkOrderWithVisit();
@@ -343,7 +338,6 @@ public sealed class SurveyServiceTests
             service.CreateVisitAsync(
                 repository.WorkOrder!.Id,
                 new DateOnly(2026, 12, 12),
-                nameof(SurveyType.FollowUpSurvey),
                 [new SurveyPersonnelInput("Second Surveyor", "555-0101")],
                 repository.UserId,
                 canManageAllProjects: false,

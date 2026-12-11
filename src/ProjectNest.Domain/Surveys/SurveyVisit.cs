@@ -168,13 +168,6 @@ public class SurveyVisit
             throw new ArgumentException("Confirming designer is required.", nameof(designerUserId));
         }
 
-        if (SurveyType is not (SurveyType.ReMeasurement or SurveyType.FollowUpSurvey) &&
-            (files.Count == 0 || !VisitReportFileId.HasValue))
-        {
-            throw new InvalidOperationException(
-                "A measurement or source file and a visit report are required before completing an Initial Survey visit.");
-        }
-
         ConfirmedByDesignerUserId = designerUserId;
         ConfirmedAt = DateTime.UtcNow;
         Status = SurveyVisitStatus.Completed;

@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   confirmSurveyVisit,
   createSurveyVisit,
@@ -32,7 +32,7 @@ import type {
   SurveyVisit,
 } from '../../types'
 
-const surveyTypes = ['InitialSurvey', 'ReMeasurement', 'FollowUpSurvey']
+const surveyTypes = ['InitialSurvey', 'ReMeasurement']
 const workOrderStatuses = ['Planned', 'InProgress', 'Paused', 'Completed', 'Cancelled']
 type SurveyVisitAction = 'edit' | 'source-file' | 'report' | 'confirm'
 type SurveyWorkOrderAction = 'edit' | 'add-visit' | 'final-report' | 'complete' | 'cancel'
@@ -68,9 +68,13 @@ function displayValue(value: string) {
   return value.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
 
+function displaySurveyOccasion(value: string) {
+  return value === 'ReMeasurement' ? 'Re-survey' : displayValue(value)
+}
+
 function currentSurveyNode(workOrder: SurveyWorkOrder) {
   if (workOrder.status === 'Completed') {
-    return { label: 'Survey completed', status: 'Completed' }
+    return { label: 'Work order completed', status: 'Completed' }
   }
   if (workOrder.status === 'Cancelled') {
     return { label: 'Survey cancelled', status: 'Cancelled' }
@@ -356,8 +360,6 @@ function SurveyVisitEditor({
     workOrder.status !== 'Paused' && workOrder.status !== 'Completed' && workOrder.status !== 'Cancelled'
   const canCompleteVisit = canConfirm && canEdit && visit.status !== 'Completed'
   const canChangeStatus = visit.status === 'Planned' || visit.status === 'InProgress'
-  const filesOptional = visit.surveyType === 'ReMeasurement' || visit.surveyType === 'FollowUpSurvey'
-  const hasRequiredFiles = filesOptional || (visit.files.length > 0 && Boolean(visit.visitReportFile))
   const visitPath = `/surveys/work-orders/${workOrder.id}/visits/${visit.id}`
   const files = [
     ...visit.files.map(({ category, file }) => ({
@@ -379,7 +381,7 @@ function SurveyVisitEditor({
           type="button"
         >
           <span className="survey-visit-summary-line">
-            <strong>{displayValue(visit.surveyType)}</strong>
+            <strong>Survey visit {visitNumber}</strong>
             <span>
               {visit.actualVisitDate
                 ? `Visited ${formatDate(visit.actualVisitDate)}`
@@ -578,12 +580,7 @@ function SurveyVisitEditor({
                 }}
               >
                 <h5>Complete visit</h5>
-                {!hasRequiredFiles && (
-                  <p className="inline-error">Upload a measurement or source file and a visit report before confirming.</p>
-                )}
-                {filesOptional && (
-                  <p className="survey-next-step-waiting">Files are optional for this visit.</p>
-                )}
+                <p className="survey-next-step-waiting">Visit files and reports are optional.</p>
                 <label className="survey-checkbox">
                   <input
                     autoFocus
@@ -608,7 +605,7 @@ function SurveyVisitEditor({
                 )}
                 <button
                   className="button button-primary button-small"
-                  disabled={isSaving || !hasRequiredFiles || (hasMeasurementResult && !visit.actualVisitDate)}
+                  disabled={isSaving || (hasMeasurementResult && !visit.actualVisitDate)}
                   type="submit"
                 >
                   Confirm completion
@@ -687,14 +684,12 @@ function SurveyWorkOrderCard({
   const [activeAction, setActiveAction] = useState<SurveyWorkOrderAction | null>(null)
   const [notes, setNotes] = useState(workOrder.notes ?? '')
   const [newVisitDate, setNewVisitDate] = useState('')
-  const [newVisitType, setNewVisitType] = useState('ReMeasurement')
   const [nextStepOpen, setNextStepOpen] = useState(false)
   const [newVisitPersonnel, setNewVisitPersonnel] = useState<SurveyPersonnel[]>([
     { name: '', phone: '' },
   ])
   const terminal = workOrder.status === 'Completed' || workOrder.status === 'Cancelled'
   const paused = workOrder.status === 'Paused'
-  const requiresInitialVisit = !workOrder.visits.some((visit) => visit.status !== 'Cancelled')
   const hasOpenVisit = workOrder.visits.some(
     (visit) => visit.status === 'Planned' || visit.status === 'InProgress',
   )
@@ -702,7 +697,7 @@ function SurveyWorkOrderCard({
   const designerName = project ? project.responsibleDesignerName ?? 'Not assigned' : 'Unavailable'
   const workOrderPath = `/surveys/work-orders/${workOrder.id}`
   const workOrderFiles = workOrder.finalSurveyReportFile
-    ? [{ ...workOrder.finalSurveyReportFile, category: 'Final report' }]
+    ? [{ ...workOrder.finalSurveyReportFile, category: 'Measurement report' }]
     : []
 
   function toggleAction(action: SurveyWorkOrderAction) {
@@ -712,6 +707,7 @@ function SurveyWorkOrderCard({
   return (
     <article className="panel survey-work-order">
       <button
+        aria-label={`${surveyName} detail`}
         aria-expanded={expanded}
         className="survey-work-order-toggle"
         onClick={onToggleExpanded}
@@ -719,6 +715,7 @@ function SurveyWorkOrderCard({
       >
         <span className="survey-work-order-summary">
           <strong title={surveyName}>{surveyName}</strong>
+          <span>{displaySurveyOccasion(workOrder.surveyType)}</span>
           <span
             className="survey-work-order-summary-created"
             title={`Created: ${formatDateTime(workOrder.createdAt)}`}
@@ -740,7 +737,32 @@ function SurveyWorkOrderCard({
         </span>
       </button>
       {expanded && (
-        <div className="survey-work-order-content">
+        <div className="survey-work-order-content stitch-work-order-detail">
+          <div className="stitch-detail-breadcrumb">
+            <span>Projects / {record.projectNumber} / Surveys / SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</span>
+            <div><button onClick={onToggleExpanded} type="button">← Return to Surveys Register</button><Link to={`/projects/${record.projectId}`}>Open Project →</Link></div>
+          </div>
+          <section className="stitch-project-header-card">
+            <div>
+              <div className="stitch-header-chips">
+                <span>{record.projectNumber}</span>
+                <span>Type: {displaySurveyOccasion(workOrder.surveyType)}</span>
+              </div>
+              <h2>Survey Work Order: SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</h2>
+              <p>Created {formatDateTime(workOrder.createdAt)} · Current Responsible Designer: {designerName}</p>
+            </div>
+            <div className="stitch-order-state">
+              <small>Work Order Status</small>
+              <strong><i />Work Order Status: {displayValue(workOrder.status)}</strong>
+            </div>
+          </section>
+          <nav className="stitch-project-tabs" aria-label="Project sections">
+            <Link to={`/projects/${record.projectId}`}>Overview</Link>
+            <Link className="active" to={`/surveys?projectId=${record.projectId}`}>Surveys</Link>
+            <Link to={`/drawings?projectId=${record.projectId}`}>Drawings</Link>
+            <Link to={`/production?projectId=${record.projectId}`}>Production</Link>
+            <Link to={`/projects/${record.projectId}#timeline`}>History</Link>
+          </nav>
           {project && (
             <ProjectSummaryCard
               isEditing={activeAction === 'edit'}
@@ -810,7 +832,7 @@ function SurveyWorkOrderCard({
                 onClick={() => toggleAction('complete')}
                 type="button"
               >
-                Complete survey
+                Complete work order
               </button>
               {activeAction === 'cancel' && (
                 <div className="survey-action-panel">
@@ -854,7 +876,7 @@ function SurveyWorkOrderCard({
                     onClick={() => setActiveAction('final-report')}
                     type="button"
                   >
-                    Upload final report
+                    Upload measurement report
                   </button>
                   <button
                     className="button button-primary button-small"
@@ -866,10 +888,10 @@ function SurveyWorkOrderCard({
                     })}
                     type="button"
                   >
-                    Confirm survey completion
+                    Confirm work order completion
                   </button>
                   {!workOrder.finalSurveyReportFile && (
-                    <span className="survey-next-step-waiting">A final survey report is required.</span>
+                    <span className="survey-next-step-waiting">A measurement report is required.</span>
                   )}
                 </div>
               )}
@@ -895,11 +917,11 @@ function SurveyWorkOrderCard({
               }}
             >
               <label className="field">
-                Final survey report
+                Measurement report
                 <input disabled={isSaving} name="file" type="file" />
               </label>
               <button className="button button-primary button-small" disabled={isSaving} type="submit">
-                Upload final report
+                Upload measurement report
               </button>
               <button className="button button-secondary button-small" onClick={() => setActiveAction('complete')} type="button">
                 Back
@@ -945,7 +967,7 @@ function SurveyWorkOrderCard({
                       Open project
                     </Link>
                   ) : workOrder.status === 'Completed' ? (
-                    <span className="survey-next-step-waiting">Survey completed.</span>
+                    <span className="survey-next-step-waiting">Work order completed.</span>
                   ) : paused ? (
                     <span className="survey-next-step-waiting">Resume the survey before continuing.</span>
                   ) : hasOpenVisit ? (
@@ -974,20 +996,16 @@ function SurveyWorkOrderCard({
                       </button>
                       {nextStepOpen && (
                         <div className="survey-next-step-options">
-                          {(requiresInitialVisit ? ['InitialSurvey'] : ['ReMeasurement', 'FollowUpSurvey']).map((type) => (
-                            <button
-                              className="button button-secondary button-small"
-                              key={type}
-                              onClick={() => {
-                                setNewVisitType(type)
-                                setNextStepOpen(false)
-                                setActiveAction('add-visit')
-                              }}
-                              type="button"
-                            >
-                              {displayValue(type)}
-                            </button>
-                          ))}
+                          <button
+                            className="button button-secondary button-small"
+                            onClick={() => {
+                              setNextStepOpen(false)
+                              setActiveAction('add-visit')
+                            }}
+                            type="button"
+                          >
+                            Add visit
+                          </button>
                         </div>
                       )}
                     </div>
@@ -1003,7 +1021,6 @@ function SurveyWorkOrderCard({
                         const result = await createSurveyVisit(
                           workOrder.id,
                           newVisitDate,
-                          newVisitType,
                           newVisitPersonnel,
                         )
                         setNewVisitDate('')
@@ -1013,10 +1030,6 @@ function SurveyWorkOrderCard({
                       })
                     }}
                   >
-                    <label className="field">
-                      Visit type
-                      <input readOnly value={displayValue(newVisitType)} />
-                    </label>
                     <label className="field">
                       Planned measurement date
                       <input
@@ -1078,6 +1091,7 @@ function CreateWorkOrderForm({
     { name: '', phone: '' },
   ])
   const [notes, setNotes] = useState('')
+  const [surveyType, setSurveyType] = useState('InitialSurvey')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -1121,7 +1135,7 @@ function CreateWorkOrderForm({
     try {
       const record = await createSurveyWorkOrder({
         projectId,
-        surveyType: 'InitialSurvey',
+        surveyType,
         plannedSurveyDate: null,
         notes: notes || null,
         firstVisitPlannedDate,
@@ -1185,8 +1199,16 @@ function CreateWorkOrderForm({
             </label>
             {selectedProject && <ProjectSummaryCard project={selectedProject} />}
             <label className="field">
-              First visit type
-              <input disabled value="Initial Survey" />
+              Measurement occasion
+              <select
+                disabled={isSaving}
+                onChange={(event) => setSurveyType(event.target.value)}
+                value={surveyType}
+              >
+                {surveyTypes.map((type) => (
+                  <option key={type} value={type}>{displaySurveyOccasion(type)}</option>
+                ))}
+              </select>
             </label>
             <label className="field">
               First visit planned date
@@ -1236,6 +1258,8 @@ function CreateWorkOrderForm({
 
 export default function SurveyWorkspacePage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { workOrderId } = useParams<{ workOrderId: string }>()
+  const navigate = useNavigate()
   const { user } = useIdentity()
   const [workspace, setWorkspace] = useState<SurveyWorkspace | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -1282,6 +1306,13 @@ export default function SurveyWorkspacePage() {
   useEffect(() => {
     void loadWorkspace()
   }, [loadWorkspace])
+
+  useEffect(() => {
+    if (!workOrderId || !workspace?.workOrders.some(({ workOrder }) => workOrder.id === workOrderId)) return
+    setExpandedWorkOrderIds((current) => current.has(workOrderId)
+      ? current
+      : new Set(current).add(workOrderId))
+  }, [workOrderId, workspace])
 
   useEffect(() => {
     if (!isCreateDialogOpen) return
@@ -1334,16 +1365,44 @@ export default function SurveyWorkspacePage() {
     closeCreateDialog()
   }
 
+  const isWorkOrderDetailPage = Boolean(workOrderId)
+  const selectedWorkOrder = workspace?.workOrders.find(({ workOrder }) => workOrder.id === workOrderId)
+  const workOrdersToShow = isWorkOrderDetailPage
+    ? selectedWorkOrder ? [selectedWorkOrder] : []
+    : workspace?.workOrders.filter(({ workOrder }) => expandedWorkOrderIds.has(workOrder.id)) ?? []
+
   return (
-    <div className="page-stack survey-page-stack">
-      <div className="survey-sticky-heading">
-        <div className="survey-page-actions">
-          <span className="survey-live-indicator" title="Live workflow">
-            <span aria-hidden="true" className="survey-live-dot" />
-            Live
-          </span>
+    <div className="stitch-surveys-page">
+      <div className="stitch-notices">
+        <div className="stitch-notice">
+          <span aria-hidden="true">ⓘ</span>
+          <p>Live workspace data — Survey Work Orders and Visits shown below are loaded from ProjectNest.</p>
+        </div>
+        <div className="stitch-notice stitch-notice-scope">
+          <span aria-hidden="true">✓</span>
+          <p>Authorized Scope: {user?.systemRoleCodes?.join(' / ') || 'Workspace user'} — records follow the signed-in user's project access.</p>
+        </div>
+      </div>
+
+      {!isWorkOrderDetailPage && <header className="stitch-register-title-row survey-sticky-heading">
+        <div>
+          <h2>Surveys ({workspace?.workOrders.length ?? '…'})</h2>
+          <p>Cross-project register of Survey Work Orders. Visits are nested sequence info, never duplicate top-level rows.</p>
+        </div>
+        <div className="stitch-register-create">
           <button
-            className="button button-secondary button-small"
+            aria-label="Create survey"
+            className="button button-primary"
+            disabled={!workspace || isLoading}
+            onClick={() => setIsCreateDialogOpen(true)}
+            ref={createSurveyButtonRef}
+            type="button"
+          >
+            <span aria-hidden="true">＋</span> Create Work Order
+          </button>
+          <small>Starts with Project selection · Permission-aware</small>
+          <button
+            className="visually-hidden"
             disabled={!workspace?.workOrders.some((record) =>
               expandedWorkOrderIds.has(record.workOrder.id))}
             onClick={() => setExpandedWorkOrderIds(new Set())}
@@ -1351,17 +1410,8 @@ export default function SurveyWorkspacePage() {
           >
             Collapse all
           </button>
-          <button
-            className="button button-primary button-small"
-            disabled={!workspace || isLoading}
-            onClick={() => setIsCreateDialogOpen(true)}
-            ref={createSurveyButtonRef}
-            type="button"
-          >
-            Create survey
-          </button>
         </div>
-      </div>
+      </header>}
 
       {isLoading && !workspace && <section className="panel state-block">Loading accessible projects…</section>}
       {isCreateDialogOpen && workspace && (
@@ -1411,12 +1461,35 @@ export default function SurveyWorkspacePage() {
         </div>
       )}
 
-      <section className="panel survey-workspace-panel">
-        <div className="survey-filters">
+      {!isWorkOrderDetailPage && <section className="stitch-filter-card" aria-label="Search and Filters">
+        <div className="stitch-search-field">
+          <span aria-hidden="true">⌕</span>
+          <input
+            onChange={(event) => updateFilter('search', event.target.value)}
+            placeholder="Search by Survey Work Order Number, Project Number, Brand, or Mall..."
+            type="search"
+            value={search}
+          />
+        </div>
+        <div className="stitch-filter-grid">
           <label className="field">
-            <span className="visually-hidden">Project</span>
+            <span>Work Order Status</span>
+            <select onChange={(event) => updateFilter('status', event.target.value)} value={status}>
+              <option value="">All Work Order Statuses</option>
+              {workOrderStatuses.map((value) => <option key={value} value={value}>{displayValue(value)}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Measurement Occasion</span>
+            <select onChange={(event) => updateFilter('surveyType', event.target.value)} value={surveyType}>
+              <option value="">All Measurement Occasions</option>
+              {surveyTypes.map((type) => <option key={type} value={type}>{displaySurveyOccasion(type)}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Project Number</span>
             <select onChange={(event) => updateFilter('projectId', event.target.value)} value={projectId}>
-              <option value="">All accessible projects</option>
+              <option value="">All Projects</option>
               {(workspace?.projects ?? []).map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.projectNumber} · {project.brandNameSnapshot}
@@ -1424,57 +1497,110 @@ export default function SurveyWorkspacePage() {
               ))}
             </select>
           </label>
-          <label className="field">
-            <span className="visually-hidden">Survey type</span>
-            <select onChange={(event) => updateFilter('surveyType', event.target.value)} value={surveyType}>
-              <option value="">All survey types</option>
-              {surveyTypes.map((type) => <option key={type} value={type}>{displayValue(type)}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span className="visually-hidden">Status</span>
-            <select onChange={(event) => updateFilter('status', event.target.value)} value={status}>
-              <option value="">All statuses</option>
-              {workOrderStatuses.map((value) => <option key={value} value={value}>{displayValue(value)}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span className="visually-hidden">Search</span>
-            <input
-              onChange={(event) => updateFilter('search', event.target.value)}
-              placeholder="Project, notes, findings, personnel"
-              type="search"
-              value={search}
-            />
-          </label>
         </div>
+      </section>}
+
+      <section className="stitch-data-card" aria-label="Survey Work Orders Register">
         {workspace?.canOverrideResponsibleDesigner && (
-          <div className="state-block">Development mode: administrator survey confirmation override is active. Actions are recorded under your account.</div>
+          <div className="state-block">Development mode: administrator survey confirmation override is active.</div>
         )}
         {isLoading && <div className="state-block">Loading survey records…</div>}
         {error && <div className="alert alert-error" role="alert"><strong>Survey records could not be loaded</strong><p>{error}</p></div>}
-        {!isLoading && !error && workspace?.workOrders.length === 0 && (
+        {!isWorkOrderDetailPage && !isLoading && !error && workspace?.workOrders.length === 0 && (
           <p className="timeline-empty">No survey work orders match these filters.</p>
         )}
-        {!isLoading && !error && workspace?.workOrders.map((record) => (
-          <SurveyWorkOrderCard
-            canConfirm={Boolean(
-              workspace.canOverrideResponsibleDesigner || (user &&
-              user.jobPositionCode === 'DESIGNER' &&
-              user.id === workspace.projects.find((project) => project.id === record.projectId)
-                ?.responsibleDesignerId),
-            )}
-            key={record.workOrder.id}
-            onRefresh={loadWorkspace}
-            onToggleExpanded={() => toggleWorkOrderExpansion(record.workOrder.id)}
-            project={workspace.projects.find((project) => project.id === record.projectId)}
-            record={record}
-            expanded={expandedWorkOrderIds.has(record.workOrder.id)}
-          />
-        ))}
-        {!isLoading && !error && workspace && (
+        {isWorkOrderDetailPage && !isLoading && !error && !selectedWorkOrder && (
+          <div className="empty-state compact-empty">
+            <h2>Survey work order not found</h2>
+            <p>This work order is unavailable or outside your assigned-project access.</p>
+            <Link className="button button-secondary button-small" to="/surveys">Return to Surveys Register</Link>
+          </div>
+        )}
+        {!isWorkOrderDetailPage && !isLoading && !error && Boolean(workspace?.workOrders.length) && (
+          <div className="stitch-table-scroll" role="region" aria-label="Scrollable Survey Work Orders table" tabIndex={0}>
+            <table className="stitch-survey-table">
+              <thead>
+                <tr>
+                  <th>Project Number</th>
+                  <th>Survey Work Order Number</th>
+                  <th>Work Order Status</th>
+                  <th>Current / Next Visit</th>
+                  <th>Visit Status</th>
+                  <th>Planned Date</th>
+                  <th>Survey Personnel</th>
+                  <th>Measurement Report Readiness</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {workspace!.workOrders.map((record) => {
+                  const activeVisit = record.workOrder.visits.find((visit) =>
+                    visit.status === 'InProgress' || visit.status === 'Planned')
+                  const nextVisit = record.workOrder.visits.at(
+                    Math.min(record.workOrder.visits.length, (activeVisit
+                      ? record.workOrder.visits.indexOf(activeVisit) + 1
+                      : record.workOrder.visits.length)))
+                  const openId = record.workOrder.id
+                  return (
+                    <tr key={openId}>
+                      <td><strong>{record.projectNumber}</strong></td>
+                      <td><button
+                        aria-label={`${record.projectNumber}_${String(record.workOrder.surveyNumber).padStart(3, '0')}_site_survey`}
+                        aria-expanded={expandedWorkOrderIds.has(openId)}
+                        className="stitch-table-link"
+                        onClick={() => toggleWorkOrderExpansion(openId)}
+                        type="button"
+                      >
+                        SWO-{String(record.workOrder.surveyNumber).padStart(3, '0')}
+                        <span className="visually-hidden survey-work-order-summary">
+                          <strong>{record.projectNumber}_{String(record.workOrder.surveyNumber).padStart(3, '0')}_site_survey</strong>
+                          <span>{displaySurveyOccasion(record.workOrder.surveyType)}</span>
+                          <span className="survey-work-order-summary-created">Created: {formatDateTime(record.workOrder.createdAt)}</span>
+                          <span className="survey-work-order-summary-designer">Designer: {workspace!.projects.find((project) => project.id === record.projectId)?.responsibleDesignerName ?? 'Not assigned'}</span>
+                          <span className="survey-work-order-summary-progress">Progress: {currentSurveyNode(record.workOrder).label}</span>
+                        </span>
+                      </button></td>
+                      <td><span className={`survey-status survey-status--${record.workOrder.status.toLowerCase()}`}>{displayValue(record.workOrder.status)}</span></td>
+                      <td>
+                        <div>{activeVisit ? `Visit ${record.workOrder.visits.indexOf(activeVisit) + 1}` : record.workOrder.visits.length ? `${record.workOrder.visits.length} Visit(s)` : 'No Visit'}</div>
+                        {nextVisit && <small>Next: Visit {record.workOrder.visits.indexOf(nextVisit) + 1}</small>}
+                      </td>
+                      <td>{activeVisit ? displayValue(activeVisit.status) : record.workOrder.status === 'Completed' ? 'Completed' : '—'}</td>
+                      <td>{activeVisit ? formatDate(activeVisit.plannedDate) : '—'}</td>
+                      <td>{activeVisit?.personnel.map((person) => person.name).join(', ') || '—'}</td>
+                      <td>{record.workOrder.finalSurveyReportFile ? 'Uploaded' : 'Missing'}</td>
+                      <td className="stitch-table-actions">
+                        <Link to={`/surveys/work-orders/${openId}`}>Open Work Order</Link>
+                        <span>·</span>
+                        <Link to={`/projects/${record.projectId}`}>Open Project</Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!isLoading && !error && workspace && workOrdersToShow
+          .map((record) => (
+            <SurveyWorkOrderCard
+              canConfirm={Boolean(workspace.canOverrideResponsibleDesigner || (
+                user?.jobPositionCode === 'DESIGNER' &&
+                user.id === workspace.projects.find((project) => project.id === record.projectId)?.responsibleDesignerId
+              ))}
+              expanded
+              key={record.workOrder.id}
+              onRefresh={loadWorkspace}
+              onToggleExpanded={() => isWorkOrderDetailPage
+                ? navigate(`/surveys?projectId=${record.projectId}`)
+                : toggleWorkOrderExpansion(record.workOrder.id)}
+              project={workspace.projects.find((project) => project.id === record.projectId)}
+              record={record}
+            />
+          ))}
+        {!isWorkOrderDetailPage && !isLoading && !error && workspace && (
           <footer className="survey-results-footer">
-            Showing {workspace.workOrders.length} survey records
+            Showing 1–{workspace.workOrders.length} of {workspace.workOrders.length} Survey Work Orders
           </footer>
         )}
       </section>

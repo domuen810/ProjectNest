@@ -63,7 +63,6 @@ public interface ISurveyService
     Task<SurveyWorkspaceRecord> CreateVisitAsync(
         Guid workOrderId,
         DateOnly plannedDate,
-        string surveyType,
         IReadOnlyList<SurveyPersonnelInput> personnel,
         Guid userId,
         bool canManageAllProjects,

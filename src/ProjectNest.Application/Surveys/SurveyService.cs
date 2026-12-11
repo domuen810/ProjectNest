@@ -76,9 +76,11 @@ public sealed class SurveyService(
         await EnsureUserExistsAsync(userId, cancellationToken);
 
         var parsedSurveyType = ParseEnum<SurveyType>(surveyType, "surveyType");
-        if (parsedSurveyType != SurveyType.InitialSurvey)
+        if (parsedSurveyType is not (SurveyType.InitialSurvey or SurveyType.ReMeasurement))
         {
-            throw new SurveyValidationException("surveyType", "The first visit must be an Initial Survey.");
+            throw new SurveyValidationException(
+                "surveyType",
+                "Select Initial Survey or Re-survey for the work order.");
         }
         if (await repository.HasUnfinishedWorkOrderAsync(projectId, cancellationToken))
         {
@@ -103,7 +105,7 @@ public sealed class SurveyService(
             workOrder.Id,
             firstVisitPlannedDate,
             firstVisitPersonnel,
-            SurveyType.InitialSurvey);
+            parsedSurveyType);
         RunDomainAction(() => workOrder.AddVisit(firstVisit), "firstVisit");
 
         repository.Add(workOrder);
@@ -191,7 +193,6 @@ public sealed class SurveyService(
     public async Task<SurveyWorkspaceRecord> CreateVisitAsync(
         Guid workOrderId,
         DateOnly plannedDate,
-        string surveyType,
         IReadOnlyList<SurveyPersonnelInput> personnel,
         Guid userId,
         bool canManageAllProjects,
@@ -203,7 +204,7 @@ public sealed class SurveyService(
             canManageAllProjects,
             cancellationToken);
 
-        var visit = CreateVisit(workOrder.Id, plannedDate, personnel, ParseEnum<SurveyType>(surveyType, "surveyType"));
+        var visit = CreateVisit(workOrder.Id, plannedDate, personnel, workOrder.SurveyType);
         RunDomainAction(() =>
         {
             workOrder.AddVisit(visit);
