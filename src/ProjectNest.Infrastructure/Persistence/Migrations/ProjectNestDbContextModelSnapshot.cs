@@ -822,6 +822,15 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MallId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StoreCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UnitNumber")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("StoreType")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -833,6 +842,10 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasIndex("BrandId");
 
                     b.HasIndex("MallId");
+
+                    b.HasIndex("StoreCode")
+                        .IsUnique()
+                        .HasFilter("\"StoreCode\" IS NOT NULL");
 
                     b.ToTable("Stores", (string)null);
                 });
@@ -891,10 +904,6 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Status\" IN (0, 1)");
 
                     b.HasIndex("VisitReportFileId");
-
-                    b.HasIndex("SurveyWorkOrderId", "SurveyType")
-                        .IsUnique()
-                        .HasFilter("\"SurveyType\" = 0 AND \"Status\" <> 3");
 
                     b.ToTable("SurveyVisits", (string)null);
                 });

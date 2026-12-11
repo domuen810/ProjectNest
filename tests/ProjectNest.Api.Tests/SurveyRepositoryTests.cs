@@ -24,7 +24,7 @@ public sealed class SurveyRepositoryTests
         var firstDesigner = new User("First Designer", "first@example.test", position);
         var currentDesigner = new User("Current Designer", "current@example.test", position);
         var mall = new Mall("Mall", "City", "Address");
-        var store = new Store(Guid.NewGuid(), mall.Id);
+        var store = new Store(Guid.NewGuid(), mall.Id, "TEST-001", "1", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
         var project = new Project(
             "PRJ-ASSIGNED", store.Id, ProjectNature.New,
             ProjectCategory.IndependentBeautyRoom, new DateOnly(2027, 1, 1),
@@ -90,7 +90,7 @@ public sealed class SurveyRepositoryTests
         await using var dbContext = new ProjectNestDbContext(options);
         var userId = Guid.NewGuid();
         var mall = new Mall("Mall", "City", "Address");
-        var store = new Store(Guid.NewGuid(), mall.Id);
+        var store = new Store(Guid.NewGuid(), mall.Id, "TEST-002", "2", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
         var project = new Project(
             "PRJ-WITH-INITIAL", store.Id, ProjectNature.New,
             ProjectCategory.IndependentBeautyRoom, new DateOnly(2027, 1, 1),

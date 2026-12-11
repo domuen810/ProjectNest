@@ -7,6 +7,7 @@ import {
   fetchStores,
   getApiErrorMessages,
   getErrorMessage,
+  updateStoreIdentity,
 } from '../../lib/api'
 import type { CreateStoreRequest, Store } from '../../types'
 import { useIdentity } from '../identity/IdentityContext'
@@ -21,10 +22,19 @@ export default function StoresPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [brandId, setBrandId] = useState('')
   const [mallId, setMallId] = useState('')
+  const [storeCode, setStoreCode] = useState('')
+  const [unitNumber, setUnitNumber] = useState('')
+  const [storeType, setStoreType] = useState<0 | 1>(0)
   const [status, setStatus] = useState<0 | 1>(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createErrors, setCreateErrors] = useState<string[]>([])
   const [success, setSuccess] = useState<string | null>(null)
+  const [editingStoreId, setEditingStoreId] = useState<string | null>(null)
+  const [editStoreCode, setEditStoreCode] = useState('')
+  const [editUnitNumber, setEditUnitNumber] = useState('')
+  const [editStoreType, setEditStoreType] = useState<0 | 1>(0)
+  const [editErrors, setEditErrors] = useState<string[]>([])
+  const [isSavingIdentity, setIsSavingIdentity] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -67,6 +77,9 @@ export default function StoresPage() {
     const request: CreateStoreRequest = {
       brandId: brandId.trim(),
       mallId: mallId.trim(),
+      storeCode: storeCode.trim(),
+      unitNumber: unitNumber.trim(),
+      storeType,
       status,
     }
 
@@ -79,6 +92,9 @@ export default function StoresPage() {
 
       setBrandId('')
       setMallId('')
+      setStoreCode('')
+      setUnitNumber('')
+      setStoreType(0)
       setStatus(0)
       setSuccess('Store created successfully.')
       await refreshStores()
@@ -89,12 +105,37 @@ export default function StoresPage() {
     }
   }
 
+  async function handleIdentityUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingStoreId || isSavingIdentity) return
+    setIsSavingIdentity(true)
+    setEditErrors([])
+    try {
+      const response = await updateStoreIdentity(editingStoreId, {
+        storeCode: editStoreCode.trim(),
+        unitNumber: editUnitNumber.trim(),
+        storeType: editStoreType,
+      })
+      if (!response.ok) {
+        setEditErrors(await getApiErrorMessages(response))
+        return
+      }
+      setEditingStoreId(null)
+      setSuccess('Store details updated.')
+      await refreshStores()
+    } catch (updateError: unknown) {
+      setEditErrors([getErrorMessage(updateError)])
+    } finally {
+      setIsSavingIdentity(false)
+    }
+  }
+
   return (
     <div className="page-stack">
       <PageHeading
-        eyebrow="Work management / Live module"
-        title="Stores"
-        description="A Store is one Brand location in a Mall. Projects are created under a Store and may recur over time."
+        eyebrow="Reference data"
+        title={`Stores${stores ? ` (${stores.length})` : ''}`}
+        description="Brand-in-Mall Store locations used by Project records."
         actions={
           <>
             <button
@@ -124,9 +165,24 @@ export default function StoresPage() {
         <form className="form-card compact-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
           <div className="section-heading">
             <div><p className="eyebrow">New location</p><h2>Create Store</h2></div>
-            <p className="section-note">A Store is identified by its Brand and Mall.</p>
+            <p className="section-note">Link this Store to a Brand and Mall, then assign its unique Store Code and Unit Number.</p>
           </div>
           <div className="field-grid field-grid-3">
+            <label className="field">
+              <span>Store Code</span>
+              <input value={storeCode} onChange={(event) => setStoreCode(event.target.value)} autoComplete="off" required />
+            </label>
+            <label className="field">
+              <span>Unit Number</span>
+              <input value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} autoComplete="off" required />
+            </label>
+            <label className="field">
+              <span>Store Type</span>
+              <select value={storeType} onChange={(event) => setStoreType(event.target.value === '1' ? 1 : 0)}>
+                <option value={0}>Permanent Counter</option>
+                <option value={1}>Independent Beauty Room</option>
+              </select>
+            </label>
             <label className="field">
               <span>Brand ID</span>
               <input value={brandId} onChange={(event) => setBrandId(event.target.value)} autoComplete="off" required />
@@ -187,13 +243,16 @@ export default function StoresPage() {
         )}
         {!isLoading && !error && stores && stores.length > 0 && (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table data-table--stores">
               <thead>
-                <tr><th>Brand</th><th>Mall</th><th>Lifecycle</th><th>Store ID</th></tr>
+                <tr><th>Store Code</th><th>Unit Number</th><th>Store Type</th><th>Brand</th><th>Mall</th><th>Lifecycle</th><th>Store ID</th>{canManageDirectory && <th>Actions</th>}</tr>
               </thead>
               <tbody>
                 {stores.map((store) => (
                   <tr key={store.id}>
+                    <td><strong>{store.storeCode ?? 'Needs details'}</strong></td>
+                    <td>{store.unitNumber ?? '—'}</td>
+                    <td>{store.storeType === 0 ? 'Permanent Counter' : store.storeType === 1 ? 'Independent Beauty Room' : '—'}</td>
                     <td>
                       <strong>{store.brandName}</strong>
                       <span className="table-secondary">Brand ID <code>{store.brandId}</code></span>
@@ -204,11 +263,30 @@ export default function StoresPage() {
                     </td>
                     <td><StatusBadge kind="store" value={store.status} /></td>
                     <td><code>{store.id}</code></td>
+                    {canManageDirectory && <td><button className="button button-secondary button-small" type="button" onClick={() => {
+                      setEditingStoreId(store.id)
+                      setEditStoreCode(store.storeCode ?? '')
+                      setEditUnitNumber(store.unitNumber ?? '')
+                      setEditStoreType(store.storeType ?? 0)
+                      setEditErrors([])
+                    }}>{store.storeCode && store.unitNumber && store.storeType !== null ? 'Edit details' : 'Complete details'}</button></td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+        {editingStoreId && (
+          <form className="form-card compact-form" onSubmit={(event) => void handleIdentityUpdate(event)}>
+            <div className="section-heading"><div><p className="eyebrow">Store identity</p><h3>Complete Store details</h3></div><button className="button button-secondary button-small" type="button" onClick={() => setEditingStoreId(null)}>Cancel</button></div>
+            <div className="field-grid field-grid-3">
+              <label className="field"><span>Store Code</span><input value={editStoreCode} onChange={(event) => setEditStoreCode(event.target.value)} required /></label>
+              <label className="field"><span>Unit Number</span><input value={editUnitNumber} onChange={(event) => setEditUnitNumber(event.target.value)} required /></label>
+              <label className="field"><span>Store Type</span><select value={editStoreType} onChange={(event) => setEditStoreType(event.target.value === '1' ? 1 : 0)}><option value={0}>Permanent Counter</option><option value={1}>Independent Beauty Room</option></select></label>
+            </div>
+            {editErrors.length > 0 && <div className="alert alert-error" role="alert"><ul>{editErrors.map((message) => <li key={message}>{message}</li>)}</ul></div>}
+            <button className="button button-primary button-small" type="submit" disabled={isSavingIdentity}>{isSavingIdentity ? 'Saving…' : 'Save Store details'}</button>
+          </form>
         )}
       </section>
       <p className="page-footnote">

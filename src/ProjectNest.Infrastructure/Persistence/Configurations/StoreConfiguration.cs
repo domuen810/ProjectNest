@@ -15,9 +15,13 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
 
         builder.Property(store => store.BrandId).IsRequired();
         builder.Property(store => store.MallId).IsRequired();
+        builder.Property(store => store.StoreCode);
+        builder.Property(store => store.UnitNumber);
+        builder.Property(store => store.StoreType);
         builder.Property(store => store.Status).IsRequired();
         builder.Property(store => store.CreatedAt).IsRequired();
         builder.Property(store => store.UpdatedAt).IsRequired();
+        builder.HasIndex(store => store.StoreCode).IsUnique().HasFilter("\"StoreCode\" IS NOT NULL");
 
         builder.HasOne<Brand>()
             .WithMany()
