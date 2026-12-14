@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Domain.Projects;
+using ProjectNest.Application.Projects;
 using ProjectNest.Infrastructure.Persistence;
 
 namespace ProjectNest.Api.Endpoints;
@@ -47,6 +48,7 @@ public static class ProjectEndpoints
             CreateProjectRequest request,
             ClaimsPrincipal principal,
             ProjectNestDbContext dbContext,
+            IProjectCreationReferenceService references,
             CancellationToken cancellationToken) =>
         {
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -70,6 +72,10 @@ public static class ProjectEndpoints
                          cancellationToken))
             {
                 validationErrors["storeId"] = ["A Project can only be created using a Store associated with an Active Brand."];
+            }
+            else if (!await references.IsActiveMallAsync(store.MallId, cancellationToken))
+            {
+                validationErrors["storeId"] = ["A Project can only be created using a Store associated with an Active Mall."];
             }
 
             if (validationErrors.Count > 0)
@@ -151,11 +157,10 @@ public static class ProjectEndpoints
             }
 
             if (request.ResponsibleDesignerId.HasValue &&
-                !await dbContext.ProjectUsers.AnyAsync(
-                    user => user.Id == request.ResponsibleDesignerId.Value,
-                    cancellationToken))
+                !await references.IsEligibleDesignerAsync(
+                    request.ResponsibleDesignerId.Value, cancellationToken))
             {
-                validationErrors["responsibleDesignerId"] = ["Responsible designer does not exist."];
+                validationErrors["responsibleDesignerId"] = ["Select an active user with the Designer job position."];
             }
 
             if (validationErrors.Count > 0)

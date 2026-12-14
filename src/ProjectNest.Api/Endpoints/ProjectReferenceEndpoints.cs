@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProjectNest.Application.Projects;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Infrastructure.Persistence;
 
@@ -8,6 +9,34 @@ public static class ProjectReferenceEndpoints
 {
     public static void MapProjectReferenceEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/project-reference/designers", async (
+            IProjectCreationReferenceService references, CancellationToken cancellationToken) =>
+                await references.GetDesignersAsync(cancellationToken))
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
+            .WithName("GetProjectDesignerOptions")
+            .WithSummary("List active users eligible for responsible Designer assignment")
+            .Produces<IReadOnlyList<ProjectDesignerOption>>(StatusCodes.Status200OK);
+
+        app.MapGet("/api/project-reference/contacts", async (
+            Guid? brandId, Guid? mallId, IProjectCreationReferenceService references,
+            CancellationToken cancellationToken) =>
+        {
+            if (brandId.HasValue == mallId.HasValue || brandId == Guid.Empty || mallId == Guid.Empty)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["owner"] = ["Select exactly one Brand or Mall."]
+                });
+            }
+
+            return Results.Ok(await references.GetContactsAsync(brandId, mallId, cancellationToken));
+        })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
+            .WithName("GetProjectContactOptions")
+            .WithSummary("List active Saved Contacts for one Brand or Mall")
+            .Produces<IReadOnlyList<ProjectContactOption>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
         app.MapGet("/api/project-reference/brands", async (ProjectNestDbContext db, CancellationToken ct) =>
             await db.Brands.AsNoTracking()
                 .Where(brand => brand.IsActive)

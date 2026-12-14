@@ -39,11 +39,15 @@ The following areas are outside the initial MVP:
 * Independent beauty-room Projects are separate Projects and have no direct Project-to-Project relationship.
 * Project payment allocation is represented by structured Brand and Mall percentages totaling 100%; this is not contract instalment scheduling.
 * A project may be created without a responsible Designer; a Designer can be assigned later.
+* A newly assigned responsible Designer must be an active User with the `DESIGNER` JobPosition.
 * Changes to the responsible Designer are retained as history.
 * After first assignment, a Project cannot be left unassigned; changing assignment ends the prior history record and adds a new one.
 * Internal teams can view the current project status and key project information.
 * Pausing or cancelling a Project requires a reason; other status changes do not require one.
+* An Active Project may be paused, cancelled, or completed; a Paused Project may be resumed or cancelled. Cancelled and Completed Projects do not transition further.
 * Store remains a separate Brand-in-Mall location with lifecycle `PreOpening`, `Open`, `Closed` and a one-to-many relationship to Project; counter classification belongs to Project.
+* New Projects require a Store associated with an active Brand and an active Mall.
+* Store creation and identity updates are restricted to `ADMIN` and `MANAGER`.
 * SavedContact is an MVP reusable contact directory associated with either a Brand or a Mall.
 
 ### Site Survey

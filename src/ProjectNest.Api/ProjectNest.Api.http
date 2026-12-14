@@ -2,6 +2,13 @@
 @workOrderId = 00000000-0000-0000-0000-000000000000
 @requestVerificationToken = replace-with-survey-antiforgery-token
 @userId = 00000000-0000-0000-0000-000000000000
+@brandId = 00000000-0000-0000-0000-000000000000
+
+### Project creation options (requires an authenticated ADMIN or MANAGER)
+GET {{baseUrl}}/api/project-reference/designers
+
+### Active saved contacts for a Brand (use mallId instead for a Mall)
+GET {{baseUrl}}/api/project-reference/contacts?brandId={{brandId}}
 
 ### Get a user (requires an authenticated ADMIN session)
 GET {{baseUrl}}/api/identity/users/{{userId}}
