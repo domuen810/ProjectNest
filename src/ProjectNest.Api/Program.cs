@@ -90,6 +90,7 @@ builder.Services.AddScoped<IAdminBootstrapService>(
 builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticationService>();
 builder.Services.AddScoped<IProjectLifecycleTimelineRepository, EfProjectLifecycleTimelineRepository>();
 builder.Services.AddScoped<IProjectLifecycleTimelineService, ProjectLifecycleTimelineService>();
+builder.Services.AddScoped<IProjectCreationReferenceService, EfProjectCreationReferenceService>();
 builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
 builder.Services.AddScoped<ISurveyService, SurveyService>();
 builder.Services.AddSingleton<IStoredFileStorage>(_ =>

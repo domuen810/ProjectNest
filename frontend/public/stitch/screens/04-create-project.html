@@ -212,6 +212,8 @@
 </div>
 <!-- Form Container -->
 <form class="flex flex-col gap-6" id="create-project-form" novalidate>
+<p class="text-body-sm text-error" id="project-form-error" role="alert"></p>
+<p class="text-body-sm text-on-surface" id="project-form-success" role="status"></p>
 <!-- 1. Project Identity -->
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-5">
 <div class="flex items-center justify-between border-b border-outline-variant pb-3">
@@ -221,9 +223,9 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 <!-- Brand, Mall, then Store -->
 <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5">
-<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="brand-select">Brand <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="brand-select" required><option disabled selected value>L&#39;Oréal Paris</option><option value="brand-a">L&#39;Oréal Paris</option><option value="brand-b">Lancôme</option></select></div>
-<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="mall-select">Mall <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="mall-select" required><option disabled selected value>Plaza 66, Shanghai</option><option value="mall-a">Plaza 66</option><option value="mall-b">SKP Beijing</option></select></div>
-<div class="md:col-span-2 flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="store-select">Store <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-container" id="store-select" required disabled><option disabled selected value>Select a matching Store</option><option data-brand="brand-a" data-mall="mall-a" data-code="PRJ-BA-MA-001" hidden value="store-a">L&#39;Oréal Paris — Plaza 66 L2 — Unit Number</option><option data-brand="brand-b" data-mall="mall-b" data-code="PRJ-BB-MB-001" hidden value="store-b">Lancôme — SKP 1F — Unit Number</option></select>
+<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="brand-select">Brand <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="brand-select" required><option disabled selected value>Loading Brands…</option></select></div>
+<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="mall-select">Mall <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="mall-select" required><option disabled selected value>Loading Malls…</option></select></div>
+<div class="md:col-span-2 flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="store-select">Store <span class="text-on-surface">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-container" id="store-select" required disabled><option disabled selected value>Select a matching Store</option></select>
 <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-body-sm font-body-sm text-on-surface-variant" id="store-match-message">Choose a Brand and Mall to see matching Stores.</p><button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-50" id="create-new-store-open" type="button" disabled><span aria-hidden="true">＋</span>Create New Store</button></div>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Store Type is recorded on the Store only, not duplicated on the Project. Temporary Counter remains a Project option under Permanent Counter.</p>
 <div class="hidden items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-body-sm text-emerald-800" id="new-store-success" role="status"><span aria-hidden="true">✓</span><span>New Store created and selected for this Project.</span></div></div></div>
@@ -231,10 +233,10 @@
 <div class="flex flex-col gap-1.5">
 <span class="text-label-lg font-label-lg text-on-surface">Project Number</span>
 <div class="px-3 py-2 bg-surface-container-low border border-outline-variant rounded-xl flex items-center justify-between gap-2">
-<span class="text-body-md font-body-md text-on-surface-variant" id="project-number-display">PRJ-Brand-Mall-___</span>
+<span class="text-body-md font-body-md text-on-surface-variant" id="project-number-display">Generated on save</span>
 <span class="px-2 py-0.5 rounded bg-surface-container text-label-sm font-label-sm text-on-surface-variant border border-outline-variant shrink-0">Auto-generated</span>
 </div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Automatically generated from selected Mall and Brand; not manually entered.</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Generated from the Store Code when the Project is saved.</p>
 </div>
 <!-- Project Nature -->
 <div class="flex flex-col gap-1.5">
@@ -276,10 +278,10 @@
 <div class="flex flex-col gap-1.5">
 <span class="text-label-lg font-label-lg text-on-surface">Project Status</span>
 <div class="px-3 py-2 bg-surface-container-low border border-outline-variant rounded-xl flex items-center justify-between">
-<span class="text-body-md font-body-md text-on-surface-variant">Status</span>
+<span class="text-body-md font-body-md text-on-surface-variant">Active</span>
 <span class="px-2 py-0.5 rounded bg-surface-container text-label-sm font-label-sm text-on-surface-variant border border-outline-variant">Read-only</span>
 </div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Initial value / create-time editability: Pending Product Decision</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">New Projects start as Active.</p>
 </div>
 </div>
 </section>
@@ -379,8 +381,8 @@
 <label class="text-label-lg font-label-lg text-on-surface" for="existing-counter-relation">Existing Counter Location Relation</label>
 <select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="existing-counter-relation">
 <option disabled selected value>Select Location Relation</option>
-<option value="placeholder-1">Same Location</option>
-<option value="placeholder-2">Adjacent Location</option>
+<option value="0">Same Location</option>
+<option value="1">Relocated</option>
 </select>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Shown when Has Existing Counter = Yes</p>
 </div>
@@ -394,9 +396,9 @@
 </div>
 <!-- Note -->
 <div class="flex flex-col gap-1.5 md:col-span-2">
-<label class="text-label-lg font-label-lg text-on-surface" for="existing-counter-note">Note</label>
-<textarea class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="existing-counter-note" placeholder="Enter notes on existing counter handling..." rows="2"></textarea>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Additional context on existing counter handling or removal arrangements.</p>
+<label class="text-label-lg font-label-lg text-on-surface" for="existing-counter-note">Existing Counter Removal Reason</label>
+<textarea class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="existing-counter-note" placeholder="Enter removal reason (optional)..." rows="2"></textarea>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Optional reason for removal.</p>
 </div>
 </div>
 </section>
@@ -410,9 +412,8 @@
 <label class="text-label-lg font-label-lg text-on-surface" for="responsible-designer">Responsible Designer</label>
 <select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="responsible-designer">
 <option selected value>Select Designer</option>
-<option value="placeholder-1">Sophie Chen</option>
 </select>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Assignment cannot be cleared after first assignment. Eligibility rules: Pending.</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Assignment cannot be cleared after first assignment. Only active Designers are eligible.</p>
 </div>
 </div>
 </section>
@@ -429,7 +430,7 @@
 <h3 class="text-title-md font-title-md text-on-surface">Brand Contact</h3>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Selecting copies a snapshot; no save-back action</p>
 </div>
-<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors shrink-0" type="button">
+<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors shrink-0" data-contact-owner="brand" type="button">
                     Select Saved Contact
                   </button>
 </div>
@@ -459,7 +460,7 @@
 <h3 class="text-title-md font-title-md text-on-surface">Mall Contact</h3>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Selecting copies a snapshot; no save-back action</p>
 </div>
-<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors shrink-0" type="button">
+<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors shrink-0" data-contact-owner="mall" type="button">
                     Select Saved Contact
                   </button>
 </div>
@@ -494,12 +495,12 @@
 <!-- Brand % -->
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="brand-pct">Brand %</label>
-<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="brand-pct" max="100" min="0" placeholder="[0–100]%" type="number">
+<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="brand-pct" max="100" min="0" placeholder="[0–100]%" step="any" type="number">
 </div>
 <!-- Mall % -->
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="mall-pct">Mall %</label>
-<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="mall-pct" max="100" min="0" placeholder="[0–100]%" type="number">
+<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="mall-pct" max="100" min="0" placeholder="[0–100]%" step="any" type="number">
 </div>
 </div>
 <!-- Inline Validation Example -->
@@ -527,8 +528,12 @@
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-code">Store Code <span class="text-on-surface">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-code" placeholder="Enter Store Code" required></div>
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-unit">Unit Number <span class="text-on-surface">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-unit" placeholder="Enter Unit Number" required></div>
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-type">Store Type <span class="text-on-surface">*</span></label><select class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-type" required><option disabled selected value>Select Store Type</option><option value="Permanent Counter">Permanent Counter</option><option value="Independent Beauty Room">Independent Beauty Room</option></select></div>
+<p class="text-body-sm text-error" id="new-store-error" role="alert"></p>
 <div class="mt-2 flex justify-end gap-3 border-t border-outline-variant pt-4"><button class="rounded-xl border border-outline-variant bg-white px-4 py-2 text-label-lg font-label-lg hover:bg-surface-container" id="new-store-cancel" type="button">Cancel</button><button class="hover:bg-[#dc2626] hover:text-white rounded-xl bg-primary px-5 py-2 text-label-lg font-label-lg text-on-primary " type="submit">Create Store</button></div>
 </form></div></dialog>
+<dialog aria-labelledby="contact-dialog-title" class="w-full max-w-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-xl backdrop:bg-slate-900/40" id="contact-dialog">
+<div class="p-6"><div class="mb-5 flex items-center justify-between border-b border-outline-variant pb-4"><h2 class="text-title-lg font-title-lg" id="contact-dialog-title">Select Saved Contact</h2><button aria-label="Close dialog" class="rounded-lg p-2" id="contact-dialog-close" type="button">×</button></div>
+<p class="text-body-sm text-error" id="contact-dialog-error" role="alert"></p><div class="space-y-2" id="contact-options"></div></div></dialog>
 </div>
 </main>
 <!-- 9. Sticky Footer & State Annotations -->
@@ -537,7 +542,7 @@
         Save validates required fields &amp; 100% cost allocation; Cancel prompts discard confirmation if form has unsaved changes.
       </p>
 <div class="flex items-center gap-3 shrink-0">
-<button class="px-4 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors" type="button">
+<button class="px-4 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors" id="cancel-project" type="button">
           Cancel
         </button>
 <button class="hover:bg-[#dc2626] hover:text-white px-5 py-2 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors" form="create-project-form" type="submit">
@@ -546,125 +551,5 @@
 </div>
 </footer>
 </div>
-<script>
-    (function () {
-      const brandInput = document.getElementById('brand-pct');
-      const mallInput = document.getElementById('mall-pct');
-      const sumIndicator = document.getElementById('cost-sum-indicator');
-      const validationMsg = document.getElementById('cost-validation-msg');
-
-      function updateCostSum() {
-        const bVal = brandInput.value.trim();
-        const mVal = mallInput.value.trim();
-        if (bVal === '' && mVal === '') {
-          sumIndicator.textContent = 'Total: sum%';
-          validationMsg.classList.remove('hidden');
-          validationMsg.querySelector('span:last-child').textContent = 'Total allocation must equal 100% (currently sum%).';
-          return;
-        }
-        const b = parseFloat(bVal) || 0;
-        const m = parseFloat(mVal) || 0;
-        const sum = b + m;
-        sumIndicator.textContent = `Total: ${sum}%`;
-        if (sum === 100) {
-          validationMsg.classList.add('hidden');
-        } else {
-          validationMsg.classList.remove('hidden');
-          validationMsg.querySelector('span:last-child').textContent = `Total allocation must equal 100% (currently ${sum}%).`;
-        }
-      }
-
-      if (brandInput && mallInput) {
-        brandInput.addEventListener('input', updateCostSum);
-        mallInput.addEventListener('input', updateCostSum);
-      }
-
-      const storeSelect = document.getElementById('store-select');
-      const projectNumberDisplay = document.getElementById('project-number-display');
-      if (storeSelect && projectNumberDisplay) {
-        storeSelect.addEventListener('change', function () {
-          const selected = storeSelect.optionsstoreSelect.selectedIndex;
-          const code = selected ? selected.getAttribute('data-code') : '';
-          if (code) {
-            projectNumberDisplay.textContent = `[${code}]`;
-            projectNumberDisplay.classList.remove('text-on-surface-variant');
-            projectNumberDisplay.classList.add('text-on-surface', 'font-medium');
-          }
-        });
-      }
-    })();
-  </script>
-<script id="create-project-store-flow">
-(function(){
-  const brand=document.getElementById("brand-select");
-  const mall=document.getElementById("mall-select");
-  const store=document.getElementById("store-select");
-  const message=document.getElementById("store-match-message");
-  const createButton=document.getElementById("create-new-store-open");
-  const dialog=document.getElementById("new-store-dialog");
-  const success=document.getElementById("new-store-success");
-  const brandContext=document.getElementById("new-store-brand-context");
-  const mallContext=document.getElementById("new-store-mall-context");
-
-  function syncStores(selectedStore){
-    const ready=Boolean(brand.value&&mall.value);
-    let matches=0;
-    Array.from(store.options).filter(option=>option.dataset.brand).forEach(option=>{
-      const match=ready&&option.dataset.brand===brand.value&&option.dataset.mall===mall.value;
-      option.hidden=!match;
-      if(match)matches++;
-    });
-    store.disabled=!ready;
-    store.value=selectedStore||"";
-    createButton.disabled=!ready;
-    if(!ready)message.textContent="Choose a Brand and Mall to see matching Stores.";
-    else if(matches===0)message.textContent="No existing Store matches this Brand and Mall. Create a new Store to continue.";
-    else message.textContent="Showing Stores that match the selected Brand and Mall.";
-    success.classList.add("hidden");
-  }
-
-  brand.addEventListener("change",()=>syncStores());
-  mall.addEventListener("change",()=>syncStores());
-  createButton.addEventListener("click",()=>{
-    if(!brand.value||!mall.value)return;
-    brandContext.textContent=brand.optionsbrand.selectedIndex.textContent;
-    mallContext.textContent=mall.optionsmall.selectedIndex.textContent;
-    document.getElementById("new-store-form").reset();
-    dialog.showModal();
-    document.getElementById("new-store-code").focus();
-  });
-  const closeDialog=()=>dialog.close();
-  document.getElementById("new-store-close").addEventListener("click",closeDialog);
-  document.getElementById("new-store-cancel").addEventListener("click",closeDialog);
-  dialog.addEventListener("click",event=>{if(event.target===dialog)closeDialog();});
-
-  document.getElementById("new-store-form").addEventListener("submit",event=>{
-    event.preventDefault();
-    const code=document.getElementById("new-store-code").value.trim();
-    const unit=document.getElementById("new-store-unit").value.trim();
-    const type=document.getElementById("new-store-type").value;
-    if(!code||!unit||!type)return;
-    const option=document.createElement("option");
-    option.value="new-store-"+Date.now();
-    option.dataset.brand=brand.value;
-    option.dataset.mall=mall.value;
-    option.dataset.code="PRJ-Brand-Mall-___";
-    option.textContent=code+" — Unit "+unit+" · "+type;
-    store.appendChild(option);
-    syncStores(option.value);
-    const selected=store.optionsstore.selectedIndex;
-    const projectNumber=document.getElementById("project-number-display");
-    if(selected&&projectNumber&&selected.dataset.code){
-      projectNumber.textContent="["+selected.dataset.code+"]";
-      projectNumber.classList.remove("text-on-surface-variant");
-      projectNumber.classList.add("text-on-surface","font-medium");
-    }
-    dialog.close();
-    success.classList.remove("hidden");
-    store.scrollIntoView({behavior:"smooth",block:"center"});
-    store.focus();
-  });
-
-  syncStores();
-})();
-</script><script src="../preview-notice.js"></script></body></html>
+<script src="../project-create.js"></script>
+<script src="../preview-notice.js"></script></body></html>

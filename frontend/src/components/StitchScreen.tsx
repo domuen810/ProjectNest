@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 
 function PreviewFrame({ src, title }: { src: string; title: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
@@ -57,14 +57,23 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
 
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {
   const { search } = useLocation()
+  const { projectId } = useParams()
   const stage = screen === '09-create-drawing' ? new URLSearchParams(search).get('stage') : null
-  const query = stage ? `?${new URLSearchParams({ stage })}` : ''
+  const query = stage
+    ? `?${new URLSearchParams({ stage })}`
+    : screen === '05-project-overview' && projectId
+      ? `?${new URLSearchParams({ projectId })}`
+      : ''
   const src = `/stitch/screens/${screen}.html${query}`
 
   return (
     <div className="stitch-preview-screen">
       <p className="stitch-preview-notice" role="note">
-        Preview only — this static screen uses sample content and is not connected to the workspace API.
+        {screen === '04-create-project'
+          ? 'Project creation uses live workspace data.'
+          : screen === '05-project-overview' && projectId
+            ? 'Project details use live data. Sections marked as examples are previews.'
+            : 'Preview only — this static screen uses sample content and is not connected to the workspace API.'}
       </p>
       <PreviewFrame key={src} src={src} title={title} />
     </div>

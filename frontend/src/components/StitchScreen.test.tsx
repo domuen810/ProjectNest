@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import StitchScreen from './StitchScreen'
 
@@ -62,6 +62,18 @@ describe('StitchScreen', () => {
     )
     expect(screen.getByTitle('Create Drawing Revision').getAttribute('src'))
       .toBe('/stitch/screens/09-create-drawing.html?stage=Mall+Signed')
+  })
+
+  it('passes the project route ID to the live overview', () => {
+    render(
+      <MemoryRouter initialEntries={['/projects/project-123']}>
+        <Routes>
+          <Route path="/projects/:projectId" element={<StitchScreen screen="05-project-overview" title="Project" />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByTitle('Project').getAttribute('src'))
+      .toBe('/stitch/screens/05-project-overview.html?projectId=project-123')
   })
 
   it('links each drawing stage to its corresponding revision preview', () => {
