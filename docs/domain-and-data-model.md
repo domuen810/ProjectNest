@@ -1228,6 +1228,12 @@ Inactive Users remain in the system to preserve historical references.
 
 `JobPosition` is a separate predefined business-position catalog. Each User has exactly one JobPosition. JobPosition and SystemRole are managed independently; a JobPosition does not grant authorization.
 
+Administrators may assign named milestone permissions to individual Users. These
+assignments are independent of JobPosition and SystemRole. ADMIN can perform
+milestone operations without a separate grant; MANAGER and STAFF require the
+relevant grant, and STAFF also remains subject to project assignment.
+Each User and milestone-permission code pair is unique.
+
 ---
 
 # 8. File Domain

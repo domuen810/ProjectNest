@@ -3,12 +3,15 @@ namespace ProjectNest.Domain.Identity;
 public class User
 {
     private readonly List<SystemRole> systemRoles = new();
+    private readonly List<UserMilestonePermission> milestonePermissions = new();
 
     public Guid Id { get; private set; }
     public string Name { get; private set; }
     public string Email { get; private set; }
     public Guid JobPositionId { get; private set; }
     public IReadOnlyList<SystemRole> SystemRoles => systemRoles.AsReadOnly();
+    public IReadOnlyList<UserMilestonePermission> MilestonePermissions =>
+        milestonePermissions.AsReadOnly();
     public bool IsActive { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
@@ -76,6 +79,37 @@ public class User
         if (assignedRole is null) return;
 
         systemRoles.Remove(assignedRole);
+        Touch();
+    }
+
+    public void SetMilestonePermissions(IEnumerable<string> permissionCodes)
+    {
+        ArgumentNullException.ThrowIfNull(permissionCodes);
+        var desiredCodes = permissionCodes
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (desiredCodes.Any(code => MilestonePermissionCatalog.FindByCode(code) is null))
+        {
+            throw new ArgumentException(
+                "Select valid milestone permissions.",
+                nameof(permissionCodes));
+        }
+
+        if (milestonePermissions.Select(permission => permission.PermissionCode)
+            .Order(StringComparer.Ordinal)
+            .SequenceEqual(desiredCodes.Order(StringComparer.Ordinal), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        milestonePermissions.RemoveAll(permission =>
+            !desiredCodes.Contains(permission.PermissionCode, StringComparer.Ordinal));
+        foreach (var code in desiredCodes.Where(code =>
+            milestonePermissions.All(permission => permission.PermissionCode != code)))
+        {
+            milestonePermissions.Add(new UserMilestonePermission(Id, code));
+        }
+
         Touch();
     }
 

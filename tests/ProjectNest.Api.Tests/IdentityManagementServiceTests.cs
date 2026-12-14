@@ -171,6 +171,184 @@ public sealed class IdentityManagementServiceTests
         Assert.Equal("workshop@example.test", identityUser.UserName);
     }
 
+    [Fact]
+    public async Task ManageAccess_StoresRolesIndependentlyFromMilestonePermissions()
+    {
+        await using var provider = CreateIdentityServices();
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectNestDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        await SeedIdentityCatalogsAsync(dbContext);
+        var service = new IdentityManagementService(
+            dbContext,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        var user = await service.CreateUserAsync(
+            new CreateIdentityUserCommand(
+                "Permission User",
+                "permission@example.test",
+                "Test-only-Pass123!",
+                "QC_INSPECTOR",
+                ["STAFF"]),
+            CancellationToken.None);
+
+        var updated = await service.UpdateUserAccessAsync(
+            user.Id,
+            new UpdateIdentityUserAccessCommand(
+                ["MANAGER"],
+                ["design.approval", "production.quality.final.inspect"]),
+            CancellationToken.None);
+
+        Assert.NotNull(updated);
+        Assert.Equal(["MANAGER"], updated.SystemRoleCodes);
+        Assert.Equal(
+            ["design.approval", "production.quality.final.inspect"],
+            updated.MilestonePermissionCodes);
+        Assert.Equal("QC_INSPECTOR", updated.JobPositionCode);
+    }
+
+    [Fact]
+    public async Task ManageAccess_RejectsUnknownMilestonePermissionWithoutChangingAccess()
+    {
+        await using var provider = CreateIdentityServices();
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectNestDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        await SeedIdentityCatalogsAsync(dbContext);
+        var service = new IdentityManagementService(
+            dbContext,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        var user = await service.CreateUserAsync(
+            new CreateIdentityUserCommand(
+                "Permission User",
+                "permission@example.test",
+                "Test-only-Pass123!",
+                "DESIGNER",
+                ["STAFF"]),
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<IdentityValidationException>(() =>
+            service.UpdateUserAccessAsync(
+                user.Id,
+                new UpdateIdentityUserAccessCommand(
+                    ["MANAGER"],
+                    ["unapproved.permission"]),
+                CancellationToken.None));
+
+        var persisted = await service.GetUserAsync(user.Id, CancellationToken.None);
+        Assert.NotNull(persisted);
+        Assert.Equal(["STAFF"], persisted.SystemRoleCodes);
+        Assert.Empty(persisted.MilestonePermissionCodes);
+    }
+
+    [Fact]
+    public async Task ManageAccess_RetainsExistingGrantWhenChangingOtherGrants()
+    {
+        await using var provider = CreateIdentityServices();
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectNestDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        await SeedIdentityCatalogsAsync(dbContext);
+        var service = new IdentityManagementService(
+            dbContext,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        var user = await service.CreateUserAsync(
+            new CreateIdentityUserCommand(
+                "Permission User", "permission@example.test", "Test-only-Pass123!",
+                "DESIGNER", ["STAFF"]),
+            CancellationToken.None);
+
+        await service.UpdateUserAccessAsync(user.Id,
+            new UpdateIdentityUserAccessCommand(
+                ["STAFF"], ["design.approval", "production.order.create"]),
+            CancellationToken.None);
+        await service.UpdateUserAccessAsync(user.Id,
+            new UpdateIdentityUserAccessCommand(
+                ["STAFF"], ["design.approval", "production.quality.final.inspect"]),
+            CancellationToken.None);
+        dbContext.ChangeTracker.Clear();
+
+        var updated = await service.GetUserAsync(user.Id, CancellationToken.None);
+        Assert.NotNull(updated);
+        Assert.Equal(
+            ["design.approval", "production.quality.final.inspect"],
+            updated.MilestonePermissionCodes);
+    }
+
+    [Fact]
+    public async Task DeactivateUser_PreservesUserAndIdentityRecords()
+    {
+        await using var provider = CreateIdentityServices();
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectNestDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        await SeedIdentityCatalogsAsync(dbContext);
+        var service = new IdentityManagementService(
+            dbContext,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        var user = await service.CreateUserAsync(
+            new CreateIdentityUserCommand(
+                "Retained User",
+                "retained@example.test",
+                "Test-only-Pass123!",
+                "ENGINEER",
+                ["STAFF"]),
+            CancellationToken.None);
+
+        var deactivated = await service.DeactivateUserAsync(user.Id, CancellationToken.None);
+
+        Assert.NotNull(deactivated);
+        Assert.False(deactivated.IsActive);
+        Assert.Equal(1, await dbContext.ProjectUsers.CountAsync());
+        Assert.Equal(1, await dbContext.Users.CountAsync());
+    }
+
+    [Fact]
+    public async Task GetAuthenticatedUser_RecordsActivityOnlyForActiveUsers()
+    {
+        await using var provider = CreateIdentityServices();
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ProjectNestDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        await SeedIdentityCatalogsAsync(dbContext);
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var management = new IdentityManagementService(dbContext, userManager);
+        var authentication = new IdentityAuthenticationService(
+            dbContext,
+            userManager,
+            scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>());
+        var user = await management.CreateUserAsync(
+            new CreateIdentityUserCommand(
+                "Activity User", "activity@example.test", "Test-only-Pass123!",
+                "DESIGNER", ["STAFF"]),
+            CancellationToken.None);
+
+        var activeUser = await authentication.GetUserAsync(user.Id, CancellationToken.None);
+        Assert.NotNull(activeUser?.LastActiveAt);
+        dbContext.ChangeTracker.Clear();
+        Assert.Equal(activeUser.LastActiveAt, (await dbContext.Users.SingleAsync()).LastActiveAt);
+
+        await management.DeactivateUserAsync(user.Id, CancellationToken.None);
+        Assert.Null(await authentication.GetUserAsync(user.Id, CancellationToken.None));
+        Assert.Equal(activeUser.LastActiveAt, (await dbContext.Users.SingleAsync()).LastActiveAt);
+    }
+
+    private static ServiceProvider CreateIdentityServices() =>
+        new ServiceCollection()
+            .AddLogging()
+            .AddHttpContextAccessor()
+            .AddAuthentication()
+            .Services
+            .AddDbContext<ProjectNestDbContext>(options => options
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .ConfigureWarnings(warnings =>
+                    warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)))
+            .AddIdentityCore<ApplicationUser>()
+            .AddRoles<ApplicationRole>()
+            .AddSignInManager()
+            .AddEntityFrameworkStores<ProjectNestDbContext>()
+            .Services
+            .BuildServiceProvider();
+
     private static async Task SeedIdentityCatalogsAsync(ProjectNestDbContext dbContext)
     {
         dbContext.JobPositions.AddRange(JobPositionCatalog.CreateEntities());

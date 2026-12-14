@@ -1,6 +1,35 @@
 @baseUrl = http://localhost:5105
 @workOrderId = 00000000-0000-0000-0000-000000000000
 @requestVerificationToken = replace-with-survey-antiforgery-token
+@userId = 00000000-0000-0000-0000-000000000000
+
+### Get a user (requires an authenticated ADMIN session)
+GET {{baseUrl}}/api/identity/users/{{userId}}
+
+### Update user profile and job position (requires ADMIN)
+PUT {{baseUrl}}/api/identity/users/{{userId}}/profile
+Content-Type: application/json
+
+{
+  "name": "Example User",
+  "email": "user@example.test",
+  "jobPositionCode": "DESIGNER"
+}
+
+### List milestone permissions (requires ADMIN)
+GET {{baseUrl}}/api/identity/milestone-permissions
+
+### Replace user access assignments (requires ADMIN)
+PUT {{baseUrl}}/api/identity/users/{{userId}}/access
+Content-Type: application/json
+
+{
+  "systemRoleCodes": ["STAFF"],
+  "milestonePermissionCodes": ["design.approval"]
+}
+
+### Deactivate a user without deleting history (requires ADMIN; changes account state)
+POST {{baseUrl}}/api/identity/users/{{userId}}/deactivate
 
 ### Pause a survey work order (requires an authenticated session and antiforgery cookie)
 POST {{baseUrl}}/api/surveys/work-orders/{{workOrderId}}/pause

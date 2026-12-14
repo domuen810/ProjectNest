@@ -25,6 +25,7 @@ public sealed class IdentityAuthenticationService(
         var domainUser = await dbContext.ProjectUsers
             .AsNoTracking()
             .Include(user => user.SystemRoles)
+            .Include(user => user.MilestonePermissions)
             .SingleOrDefaultAsync(user => user.Id == identityUser.Id, cancellationToken);
         if (domainUser is null || !domainUser.IsActive)
         {
@@ -43,6 +44,13 @@ public sealed class IdentityAuthenticationService(
         var position = await dbContext.JobPositions
             .AsNoTracking()
             .SingleAsync(candidate => candidate.Id == domainUser.JobPositionId, cancellationToken);
+        identityUser.LastActiveAt = DateTime.UtcNow;
+        var updateResult = await userManager.UpdateAsync(identityUser);
+        if (!updateResult.Succeeded)
+        {
+            throw new InvalidOperationException(
+                "Unable to record the authenticated user's last active time.");
+        }
         await signInManager.SignInAsync(identityUser, isPersistent: false);
 
         return new IdentityUserView(
@@ -53,7 +61,12 @@ public sealed class IdentityAuthenticationService(
             position.Name,
             domainUser.IsActive,
             true,
+            identityUser.LastActiveAt,
             domainUser.SystemRoles.Select(role => role.Code).Order().ToArray(),
+            domainUser.MilestonePermissions
+                .Select(permission => permission.PermissionCode)
+                .Order(StringComparer.Ordinal)
+                .ToArray(),
             GetPermissions(domainUser.SystemRoles));
     }
 
@@ -64,8 +77,9 @@ public sealed class IdentityAuthenticationService(
         var user = await dbContext.ProjectUsers
             .AsNoTracking()
             .Include(candidate => candidate.SystemRoles)
+            .Include(candidate => candidate.MilestonePermissions)
             .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
-        if (user is null)
+        if (user is null || !user.IsActive)
         {
             return null;
         }
@@ -73,9 +87,18 @@ public sealed class IdentityAuthenticationService(
         var position = await dbContext.JobPositions
             .AsNoTracking()
             .SingleAsync(candidate => candidate.Id == user.JobPositionId, cancellationToken);
-        var loginAccountExists = await dbContext.Users
-            .AsNoTracking()
-            .AnyAsync(candidate => candidate.Id == userId, cancellationToken);
+        var identityUser = await userManager.FindByIdAsync(userId.ToString());
+        if (identityUser is not null)
+        {
+            identityUser.LastActiveAt = DateTime.UtcNow;
+            var updateResult = await userManager.UpdateAsync(identityUser);
+            if (!updateResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    "Unable to record the authenticated user's last active time.");
+            }
+        }
+
         return new IdentityUserView(
             user.Id,
             user.Name,
@@ -83,8 +106,13 @@ public sealed class IdentityAuthenticationService(
             position.Code,
             position.Name,
             user.IsActive,
-            loginAccountExists,
+            identityUser is not null,
+            identityUser?.LastActiveAt,
             user.SystemRoles.Select(role => role.Code).Order().ToArray(),
+            user.MilestonePermissions
+                .Select(permission => permission.PermissionCode)
+                .Order(StringComparer.Ordinal)
+                .ToArray(),
             GetPermissions(user.SystemRoles));
     }
 
