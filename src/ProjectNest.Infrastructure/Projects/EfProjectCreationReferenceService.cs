@@ -8,22 +8,26 @@ namespace ProjectNest.Infrastructure.Projects;
 public sealed class EfProjectCreationReferenceService(ProjectNestDbContext dbContext)
     : IProjectCreationReferenceService
 {
-    private static readonly Guid DesignerPositionId = JobPositionCatalog.All
-        .Single(position => position.Code == "DESIGNER").Id;
+    private static readonly string DesignerPositionCode = JobPositionCatalog.All
+        .Single(position => position.Code == "DESIGNER").Code;
+
+    private IQueryable<User> EligibleDesigners() =>
+        from user in dbContext.ProjectUsers.AsNoTracking()
+        join position in dbContext.JobPositions.AsNoTracking()
+            on user.JobPositionId equals position.Id
+        where user.IsActive && position.Code == DesignerPositionCode
+        select user;
 
     public async Task<IReadOnlyList<ProjectDesignerOption>> GetDesignersAsync(
         CancellationToken cancellationToken) =>
-        await dbContext.ProjectUsers.AsNoTracking()
-            .Where(user => user.IsActive && user.JobPositionId == DesignerPositionId)
+        await EligibleDesigners()
             .OrderBy(user => user.Name)
             .ThenBy(user => user.Id)
             .Select(user => new ProjectDesignerOption(user.Id, user.Name))
             .ToListAsync(cancellationToken);
 
     public Task<bool> IsEligibleDesignerAsync(Guid userId, CancellationToken cancellationToken) =>
-        dbContext.ProjectUsers.AsNoTracking().AnyAsync(
-            user => user.Id == userId && user.IsActive && user.JobPositionId == DesignerPositionId,
-            cancellationToken);
+        EligibleDesigners().AnyAsync(user => user.Id == userId, cancellationToken);
 
     public Task<bool> IsActiveMallAsync(Guid mallId, CancellationToken cancellationToken) =>
         dbContext.Malls.AsNoTracking().AnyAsync(

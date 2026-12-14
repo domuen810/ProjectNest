@@ -52,6 +52,15 @@ describe('Project Stitch workflow', () => {
     const script = readFileSync('public/stitch/project-create.js', 'utf8')
     new Function('document', 'fetch', 'window', 'Option', script)(page, fetch, { top: { location: { assign } } }, Option)
     await waitFor(() => expect(page.querySelectorAll('#brand-select option')).toHaveLength(2))
+    const counterFields = ['existing-counter-relation-field', 'existing-counter-removal-field', 'existing-counter-note-field']
+      .map((id) => page.getElementById(id) as HTMLElement)
+    expect(counterFields.every((element) => element.style.display === 'none')).toBe(true)
+    fireEvent.click(page.querySelector('input[name="has_existing_counter"][value="Yes"]')!)
+    expect(counterFields.every((element) => element.style.display !== 'none')).toBe(true)
+    expect((page.getElementById('existing-counter-relation') as HTMLSelectElement).disabled).toBe(false)
+    fireEvent.click(page.querySelector('input[name="has_existing_counter"][value="No"]')!)
+    expect(counterFields.every((element) => element.style.display === 'none')).toBe(true)
+    expect((page.getElementById('existing-counter-relation') as HTMLSelectElement).disabled).toBe(true)
     fireEvent.change(page.getElementById('brand-select')!, { target: { value: 'b1' } })
     fireEvent.change(page.getElementById('mall-select')!, { target: { value: 'm1' } })
     expect(page.querySelectorAll('#store-select option')).toHaveLength(2)
@@ -84,6 +93,19 @@ describe('Project Stitch workflow', () => {
       brandPaymentPercentage: 33.5, mallPaymentPercentage: 66.5,
       brandContactName: 'Contact', brandContactPosition: 'Lead',
     })
+  })
+
+  it('explains when no eligible Designer is available', async () => {
+    const page = documentFor('04-create-project')
+    const fetch = vi.fn(async () => response([]))
+    const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    new Function('document', 'fetch', 'window', 'Option', script)(
+      page, fetch, { top: { location: { assign: vi.fn() } } }, Option,
+    )
+    await waitFor(() => expect(page.getElementById('designer-options-status')?.textContent)
+      .toContain('No active users with the Designer job position'))
+    expect((page.getElementById('responsible-designer') as HTMLSelectElement).disabled).toBe(true)
+    expect((page.querySelector('button[form="create-project-form"]') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('binds real project data and clearly labels unavailable timeline examples', async () => {

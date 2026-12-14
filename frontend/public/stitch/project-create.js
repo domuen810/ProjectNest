@@ -63,6 +63,9 @@
     byId('category-dependent-section').style.display = permanent ? '' : 'none';
     byId('integrated-beauty-room').disabled = !permanent || !wall;
     byId('conditional-notes').disabled = !permanent || !byId('temp-counter-required').checked;
+    for (const id of ['existing-counter-relation-field', 'existing-counter-removal-field', 'existing-counter-note-field']) {
+      byId(id).style.display = existing ? '' : 'none';
+    }
     byId('existing-counter-relation').disabled = !existing;
     byId('requires-removal').disabled = !existing;
     byId('existing-counter-note').disabled = !existing || !byId('requires-removal').checked;
@@ -280,10 +283,13 @@
     setOptions(brand, 'Select Brand', brands, (item) => item.name);
     setOptions(mall, 'Select Mall', malls, (item) => item.name);
     setOptions(designer, 'Select Designer', designers, (item) => item.name);
+    designer.disabled = designers.length === 0;
+    byId('designer-options-status').textContent = designers.length ? '' : 'No active users with the Designer job position are available.';
     ready = true;
     save.disabled = false;
     syncStores();
   }).catch((exception) => {
     error.textContent = `Unable to load project creation data: ${exception.message}`;
+    byId('designer-options-status').textContent = 'Designer options could not be loaded.';
   });
 })();

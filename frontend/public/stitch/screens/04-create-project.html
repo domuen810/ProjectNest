@@ -377,7 +377,7 @@
 </div>
 </div>
 <!-- Existing Counter Location Relation -->
-<div class="flex flex-col gap-1.5">
+<div class="flex flex-col gap-1.5" id="existing-counter-relation-field" style="display:none">
 <label class="text-label-lg font-label-lg text-on-surface" for="existing-counter-relation">Existing Counter Location Relation</label>
 <select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="existing-counter-relation">
 <option disabled selected value>Select Location Relation</option>
@@ -387,7 +387,7 @@
 <p class="text-body-sm font-body-sm text-on-surface-variant">Shown when Has Existing Counter = Yes</p>
 </div>
 <!-- Requires Existing Counter Removal -->
-<div class="flex flex-col gap-1.5 md:col-span-2">
+<div class="flex flex-col gap-1.5 md:col-span-2" id="existing-counter-removal-field" style="display:none">
 <label class="flex items-center gap-3 cursor-pointer">
 <input class="w-4 h-4 rounded border-outline text-on-surface focus:ring-primary/25" id="requires-removal" type="checkbox">
 <span class="text-label-lg font-label-lg text-on-surface">Requires Existing Counter Removal</span>
@@ -395,7 +395,7 @@
 <p class="text-body-sm font-body-sm text-on-surface-variant pl-7">Default false / Off</p>
 </div>
 <!-- Note -->
-<div class="flex flex-col gap-1.5 md:col-span-2">
+<div class="flex flex-col gap-1.5 md:col-span-2" id="existing-counter-note-field" style="display:none">
 <label class="text-label-lg font-label-lg text-on-surface" for="existing-counter-note">Existing Counter Removal Reason</label>
 <textarea class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="existing-counter-note" placeholder="Enter removal reason (optional)..." rows="2"></textarea>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Optional reason for removal.</p>
@@ -410,10 +410,11 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="responsible-designer">Responsible Designer</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="responsible-designer">
-<option selected value>Select Designer</option>
+<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="responsible-designer" disabled>
+<option selected value>Loading Designers…</option>
 </select>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Assignment cannot be cleared after first assignment. Only active Designers are eligible.</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant" id="designer-options-status" role="status" aria-live="polite"></p>
 </div>
 </div>
 </section>

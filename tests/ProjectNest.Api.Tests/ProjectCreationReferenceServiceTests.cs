@@ -43,6 +43,7 @@ public sealed class ProjectCreationReferenceServiceTests
         await using var db = CreateContext();
         var designer = JobPositionCatalog.CreateEntities().Single(position => position.Code == "DESIGNER");
         var manager = JobPositionCatalog.CreateEntities().Single(position => position.Code == "DESIGN_MANAGER");
+        db.Entry(designer).Property(position => position.Id).CurrentValue = Guid.NewGuid();
         var active = new User("Active Designer", "active@example.test", designer);
         var inactive = new User("Inactive Designer", "inactive@example.test", designer);
         inactive.Deactivate();
