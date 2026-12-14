@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Api.Authorization;
+using ProjectNest.Api.Development;
 using ProjectNest.Api.Endpoints;
 using ProjectNest.Api.Middleware;
 using ProjectNest.Application.Files;
@@ -83,6 +84,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHand
 builder.Services.AddScoped<IdentityManagementService>();
 builder.Services.AddScoped<IIdentityManagementService>(
     services => services.GetRequiredService<IdentityManagementService>());
+builder.Services.AddScoped<DevelopmentSeedService>();
 builder.Services.AddScoped<IAdminBootstrapService>(
     services => services.GetRequiredService<IdentityManagementService>());
 builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticationService>();
@@ -135,6 +137,31 @@ if (args is ["identity:init-admin"])
         Environment.ExitCode = 1;
     }
 
+    return;
+}
+
+if (args is ["development:seed"])
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Development seed data can only be executed in the Development environment.");
+    }
+
+    using var scope = app.Services.CreateScope();
+    var result = await scope.ServiceProvider
+        .GetRequiredService<DevelopmentSeedService>()
+        .SeedAsync(
+            app.Configuration["DevelopmentSeed:TestUserPassword"] ?? string.Empty,
+            CancellationToken.None);
+
+    Console.WriteLine(
+        "Development seed complete: " +
+        $"{result.BrandsAdded} Brands, {result.MallsAdded} Malls, " +
+        $"{result.StoresAdded} Stores, {result.ContactsAdded} Saved Contacts, " +
+        $"{result.SystemRolesAdded} System Roles, " +
+        $"{result.JobPositionsAdded} Job Positions, " +
+        $"{result.UsersAdded} Users added, {result.UsersSkipped} existing Users skipped.");
     return;
 }
 
