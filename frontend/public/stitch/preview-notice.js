@@ -23,6 +23,74 @@ for (const link of document.querySelectorAll('a[href]')) {
   }
 }
 
+const accountAvatar = document.querySelector('img[alt="Admin account avatar"]')
+if (accountAvatar?.parentElement) {
+  const accountArea = accountAvatar.parentElement
+  accountArea.classList.add('relative')
+  accountAvatar.setAttribute('role', 'button')
+  accountAvatar.setAttribute('tabindex', '0')
+  accountAvatar.setAttribute('aria-label', 'Open account menu')
+  accountAvatar.setAttribute('aria-haspopup', 'menu')
+  accountAvatar.setAttribute('aria-expanded', 'false')
+
+  const accountMenu = document.createElement('div')
+  accountMenu.className = 'absolute right-0 top-full mt-2 w-40 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-2 hidden z-50'
+  accountMenu.setAttribute('role', 'menu')
+  const logoutButton = document.createElement('button')
+  logoutButton.className = 'w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md text-on-surface hover:bg-surface-container'
+  logoutButton.type = 'button'
+  logoutButton.textContent = 'Log out'
+  logoutButton.setAttribute('role', 'menuitem')
+  const logoutError = document.createElement('p')
+  logoutError.className = 'px-3 py-2 text-label-md text-error'
+  logoutError.setAttribute('role', 'alert')
+  logoutButton.addEventListener('click', async () => {
+    logoutButton.disabled = true
+    logoutButton.textContent = 'Signing out…'
+    logoutError.textContent = ''
+    try {
+      const response = await fetch('/api/identity/logout', { method: 'POST' })
+      if (!response.ok && response.status !== 401) {
+        throw new Error(`Sign out failed (${response.status})`)
+      }
+      window.top.location.assign('/login')
+    } catch {
+      logoutButton.disabled = false
+      logoutButton.textContent = 'Log out'
+      logoutError.textContent = 'Unable to log out. Please try again.'
+    }
+  })
+  accountMenu.appendChild(logoutButton)
+  accountMenu.appendChild(logoutError)
+  accountArea.appendChild(accountMenu)
+
+  function setMenuOpen(isOpen) {
+    accountMenu.classList.toggle('hidden', !isOpen)
+    accountAvatar.setAttribute('aria-expanded', String(isOpen))
+  }
+
+  function toggleMenu() {
+    setMenuOpen(accountAvatar.getAttribute('aria-expanded') !== 'true')
+  }
+
+  accountAvatar.addEventListener('click', toggleMenu)
+  accountAvatar.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      toggleMenu()
+    }
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && accountAvatar.getAttribute('aria-expanded') === 'true') {
+      setMenuOpen(false)
+      accountAvatar.focus()
+    }
+  })
+  document.addEventListener('click', (event) => {
+    if (!accountArea.contains(event.target)) setMenuOpen(false)
+  })
+}
+
 if (window.self === window.top) {
   const notice = document.createElement('div')
   notice.id = 'projectnest-static-preview-notice'
