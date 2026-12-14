@@ -17,18 +17,18 @@ public sealed class IdentityManagementService(
         var users = await dbContext.ProjectUsers
             .AsNoTracking()
             .Include(user => user.SystemRoles)
+            .Include(user => user.MilestonePermissions)
             .OrderBy(user => user.Name)
             .ToListAsync(cancellationToken);
 
         var positions = await dbContext.JobPositions
             .AsNoTracking()
             .ToDictionaryAsync(position => position.Id, cancellationToken);
-        var loginAccountIds = await dbContext.Users
+        var loginAccounts = await dbContext.Users
             .AsNoTracking()
-            .Select(user => user.Id)
-            .ToHashSetAsync(cancellationToken);
+            .ToDictionaryAsync(user => user.Id, cancellationToken);
 
-        return users.Select(user => MapUser(user, positions[user.JobPositionId], loginAccountIds))
+        return users.Select(user => MapUser(user, positions[user.JobPositionId], loginAccounts))
             .ToArray();
     }
 
@@ -39,6 +39,7 @@ public sealed class IdentityManagementService(
         var user = await dbContext.ProjectUsers
             .AsNoTracking()
             .Include(candidate => candidate.SystemRoles)
+            .Include(candidate => candidate.MilestonePermissions)
             .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
         if (user is null)
         {
@@ -48,13 +49,14 @@ public sealed class IdentityManagementService(
         var position = await dbContext.JobPositions
             .AsNoTracking()
             .SingleAsync(candidate => candidate.Id == user.JobPositionId, cancellationToken);
-        var hasLoginAccount = await dbContext.Users
+        var loginAccounts = await dbContext.Users
             .AsNoTracking()
-            .AnyAsync(candidate => candidate.Id == userId, cancellationToken);
+            .Where(candidate => candidate.Id == userId)
+            .ToDictionaryAsync(candidate => candidate.Id, cancellationToken);
         return MapUser(
             user,
             position,
-            hasLoginAccount ? new HashSet<Guid> { userId } : new HashSet<Guid>());
+            loginAccounts);
     }
 
     public Task<IReadOnlyList<SystemRoleView>> GetRolesAsync(CancellationToken cancellationToken) =>
@@ -67,6 +69,15 @@ public sealed class IdentityManagementService(
         Task.FromResult<IReadOnlyList<JobPositionView>>(JobPositionCatalog.All
             .Select(position => new JobPositionView(position.Code, position.Name))
             .ToArray());
+
+    public Task<IReadOnlyList<MilestonePermissionView>> GetMilestonePermissionsAsync(
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MilestonePermissionView>>(
+            MilestonePermissionCatalog.All
+                .Select(permission => new MilestonePermissionView(
+                    permission.Code,
+                    permission.Name))
+                .ToArray());
 
     public async Task<IdentityUserView> CreateUserAsync(
         CreateIdentityUserCommand command,
@@ -86,6 +97,7 @@ public sealed class IdentityManagementService(
     {
         var user = await dbContext.ProjectUsers
             .Include(candidate => candidate.SystemRoles)
+            .Include(candidate => candidate.MilestonePermissions)
             .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
         var identityUser = await userManager.FindByIdAsync(userId.ToString());
         if (user is null || identityUser is null)
@@ -177,7 +189,143 @@ public sealed class IdentityManagementService(
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return MapUser(user, position, new HashSet<Guid> { user.Id });
+        return MapUser(user, position, new Dictionary<Guid, ApplicationUser>
+        {
+            [identityUser.Id] = identityUser
+        });
+    }
+
+    public async Task<IdentityUserView?> UpdateUserProfileAsync(
+        Guid userId,
+        UpdateIdentityUserProfileCommand command,
+        CancellationToken cancellationToken)
+    {
+        var user = await dbContext.ProjectUsers
+            .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
+        var identityUser = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || identityUser is null)
+        {
+            return null;
+        }
+
+        var positionDefinition = JobPositionCatalog.FindByCode(command.JobPositionCode);
+        if (positionDefinition is null)
+        {
+            throw ValidationError(nameof(command.JobPositionCode), "Select a valid job position.");
+        }
+
+        var cleanName = command.Name.Trim();
+        var cleanEmail = command.Email.Trim();
+        if (string.IsNullOrWhiteSpace(cleanName))
+        {
+            throw ValidationError(nameof(command.Name), "Name is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanEmail))
+        {
+            throw ValidationError(nameof(command.Email), "Email is required.");
+        }
+
+        if (await dbContext.ProjectUsers.AnyAsync(
+                candidate => candidate.Id != userId &&
+                    candidate.Email.ToUpper() == cleanEmail.ToUpper(),
+                cancellationToken))
+        {
+            throw ValidationError(nameof(command.Email), "An account with this email already exists.");
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            cancellationToken);
+        EnsureSucceeded(await userManager.SetEmailAsync(identityUser, cleanEmail));
+        EnsureSucceeded(await userManager.SetUserNameAsync(identityUser, cleanEmail));
+        EnsureSucceeded(await userManager.UpdateSecurityStampAsync(identityUser));
+        user.ChangeName(cleanName);
+        user.ChangeEmail(cleanEmail);
+        var position = await dbContext.JobPositions
+            .SingleAsync(candidate => candidate.Code == positionDefinition.Code, cancellationToken);
+        user.ChangeJobPosition(position);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return await GetUserAsync(userId, cancellationToken);
+    }
+
+    public async Task<IdentityUserView?> UpdateUserAccessAsync(
+        Guid userId,
+        UpdateIdentityUserAccessCommand command,
+        CancellationToken cancellationToken)
+    {
+        var user = await dbContext.ProjectUsers
+            .Include(candidate => candidate.SystemRoles)
+            .Include(candidate => candidate.MilestonePermissions)
+            .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
+        var identityUser = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || identityUser is null)
+        {
+            return null;
+        }
+
+        var roleDefinitions = ResolveRoles(command.SystemRoleCodes);
+        var roles = await dbContext.SystemRoles
+            .Where(role => roleDefinitions.Select(definition => definition.Code).Contains(role.Code))
+            .ToDictionaryAsync(role => role.Code, cancellationToken);
+        if (roles.Count != roleDefinitions.Count)
+        {
+            throw new InvalidOperationException("The fixed SystemRole catalog has not been seeded.");
+        }
+
+        var hasInvalidPermission = command.MilestonePermissionCodes.Any(
+            code => MilestonePermissionCatalog.FindByCode(code) is null);
+        if (hasInvalidPermission)
+        {
+            throw ValidationError(
+                nameof(command.MilestonePermissionCodes),
+                "Select valid milestone permissions.");
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            cancellationToken);
+        var assignedRoleCodes = await userManager.GetRolesAsync(identityUser);
+        EnsureSucceeded(await userManager.RemoveFromRolesAsync(identityUser, assignedRoleCodes));
+        EnsureSucceeded(await userManager.AddToRolesAsync(
+            identityUser,
+            roleDefinitions.Select(definition => definition.Code)));
+        foreach (var existingRole in user.SystemRoles.ToArray())
+        {
+            user.RemoveSystemRole(existingRole);
+        }
+
+        foreach (var definition in roleDefinitions)
+        {
+            user.AssignSystemRole(roles[definition.Code]);
+        }
+
+        user.SetMilestonePermissions(command.MilestonePermissionCodes);
+        EnsureSucceeded(await userManager.UpdateSecurityStampAsync(identityUser));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return await GetUserAsync(userId, cancellationToken);
+    }
+
+    public async Task<IdentityUserView?> DeactivateUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var user = await dbContext.ProjectUsers
+            .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
+        var identityUser = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || identityUser is null)
+        {
+            return null;
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            cancellationToken);
+        user.Deactivate();
+        EnsureSucceeded(await userManager.UpdateSecurityStampAsync(identityUser));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return await GetUserAsync(userId, cancellationToken);
     }
 
     public async Task<IdentityUserView> InitializeAdministratorAsync(
@@ -275,12 +423,20 @@ public sealed class IdentityManagementService(
             roleDefinitions.Select(definition => definition.Code));
         EnsureSucceeded(roleResult);
 
-        return MapUser(domainUser, position, new HashSet<Guid> { domainUser.Id });
+        return MapUser(domainUser, position, new Dictionary<Guid, ApplicationUser>
+        {
+            [identityUser.Id] = identityUser
+        });
     }
 
     private static IReadOnlyList<SystemRoleDefinition> ResolveRoles(
         IReadOnlyList<string> systemRoleCodes)
     {
+        if (systemRoleCodes.Count == 0)
+        {
+            throw ValidationError(nameof(systemRoleCodes), "Assign at least one system role.");
+        }
+
         var definitions = new List<SystemRoleDefinition>(systemRoleCodes.Count);
         foreach (var roleCode in systemRoleCodes.Distinct(StringComparer.Ordinal))
         {
@@ -301,7 +457,7 @@ public sealed class IdentityManagementService(
     private static IdentityUserView MapUser(
         User user,
         JobPosition position,
-        IReadOnlySet<Guid> loginAccountIds) =>
+        IReadOnlyDictionary<Guid, ApplicationUser> loginAccounts) =>
         new(
             user.Id,
             user.Name,
@@ -309,8 +465,13 @@ public sealed class IdentityManagementService(
             position.Code,
             position.Name,
             user.IsActive,
-            loginAccountIds.Contains(user.Id),
+            loginAccounts.ContainsKey(user.Id),
+            loginAccounts.GetValueOrDefault(user.Id)?.LastActiveAt,
             user.SystemRoles.Select(role => role.Code).Order().ToArray(),
+            user.MilestonePermissions
+                .Select(permission => permission.PermissionCode)
+                .Order(StringComparer.Ordinal)
+                .ToArray(),
             user.SystemRoles
                 .SelectMany(role => SystemRoleCatalog.FindByCode(role.Code)?.Permissions ?? [])
                 .Distinct(StringComparer.Ordinal)

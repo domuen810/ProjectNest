@@ -147,6 +147,71 @@ public static class IdentityEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesValidationProblem();
 
+        admin.MapPut("/users/{id:guid}/profile",
+            async Task<Results<Ok<IdentityUserResponse>, NotFound>> (
+                Guid id,
+                UpdateIdentityUserProfileRequest request,
+                IIdentityManagementService managementService,
+                CancellationToken cancellationToken) =>
+            {
+                var user = await managementService.UpdateUserProfileAsync(
+                    id,
+                    new UpdateIdentityUserProfileCommand(
+                        request.Name,
+                        request.Email,
+                        request.JobPositionCode),
+                    cancellationToken);
+                return user is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(ToResponse(user));
+            })
+            .WithName("UpdateIdentityUserProfile")
+            .WithSummary("Update a user's profile and job position")
+            .Produces<IdentityUserResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
+
+        admin.MapPut("/users/{id:guid}/access",
+            async Task<Results<Ok<IdentityUserResponse>, NotFound>> (
+                Guid id,
+                UpdateIdentityUserAccessRequest request,
+                IIdentityManagementService managementService,
+                CancellationToken cancellationToken) =>
+            {
+                var user = await managementService.UpdateUserAccessAsync(
+                    id,
+                    new UpdateIdentityUserAccessCommand(
+                        request.SystemRoleCodes,
+                        request.MilestonePermissionCodes),
+                    cancellationToken);
+                return user is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(ToResponse(user));
+            })
+            .WithName("UpdateIdentityUserAccess")
+            .WithSummary("Update a user's system roles and milestone permissions")
+            .Produces<IdentityUserResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
+
+        admin.MapPost("/users/{id:guid}/deactivate",
+            async Task<Results<Ok<IdentityUserResponse>, NotFound>> (
+                Guid id,
+                IIdentityManagementService managementService,
+                CancellationToken cancellationToken) =>
+            {
+                var user = await managementService.DeactivateUserAsync(
+                    id,
+                    cancellationToken);
+                return user is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(ToResponse(user));
+            })
+            .WithName("DeactivateIdentityUser")
+            .WithSummary("Deactivate a user without deleting history")
+            .Produces<IdentityUserResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         admin.MapGet("/roles", async (
             IIdentityManagementService managementService,
             CancellationToken cancellationToken) =>
@@ -168,6 +233,18 @@ public static class IdentityEndpoints
             .WithSummary("List job positions")
             .WithDescription("Returns the fixed JobPosition catalog.")
             .Produces<JobPositionResponse[]>(StatusCodes.Status200OK);
+
+        admin.MapGet("/milestone-permissions", async (
+            IIdentityManagementService managementService,
+            CancellationToken cancellationToken) =>
+                (await managementService.GetMilestonePermissionsAsync(cancellationToken))
+                    .Select(permission => new MilestonePermissionResponse(
+                        permission.Code,
+                        permission.Name))
+                    .ToArray())
+            .WithName("GetMilestonePermissionCatalog")
+            .WithSummary("List independently assignable milestone permissions")
+            .Produces<MilestonePermissionResponse[]>(StatusCodes.Status200OK);
     }
 
     private static IdentityUserResponse ToResponse(IdentityUserView user) =>
@@ -179,7 +256,9 @@ public static class IdentityEndpoints
             user.JobPositionName,
             user.IsActive,
             user.HasLoginAccount,
+            user.LastActiveAt,
             user.SystemRoleCodes,
+            user.MilestonePermissionCodes,
             user.Permissions);
 }
 
@@ -204,14 +283,42 @@ public sealed record IdentityUserResponse(
     string JobPositionName,
     bool IsActive,
     bool HasLoginAccount,
+    DateTime? LastActiveAt,
     IReadOnlyList<string> SystemRoleCodes,
+    IReadOnlyList<string> MilestonePermissionCodes,
     IReadOnlyList<string> Permissions);
+
+/// <summary>Profile fields and job position to update without changing access.</summary>
+public sealed record UpdateIdentityUserProfileRequest
+{
+    [Required, StringLength(200, MinimumLength = 1)]
+    public required string Name { get; init; }
+
+    [Required, EmailAddress, StringLength(320)]
+    public required string Email { get; init; }
+
+    [Required]
+    public required string JobPositionCode { get; init; }
+}
+
+/// <summary>The complete system-role and milestone-permission assignments.</summary>
+public sealed record UpdateIdentityUserAccessRequest
+{
+    [Required]
+    public required IReadOnlyList<string> SystemRoleCodes { get; init; }
+
+    [Required]
+    public required IReadOnlyList<string> MilestonePermissionCodes { get; init; }
+}
 
 /// <summary>A fixed system role available for assignment.</summary>
 public sealed record SystemRoleResponse(string Code, string Name);
 
 /// <summary>A fixed job position available for assignment.</summary>
 public sealed record JobPositionResponse(string Code, string Name);
+
+/// <summary>A milestone permission available for individual assignment.</summary>
+public sealed record MilestonePermissionResponse(string Code, string Name);
 
 /// <summary>Data required to create a user login and access assignments.</summary>
 public sealed record CreateIdentityUserRequest

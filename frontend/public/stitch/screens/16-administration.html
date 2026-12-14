@@ -215,7 +215,7 @@
 <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-center justify-between">
 <div>
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant">Active Users</div>
-<div class="text-headline-md font-headline-md text-on-surface mt-1">42</div>
+<div class="text-headline-md font-headline-md text-on-surface mt-1" id="active-users-count">—</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-primary-fixed/60 text-on-surface flex items-center justify-center">
 <span class="material-symbols-outlined">group</span>
@@ -224,7 +224,7 @@
 <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-center justify-between">
 <div>
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant">Pending Invitations</div>
-<div class="text-headline-md font-headline-md text-on-surface mt-1">42</div>
+<div class="text-headline-md font-headline-md text-on-surface mt-1">0</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-secondary-container text-secondary flex items-center justify-center">
 <span class="material-symbols-outlined">mail</span>
@@ -233,7 +233,7 @@
 <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-center justify-between">
 <div>
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant">Workspace Roles</div>
-<div class="text-headline-md font-headline-md text-on-surface mt-1">4 Roles</div>
+<div class="text-headline-md font-headline-md text-on-surface mt-1" id="workspace-roles-count">—</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-tertiary-fixed/50 text-tertiary flex items-center justify-center">
 <span class="material-symbols-outlined">admin_panel_settings</span>
@@ -244,23 +244,19 @@
 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
 <div class="md:col-span-6 relative">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
-<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by Name or Email..." type="text">
+<input id="user-search" class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by Name or Email..." type="text">
 </div>
 <div class="md:col-span-3">
-<select aria-label="Filter by Role" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Roles</option>
-<option>Admin</option>
-<option>Responsible Designer</option>
-<option>Survey Personnel</option>
-<option>Production Coordinator</option>
+<select aria-label="Filter by Role" id="user-role-filter" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
+<option value="">All Roles</option>
 </select>
 </div>
 <div class="md:col-span-3">
-<select aria-label="Filter by Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Statuses</option>
-<option>Active</option>
-<option>Invited</option>
-<option>Suspended</option>
+<select aria-label="Filter by Status" id="user-status-filter" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
+<option value="">All Statuses</option>
+<option value="active">Active</option>
+<option value="inactive">Inactive</option>
+<option value="no-login">No Login</option>
 </select>
 </div>
 </div>
@@ -272,13 +268,13 @@
 <tr class="bg-surface-container-low border-b border-outline-variant">
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">User</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Role</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Assigned Scope</th>
+<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Job Position</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Status</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Last Active</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
+<tbody class="divide-y divide-outline-variant" id="users-tbody">
 <tr class="hover:bg-surface-container-low transition-colors duration-150">
 <td class="py-3.5 px-4 whitespace-nowrap">
 <div class="flex flex-col">
@@ -367,33 +363,292 @@
 </table>
 </div>
 </section>
-<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
-<div>
-<h3 class="text-title-lg font-title-lg text-on-surface">Role Permissions Summary</h3>
-<p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-            Baseline capability matrix across workspace modules.
-          </p>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-2">
-<div class="text-title-md font-title-md text-on-surface">Admin</div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Full access to Projects, Reference Data, User Administration, and overrides.</p>
-</div>
-<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-2">
-<div class="text-title-md font-title-md text-on-surface">Responsible Designer</div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Owns assigned Projects, completes Survey Work Orders, uploads Drawing Revisions, and requests Production.</p>
-</div>
-<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-2">
-<div class="text-title-md font-title-md text-on-surface">Survey Personnel</div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Executes assigned Survey Visits, logs findings, and uploads site photos &amp; measurements.</p>
-</div>
-<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-2">
-<div class="text-title-md font-title-md text-on-surface">Production Coordinator</div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Manages Production Orders, factory scheduling, and fabrication status updates.</p>
-</div>
+<section id="users-pagination" class="flex items-center justify-between px-4 py-3 bg-surface-container-lowest border-t border-outline-variant">
+<span id="users-page-summary" class="text-label-md font-label-md text-on-surface-variant">Loading users…</span>
+<div class="inline-flex items-center gap-2">
+<button id="users-previous" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button">Previous</button>
+<span id="users-page-number" class="px-2 text-label-md font-label-md text-on-surface-variant"></span>
+<button id="users-next" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button">Next</button>
 </div>
 </section>
 </main>
 </div>
 
+<script>
+(() => {
+  const pageSize = 25;
+  let users = [];
+  let page = 1;
+  const tbody = document.getElementById('users-tbody');
+  const search = document.getElementById('user-search');
+  const roleFilter = document.getElementById('user-role-filter');
+  const statusFilter = document.getElementById('user-status-filter');
+  const summary = document.getElementById('users-page-summary');
+  const pageNumber = document.getElementById('users-page-number');
+  const previous = document.getElementById('users-previous');
+  const next = document.getElementById('users-next');
+  tbody.innerHTML = '<tr><td class="py-8 px-4 text-center text-on-surface-variant" colspan="6">Loading users…</td></tr>';
+  previous.disabled = true;
+  next.disabled = true;
+
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+  })[character]);
+  const lastActive = (value) => value
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+    : '—';
+  const statusName = (user) => !user.hasLoginAccount ? 'No Login' : user.isActive ? 'Active' : 'Inactive';
+  const statusClass = (status) => status === 'Active'
+    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+    : status === 'No Login'
+      ? 'bg-surface-container text-on-surface-variant border-outline-variant'
+      : 'bg-amber-50 text-amber-700 border-amber-200/80';
+
+  function filteredUsers() {
+    const query = search.value.trim().toLowerCase();
+    return users.filter((user) =>
+      (!query || user.name.toLowerCase().includes(query) || user.email.toLowerCase().includes(query)) &&
+      (!roleFilter.value || user.systemRoleCodes.includes(roleFilter.value)) &&
+      (!statusFilter.value ||
+        (statusFilter.value === 'active' && user.isActive && user.hasLoginAccount) ||
+        (statusFilter.value === 'inactive' && !user.isActive && user.hasLoginAccount) ||
+        (statusFilter.value === 'no-login' && !user.hasLoginAccount)));
+  }
+
+  function render() {
+    const filtered = filteredUsers();
+    const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.min(page, pageCount);
+    const start = (page - 1) * pageSize;
+    const visible = filtered.slice(start, start + pageSize);
+    tbody.innerHTML = visible.length ? visible.map((user) => {
+      const status = statusName(user);
+      return `<tr class="hover:bg-surface-container-low transition-colors duration-150">
+        <td class="py-3.5 px-4 whitespace-nowrap"><div class="flex flex-col">
+          <span class="text-body-md font-body-md font-medium text-on-surface">${escapeHtml(user.name)}</span>
+          <span class="text-body-sm font-body-sm text-on-surface-variant">${escapeHtml(user.email)}</span>
+        </div></td>
+        <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">${escapeHtml(user.systemRoleCodes.join(', ') || '—')}</td>
+        <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">${escapeHtml(user.jobPositionName)}</td>
+        <td class="py-3.5 px-4 whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md border ${statusClass(status)}">${status}</span></td>
+        <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">${lastActive(user.lastActiveAt)}</td>
+        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+          <div class="relative inline-block">
+            <button type="button" class="px-2 py-1 rounded-lg text-on-surface hover:bg-surface-container" data-user-menu="${user.id}" aria-label="Actions for ${escapeHtml(user.name)}" aria-expanded="false">⋯</button>
+            <div class="absolute right-0 mt-1 w-44 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-1 hidden flex flex-col z-50" data-user-menu-panel="${user.id}" role="menu">
+              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="view" data-user-id="${user.id}">View Details</button>
+              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="edit" data-user-id="${user.id}">Edit User</button>
+              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="access" data-user-id="${user.id}">Manage Access</button>
+              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md text-error hover:bg-error/5" data-action="deactivate" data-user-id="${user.id}">Deactivate User</button>
+            </div>
+          </div>
+        </td>
+      </tr>`;
+    }).join('') : `<tr><td class="py-8 px-4 text-center text-on-surface-variant" colspan="6">No users found.</td></tr>`;
+    summary.textContent = filtered.length
+      ? `Showing ${start + 1}–${Math.min(start + pageSize, filtered.length)} of ${filtered.length} users`
+      : 'Showing 0 users';
+    pageNumber.textContent = `Page ${page} of ${pageCount}`;
+    previous.disabled = page <= 1;
+    next.disabled = page >= pageCount;
+  }
+
+  function resetPage() {
+    page = 1;
+    render();
+  }
+
+  search.addEventListener('input', resetPage);
+  roleFilter.addEventListener('change', resetPage);
+  statusFilter.addEventListener('change', resetPage);
+  previous.addEventListener('click', () => { if (page > 1) { page -= 1; render(); } });
+  next.addEventListener('click', () => { page += 1; render(); });
+
+  let roles = [];
+  let jobPositions = [];
+  let milestonePermissions = [];
+  const modalHost = document.createElement('div');
+  modalHost.id = 'user-action-modal';
+  document.body.appendChild(modalHost);
+
+  function closeModal() {
+    modalHost.innerHTML = '';
+  }
+
+  function modal(title, body, footer = '') {
+    modalHost.innerHTML = `<div class="fixed inset-0 bg-on-surface/40 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="user-action-title">
+      <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
+          <h2 id="user-action-title" class="text-title-lg font-title-lg text-on-surface">${escapeHtml(title)}</h2>
+          <button type="button" data-close-modal class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container" aria-label="Close">×</button>
+        </div>
+        <div class="p-6">${body}</div>
+        ${footer ? `<div class="flex justify-end gap-2 px-6 py-4 border-t border-outline-variant">${footer}</div>` : ''}
+      </div>
+    </div>`;
+    modalHost.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+  }
+
+  async function request(path, options) {
+    const response = await fetch(path, options);
+    if (!response.ok) {
+      let message = `Request failed (${response.status})`;
+      try {
+        const body = await response.json();
+        message = Object.values(body.errors || {}).flat().join(' ') || body.detail || body.title || message;
+      } catch {}
+      throw new Error(message);
+    }
+    return response.status === 204 ? null : response.json();
+  }
+
+  function updateLocalUser(updated) {
+    users = users.map((user) => user.id === updated.id ? updated : user);
+    document.getElementById('active-users-count').textContent =
+      String(users.filter((user) => user.isActive && user.hasLoginAccount).length);
+    render();
+  }
+
+  function showDetails(user) {
+    modal('User Details', `<dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-body-md">
+      <div><dt class="text-on-surface-variant">Name</dt><dd class="text-on-surface font-medium">${escapeHtml(user.name)}</dd></div>
+      <div><dt class="text-on-surface-variant">Email</dt><dd class="text-on-surface">${escapeHtml(user.email)}</dd></div>
+      <div><dt class="text-on-surface-variant">Job Position</dt><dd class="text-on-surface">${escapeHtml(user.jobPositionName)}</dd></div>
+      <div><dt class="text-on-surface-variant">Status</dt><dd class="text-on-surface">${statusName(user)}</dd></div>
+      <div class="sm:col-span-2"><dt class="text-on-surface-variant">System Roles</dt><dd class="text-on-surface">${escapeHtml(user.systemRoleCodes.join(', ') || '—')}</dd></div>
+      <div class="sm:col-span-2"><dt class="text-on-surface-variant">Milestone Permissions</dt><dd class="text-on-surface">${escapeHtml((user.milestonePermissionCodes || []).join(', ') || '—')}</dd></div>
+      <div><dt class="text-on-surface-variant">Last Active</dt><dd class="text-on-surface">${lastActive(user.lastActiveAt)}</dd></div>
+    </dl>`);
+  }
+
+  function showEdit(user) {
+    modal('Edit User', `<form id="edit-user-form" class="space-y-4">
+      <label class="block"><span class="block text-label-md font-label-md mb-1">Name</span><input name="name" required value="${escapeHtml(user.name)}" class="w-full px-3 py-2 border border-outline-variant rounded-xl"></label>
+      <label class="block"><span class="block text-label-md font-label-md mb-1">Email</span><input name="email" type="email" required value="${escapeHtml(user.email)}" class="w-full px-3 py-2 border border-outline-variant rounded-xl"></label>
+      <label class="block"><span class="block text-label-md font-label-md mb-1">Job Position</span><select name="jobPositionCode" class="w-full px-3 py-2 border border-outline-variant rounded-xl">${jobPositions.map((position) => `<option value="${escapeHtml(position.code)}" ${position.code === user.jobPositionCode ? 'selected' : ''}>${escapeHtml(position.name)}</option>`).join('')}</select><span class="block mt-1 text-body-sm text-on-surface-variant">Job Position does not grant System Role permissions.</span></label>
+      <p id="user-action-error" class="text-body-sm text-error" role="alert"></p>
+    </form>`, `<button type="button" data-close-footer class="px-4 py-2 rounded-lg border border-outline-variant">Cancel</button><button type="submit" form="edit-user-form" class="px-4 py-2 rounded-lg bg-on-surface text-surface">Save</button>`);
+    modalHost.querySelector('[data-close-footer]').addEventListener('click', closeModal);
+    modalHost.querySelector('#edit-user-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      try {
+        const updated = await request(`/api/identity/users/${user.id}/profile`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(data))
+        });
+        updateLocalUser(updated);
+        closeModal();
+      } catch (error) {
+        modalHost.querySelector('#user-action-error').textContent = error.message;
+      }
+    });
+  }
+
+  function showAccess(user) {
+    modal('Manage Access', `<form id="manage-access-form" class="space-y-6">
+      <fieldset><legend class="text-title-md font-title-md">System Roles</legend><p class="text-body-sm text-on-surface-variant mb-3">Only ADMIN may change these assignments.</p><div class="space-y-2">${roles.map((role) => `<label class="flex items-center gap-2"><input type="checkbox" name="systemRoleCodes" value="${escapeHtml(role.code)}" ${user.systemRoleCodes.includes(role.code) ? 'checked' : ''}><span>${escapeHtml(role.name)}</span></label>`).join('')}</div></fieldset>
+      <fieldset><legend class="text-title-md font-title-md">Milestone Permissions</legend><p class="text-body-sm text-on-surface-variant mb-3">ADMIN has access without individual grants. Grants are stored now and will be enforced when the corresponding operations are available. Job Position does not grant access.</p><div class="space-y-2">${milestonePermissions.map((permission) => `<label class="flex items-center gap-2"><input type="checkbox" name="milestonePermissionCodes" value="${escapeHtml(permission.code)}" ${(user.milestonePermissionCodes || []).includes(permission.code) ? 'checked' : ''}><span>${escapeHtml(permission.name)}</span></label>`).join('')}</div></fieldset>
+      <p id="user-action-error" class="text-body-sm text-error" role="alert"></p>
+    </form>`, `<button type="button" data-close-footer class="px-4 py-2 rounded-lg border border-outline-variant">Cancel</button><button type="submit" form="manage-access-form" class="px-4 py-2 rounded-lg bg-on-surface text-surface">Save access</button>`);
+    modalHost.querySelector('[data-close-footer]').addEventListener('click', closeModal);
+    modalHost.querySelector('#manage-access-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      try {
+        const updated = await request(`/api/identity/users/${user.id}/access`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemRoleCodes: form.getAll('systemRoleCodes'),
+            milestonePermissionCodes: form.getAll('milestonePermissionCodes')
+          })
+        });
+        updateLocalUser(updated);
+        closeModal();
+      } catch (error) {
+        modalHost.querySelector('#user-action-error').textContent = error.message;
+      }
+    });
+  }
+
+  function confirmDeactivate(user) {
+    modal('Deactivate User', `<p class="text-body-md text-on-surface">Deactivate <strong>${escapeHtml(user.name)}</strong>? Their historical projects and operational records will be retained.</p><p id="user-action-error" class="text-body-sm text-error mt-3" role="alert"></p>`,
+      `<button type="button" data-close-footer class="px-4 py-2 rounded-lg border border-outline-variant">Cancel</button><button type="button" id="confirm-deactivate" class="px-4 py-2 rounded-lg bg-error text-on-error">Deactivate User</button>`);
+    modalHost.querySelector('[data-close-footer]').addEventListener('click', closeModal);
+    modalHost.querySelector('#confirm-deactivate').addEventListener('click', async () => {
+      try {
+        updateLocalUser(await request(`/api/identity/users/${user.id}/deactivate`, { method: 'POST' }));
+        closeModal();
+      } catch (error) {
+        modalHost.querySelector('#user-action-error').textContent = error.message;
+      }
+    });
+  }
+
+  tbody.addEventListener('click', (event) => {
+    const menuButton = event.target.closest('[data-user-menu]');
+    if (menuButton) {
+      const panel = tbody.querySelector(`[data-user-menu-panel="${menuButton.dataset.userMenu}"]`);
+      tbody.querySelectorAll('[data-user-menu-panel]').forEach((item) => {
+        if (item !== panel) item.classList.add('hidden');
+      });
+      panel.classList.toggle('hidden');
+      menuButton.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
+      return;
+    }
+    const action = event.target.closest('[data-action]');
+    if (!action) return;
+    const user = users.find((item) => item.id === action.dataset.userId);
+    if (!user) return;
+    action.closest('[data-user-menu-panel]').classList.add('hidden');
+    if (action.dataset.action === 'view') showDetails(user);
+    if (action.dataset.action === 'edit') showEdit(user);
+    if (action.dataset.action === 'access') showAccess(user);
+    if (action.dataset.action === 'deactivate') confirmDeactivate(user);
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-user-menu]') && !event.target.closest('[data-user-menu-panel]')) {
+      tbody.querySelectorAll('[data-user-menu-panel]').forEach((item) => item.classList.add('hidden'));
+    }
+  });
+
+  Promise.all([
+    fetch('/api/identity/users').then((response) => {
+      if (!response.ok) throw new Error(`Users request failed (${response.status})`);
+      return response.json();
+    }),
+    fetch('/api/identity/roles').then((response) => {
+      if (!response.ok) throw new Error(`Roles request failed (${response.status})`);
+      return response.json();
+    }),
+    fetch('/api/identity/job-positions').then((response) => {
+      if (!response.ok) throw new Error(`Job positions request failed (${response.status})`);
+      return response.json();
+    }),
+    fetch('/api/identity/milestone-permissions').then((response) => {
+      if (!response.ok) throw new Error(`Milestone permissions request failed (${response.status})`);
+      return response.json();
+    })
+  ]).then(([loadedUsers, loadedRoles, loadedJobPositions, loadedMilestonePermissions]) => {
+    users = loadedUsers;
+    roles = loadedRoles;
+    jobPositions = loadedJobPositions;
+    milestonePermissions = loadedMilestonePermissions;
+    document.getElementById('active-users-count').textContent =
+      String(users.filter((user) => user.isActive && user.hasLoginAccount).length);
+    document.getElementById('workspace-roles-count').textContent = `${roles.length} Roles`;
+    roleFilter.insertAdjacentHTML('beforeend', loadedRoles.map((role) =>
+      `<option value="${escapeHtml(role.code)}">${escapeHtml(role.name)}</option>`).join(''));
+    render();
+  }).catch((error) => {
+    tbody.innerHTML = `<tr><td class="py-8 px-4 text-center text-error" colspan="6">Unable to load users: ${escapeHtml(error.message)}</td></tr>`;
+    summary.textContent = 'User data unavailable';
+    previous.disabled = true;
+    next.disabled = true;
+  });
+})();
+</script>
 <script src="../preview-notice.js"></script></body></html>

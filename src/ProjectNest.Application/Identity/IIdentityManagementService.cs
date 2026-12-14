@@ -10,6 +10,9 @@ public interface IIdentityManagementService
 
     Task<IReadOnlyList<JobPositionView>> GetJobPositionsAsync(CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<MilestonePermissionView>> GetMilestonePermissionsAsync(
+        CancellationToken cancellationToken);
+
     Task<IdentityUserView> CreateUserAsync(
         CreateIdentityUserCommand command,
         CancellationToken cancellationToken);
@@ -17,5 +20,19 @@ public interface IIdentityManagementService
     Task<IdentityUserView?> UpdateUserAsync(
         Guid userId,
         UpdateIdentityUserCommand command,
+        CancellationToken cancellationToken);
+
+    Task<IdentityUserView?> UpdateUserProfileAsync(
+        Guid userId,
+        UpdateIdentityUserProfileCommand command,
+        CancellationToken cancellationToken);
+
+    Task<IdentityUserView?> UpdateUserAccessAsync(
+        Guid userId,
+        UpdateIdentityUserAccessCommand command,
+        CancellationToken cancellationToken);
+
+    Task<IdentityUserView?> DeactivateUserAsync(
+        Guid userId,
         CancellationToken cancellationToken);
 }

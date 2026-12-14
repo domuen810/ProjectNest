@@ -409,6 +409,19 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("ProjectNest.Domain.Identity.UserMilestonePermission", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PermissionCode")
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "PermissionCode");
+
+                    b.ToTable("UserMilestonePermissions", (string)null);
+                });
+
             modelBuilder.Entity("ProjectNest.Domain.Malls.Mall", b =>
                 {
                     b.Property<Guid>("Id")
@@ -822,17 +835,17 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MallId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("StoreCode")
-                        .HasColumnType("text");
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
 
-                    b.Property<string>("UnitNumber")
+                    b.Property<string>("StoreCode")
                         .HasColumnType("text");
 
                     b.Property<int?>("StoreType")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                    b.Property<string>("UnitNumber")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1070,6 +1083,9 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("LastActiveAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 
@@ -1258,6 +1274,15 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("JobPositionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Identity.UserMilestonePermission", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany("MilestonePermissions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -1623,6 +1648,11 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ProjectNest.Domain.Drawings.DrawingRevision", b =>
                 {
                     b.Navigation("FileAssociations");
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Identity.User", b =>
+                {
+                    b.Navigation("MilestonePermissions");
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Production.ProductionStageProgress", b =>

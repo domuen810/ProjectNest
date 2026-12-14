@@ -259,7 +259,9 @@ export type IdentityUser = {
   jobPositionName: string
   isActive: boolean
   hasLoginAccount: boolean
+  lastActiveAt: string | null
   systemRoleCodes: string[]
+  milestonePermissionCodes: string[]
   permissions: string[]
 }
 
