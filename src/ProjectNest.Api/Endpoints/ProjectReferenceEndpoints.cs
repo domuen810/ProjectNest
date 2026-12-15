@@ -9,6 +9,22 @@ public static class ProjectReferenceEndpoints
 {
     public static void MapProjectReferenceEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/contacts", async (ProjectNestDbContext db, CancellationToken ct) =>
+            await (
+                from contact in db.SavedContacts.AsNoTracking()
+                join brand in db.Brands on contact.BrandId equals brand.Id into brands
+                from brand in brands.DefaultIfEmpty()
+                join mall in db.Malls on contact.MallId equals mall.Id into malls
+                from mall in malls.DefaultIfEmpty()
+                orderby contact.Name, contact.Id
+                select new
+                {
+                    contact.Id, contact.Name, contact.Position, contact.Phone, contact.Email, contact.IsActive,
+                    Association = contact.BrandId.HasValue ? brand!.Name : mall!.Name
+                }).ToListAsync(ct))
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewDirectory)
+            .WithName("GetSavedContacts");
+
         app.MapGet("/api/project-reference/designers", async (
             IProjectCreationReferenceService references, CancellationToken cancellationToken) =>
                 await references.GetDesignersAsync(cancellationToken))
