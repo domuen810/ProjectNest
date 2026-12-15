@@ -158,3 +158,37 @@ dotnet run --project src/ProjectNest.Api/ProjectNest.Api.csproj -- identity:init
 ```
 
 The command interactively prompts for the administrator's name, email, JobPosition, and password. Password input is hidden and must be entered twice. The command refuses to initialize when an administrator already exists. Applying database migrations requires separate explicit approval.
+
+## Local Docker setup
+
+Docker and Docker Compose can run the frontend, API, and a separate PostgreSQL
+container locally. This setup uses the ASP.NET Core `Development` environment
+and HTTP; it is not intended for deployment.
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a unique
+   hexadecimal password (for example, generate one with `openssl rand -hex 32`).
+   Keep `.env` private. The password must not contain connection-string
+   delimiters such as semicolons.
+2. Run `docker compose up --build` and open <http://localhost:5173>.
+3. Before using database-backed functionality, an authorized operator must
+   separately approve and apply the database migrations. After approval, run
+   `docker compose --profile tools run --rm migrate`. This changes the database
+   schema; starting Compose normally does not apply migrations.
+4. Once the Identity schema exists, initialize the first administrator
+   interactively with `docker compose run --rm api identity:init-admin`.
+
+The database, uploaded files, and authentication data-protection keys use
+separate Docker volumes and persist when containers stop. Do not remove these
+volumes if their data must be retained. Changing `POSTGRES_PASSWORD` in `.env`
+does not update the password of an existing PostgreSQL volume.
+
+Local PostgreSQL clients can connect to `127.0.0.1:9090` with database and
+user `projectnest` and the `POSTGRES_PASSWORD` from `.env`. The port is not
+exposed to other machines.
+
+The frontend is bound to localhost and proxies `/api` to the API container.
+The images contain a snapshot of the source; rebuild after changes. Existing
+non-Docker development commands and the default Vite proxy remain unchanged.
+In development, a bottom-left badge identifies the frontend as `NATIVE` by
+default or `DOCKER` when Compose sets `VITE_RUNTIME_ENV=docker`. The badge is
+not shown in production builds.

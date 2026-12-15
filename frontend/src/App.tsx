@@ -3,6 +3,7 @@ import AppShell from './layout/AppShell'
 import ModulePreviewPage from './features/previews/ModulePreviewPage'
 import LoginPage from './features/identity/LoginPage'
 import StitchScreen from './components/StitchScreen'
+import DevelopmentEnvironmentIndicator from './components/DevelopmentEnvironmentIndicator'
 import DirectoryPage from './features/directory/DirectoryPage'
 import { IdentityProvider } from './features/identity/IdentityContext'
 import {
@@ -34,6 +35,7 @@ export default function App() {
   return (
     <IdentityProvider>
       <BrowserRouter>
+        <DevelopmentEnvironmentIndicator />
         <Routes>
           <Route path="login" element={<LoginPage />} />
           <Route path="prototype" element={<BlueprintPrototype />}>
