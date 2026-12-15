@@ -58,24 +58,37 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {
   const { search } = useLocation()
   const { projectId } = useParams()
-  const stage = screen === '09-create-drawing' ? new URLSearchParams(search).get('stage') : null
-  const query = stage
-    ? `?${new URLSearchParams({ stage })}`
-    : screen === '05-project-overview' && projectId
-      ? `?${new URLSearchParams({ projectId })}`
-      : ''
-  const src = `/stitch/screens/${screen}.html${query}`
+  const params = new URLSearchParams(search)
+  const query = new URLSearchParams()
+  const brand = params.get('brand')
+  if (screen === '03-projects-register' && brand) query.set('brand', brand)
+  const editing = screen === '04-create-project' && params.has('edit')
+  if (editing) query.set('edit', params.get('edit') ?? '')
+  if (screen === '05-project-overview' && projectId) query.set('projectId', projectId)
+  const stage = params.get('stage')
+  if (screen === '09-create-drawing' && stage) query.set('stage', stage)
+  const src = `/stitch/screens/${screen}.html${query.size ? `?${query}` : ''}`
 
   return (
     <div className="stitch-preview-screen">
       <p className="stitch-preview-notice" role="note">
-        {screen === '04-create-project'
-          ? 'Project creation uses live workspace data.'
+        {screen === '02-company-portfolio-overview'
+          ? 'Overview uses live workspace data.'
+          : screen === '03-projects-register'
+          ? 'Project register uses live workspace data.'
+          : screen === '12-stores-register'
+          ? 'Stores and linked projects use live workspace data.'
+          : ['13-brands-register', '14-malls-register', '13b-create-brand', '14b-create-mall'].includes(screen)
+          ? 'Directory records use live workspace data.'
+          : screen === '15-contacts-register'
+          ? 'Saved Contacts uses live workspace data.'
+          : screen === '04-create-project'
+          ? `Project ${editing ? 'editing' : 'creation'} uses live workspace data.`
           : screen === '05-project-overview' && projectId
             ? 'Project details use live data. Sections marked as examples are previews.'
             : 'Preview only — this static screen uses sample content and is not connected to the workspace API.'}
       </p>
-      <PreviewFrame key={src} src={src} title={title} />
+      <PreviewFrame key={src} src={src} title={editing ? '04 — Edit Project' : title} />
     </div>
   )
 }

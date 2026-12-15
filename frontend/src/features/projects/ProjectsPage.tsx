@@ -13,27 +13,11 @@ const pageSize = 5
 
 type DateRange = { start: string; end: string }
 
-function isCalendarDate(value: string) {
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.toISOString().slice(0, 10) === value
-}
-
-function parseDateRange(value: string): DateRange | null | false {
-  const dates = value.match(/\d{4}-\d{2}-\d{2}/g)
-  if (!value.trim()) return null
-  if (!dates || dates.length > 2 || dates.some((date) => !isCalendarDate(date))) {
-    return false
-  }
-  return { start: dates[0], end: dates[1] ?? dates[0] }
-}
-
-function withinDateRange(value: string | undefined, range: DateRange | null | false) {
-  if (range === false) return false
-  if (range === null) return true
+function withinDateRange(value: string | undefined, range: DateRange) {
+  if (!range.start && !range.end) return true
   if (!value) return false
   const date = value.slice(0, 10)
-  return date >= range.start && date <= range.end
+  return (!range.start || date >= range.start) && (!range.end || date <= range.end)
 }
 
 function SelectField({
@@ -62,17 +46,15 @@ export default function ProjectsPage() {
   const [storeError, setStoreError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('Active')
-  const [category, setCategory] = useState('Permanent Counter')
+  const [status, setStatus] = useState('All')
+  const [category, setCategory] = useState('All')
   const [brand, setBrand] = useState('All')
   const [mall, setMall] = useState('All')
-  const [store, setStore] = useState('All')
   const [nature, setNature] = useState('All')
   const [counterType, setCounterType] = useState('All')
   const [designer, setDesigner] = useState('All')
-  const [openingDateRange, setOpeningDateRange] = useState('')
-  const [createdDateRange, setCreatedDateRange] = useState('')
-  const [isFiltersOpen, setIsFiltersOpen] = useState(true)
+  const [openingDateRange, setOpeningDateRange] = useState<DateRange>({ start: '', end: '' })
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
 
   useEffect(() => {
@@ -106,10 +88,11 @@ export default function ProjectsPage() {
   }, [])
 
   const storesById = useMemo(() => new Map(stores.map((item) => [item.id, item])), [stores])
-  const rows = useMemo(() => (projects ?? []).map((project) => {
+  const visibleProjects = useMemo(() => projects ?? [], [projects])
+  const rows = useMemo(() => visibleProjects.map((project) => {
     const linkedStore = storesById.get(project.storeId)
     const storeLocation = linkedStore
-      ? [linkedStore.shopNumber, linkedStore.storeCode].filter(Boolean).join(' · ')
+      ? project.shopNumber ?? linkedStore.storeCode
       : ''
     return {
       project,
@@ -128,12 +111,10 @@ export default function ProjectsPage() {
       statusName: statuses[project.status] ?? `Unknown (${project.status})`,
       designerName: project.responsibleDesignerId ? 'Assigned' : 'Unassigned',
     }
-  }), [projects, storesById])
+  }), [storesById, visibleProjects])
 
-  const openingRange = useMemo(() => parseDateRange(openingDateRange), [openingDateRange])
-  const createdRange = useMemo(() => parseDateRange(createdDateRange), [createdDateRange])
-  const rangeError = (openingRange === false || createdRange === false)
-    ? 'Enter a date as YYYY-MM-DD, or a start and end date in that format.'
+  const rangeError = openingDateRange.start && openingDateRange.end && openingDateRange.start > openingDateRange.end
+    ? 'End date must be on or after the start date.'
     : null
 
   const filteredRows = useMemo(() => {
@@ -156,17 +137,15 @@ export default function ProjectsPage() {
       (category === 'All' || categoryName === category) &&
       (brand === 'All' || brandName === brand) &&
       (mall === 'All' || mallName === mall) &&
-      (store === 'All' || project.storeId === store) &&
       (nature === 'All' || natureName === nature) &&
       (counterType === 'All' || counterTypeName === counterType) &&
       (designer === 'All' || (designerName === 'Assigned' ? 'assigned' : 'unassigned') === designer.toLowerCase()) &&
-      withinDateRange(project.openingDate, openingRange) &&
-      withinDateRange(project.createdAt, createdRange))
-  }, [brand, category, counterType, createdRange, designer, mall, nature, openingRange, query, rows, status, store])
+      withinDateRange(project.openingDate, openingDateRange))
+  }, [brand, category, counterType, designer, mall, nature, openingDateRange, query, rows, status])
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [brand, category, counterType, createdDateRange, designer, mall, nature, openingDateRange, query, status, store])
+  }, [brand, category, counterType, designer, mall, nature, openingDateRange, query, status])
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize))
   const visiblePage = Math.min(currentPage, pageCount)
@@ -174,20 +153,16 @@ export default function ProjectsPage() {
   const brandOptions = [...new Set(rows.map((row) => row.brandName))].sort()
   const mallOptions = [...new Set(rows.map((row) => row.mallName))].sort()
   const counterOptions = [...new Set(rows.map((row) => row.counterTypeName).filter((value) => value !== '—'))].sort()
-  const storeOptions = [...new Map(rows.map((row) => [row.project.storeId, row])).values()]
-
   const reset = () => {
     setQuery('')
     setStatus('All')
     setCategory('All')
     setBrand('All')
     setMall('All')
-    setStore('All')
     setNature('All')
     setCounterType('All')
     setDesigner('All')
-    setOpeningDateRange('')
-    setCreatedDateRange('')
+    setOpeningDateRange({ start: '', end: '' })
   }
 
   return (
@@ -202,7 +177,7 @@ export default function ProjectsPage() {
 
       <div className="stitch-projects-heading">
         <div>
-          <h1>Projects ({isLoading ? '—' : projectError ? 'Unavailable' : projects?.length ?? 0})</h1>
+          <h1>Projects ({isLoading ? '—' : projectError ? 'Unavailable' : visibleProjects.length})</h1>
           <p>Operational register of store counters, beauty rooms, and renovation deliverables.</p>
         </div>
         <Link className="stitch-create-project" to="/projects/new">+ Create Project</Link>
@@ -238,10 +213,6 @@ export default function ProjectsPage() {
               <option value="All">All Malls</option>
               {mallOptions.map((value) => <option key={value}>{value}</option>)}
             </SelectField>
-            <SelectField label="Store" value={store} onChange={setStore}>
-              <option value="All">All Stores</option>
-              {storeOptions.map(({ project, storeName }) => <option key={project.storeId} value={project.storeId}>{storeName}</option>)}
-            </SelectField>
             <SelectField label="Nature" value={nature} onChange={setNature}>
               <option value="All">All Natures</option>
               {natures.map((value) => <option key={value}>{value}</option>)}
@@ -262,21 +233,28 @@ export default function ProjectsPage() {
             </SelectField>
             <label className="stitch-project-filter">
               <span>Opening Date Range</span>
-              <input
-                aria-label="Opening Date Range"
-                onChange={(event) => setOpeningDateRange(event.target.value)}
-                placeholder="YYYY-MM-DD – YYYY-MM-DD"
-                value={openingDateRange}
-              />
-            </label>
-            <label className="stitch-project-filter">
-              <span>Created Date Range</span>
-              <input
-                aria-label="Created Date Range"
-                onChange={(event) => setCreatedDateRange(event.target.value)}
-                placeholder="YYYY-MM-DD – YYYY-MM-DD"
-                value={createdDateRange}
-              />
+              <span className="stitch-project-date-range">
+                <label>
+                  <span>From</span>
+                  <input
+                    aria-label="Opening date from"
+                    max={openingDateRange.end || undefined}
+                    onChange={(event) => setOpeningDateRange((range) => ({ ...range, start: event.target.value }))}
+                    type="date"
+                    value={openingDateRange.start}
+                  />
+                </label>
+                <label>
+                  <span>To</span>
+                  <input
+                    aria-label="Opening date to"
+                    min={openingDateRange.start || undefined}
+                    onChange={(event) => setOpeningDateRange((range) => ({ ...range, end: event.target.value }))}
+                    type="date"
+                    value={openingDateRange.end}
+                  />
+                </label>
+              </span>
             </label>
           </div>
         )}
@@ -288,15 +266,13 @@ export default function ProjectsPage() {
           {category !== 'All' && <button type="button" onClick={() => setCategory('All')}>Category: {category} <b>×</b></button>}
           {brand !== 'All' && <button type="button" onClick={() => setBrand('All')}>Brand: {brand} <b>×</b></button>}
           {mall !== 'All' && <button type="button" onClick={() => setMall('All')}>Mall: {mall} <b>×</b></button>}
-          {store !== 'All' && <button type="button" onClick={() => setStore('All')}>Store: {storeOptions.find((row) => row.project.storeId === store)?.storeName ?? store} <b>×</b></button>}
           {nature !== 'All' && <button type="button" onClick={() => setNature('All')}>Nature: {nature} <b>×</b></button>}
           {counterType !== 'All' && <button type="button" onClick={() => setCounterType('All')}>Counter Type: {counterType} <b>×</b></button>}
           {designer !== 'All' && <button type="button" onClick={() => setDesigner('All')}>Designer: {designer === 'assigned' ? 'Assigned' : 'Unassigned'} <b>×</b></button>}
-          {(query || openingDateRange || createdDateRange) && <button type="button" onClick={() => {
-            setQuery('')
-            setOpeningDateRange('')
-            setCreatedDateRange('')
-          }}>Search / date range <b>×</b></button>}
+          {query && <button type="button" onClick={() => setQuery('')}>Search: {query} <b>×</b></button>}
+          {(openingDateRange.start || openingDateRange.end) && <button type="button" onClick={() => setOpeningDateRange({ start: '', end: '' })}>
+            Opening date: {openingDateRange.start || 'Any'} – {openingDateRange.end || 'Any'} <b>×</b>
+          </button>}
           <button className="stitch-clear-filters" type="button" onClick={reset}>Clear all</button>
         </div>
       </section>
@@ -313,7 +289,18 @@ export default function ProjectsPage() {
         {!isLoading && !projectError && filteredRows.length > 0 && (
           <>
             <div className="stitch-projects-table-scroll" role="region" aria-label="Projects register table; scroll horizontally to view all columns" tabIndex={0}>
-              <table>
+              <table className="stitch-projects-table">
+                <colgroup>
+                  <col className="projects-col-number" />
+                  <col className="projects-col-store" />
+                  <col className="projects-col-nature" />
+                  <col className="projects-col-counter" />
+                  <col className="projects-col-opening" />
+                  <col className="projects-col-designer" />
+                  <col className="projects-col-status" />
+                  <col className="projects-col-created" />
+                  <col className="projects-col-actions" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Project Number</th><th>Store</th><th>Project Nature · Category</th>

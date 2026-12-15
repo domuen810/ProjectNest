@@ -5260,11 +5260,15 @@ body {
   align-items: center;
   padding: 0 16px;
   border-radius: 12px;
-  background: var(--color-primary);
-  color: #fff;
+  background: #e4e4e7;
+  color: #18181b;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.stitch-create-project:hover {
+  background: var(--color-primary);
 }
 
 .stitch-projects-filters {
@@ -5339,7 +5343,7 @@ body {
   gap: 4px;
 }
 
-.stitch-project-filter > span {
+.stitch-project-filter > span:first-child {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
@@ -5356,6 +5360,31 @@ body {
   background: #fff;
   color: var(--ink);
   font: 400 14px/20px var(--font-sans);
+}
+
+.stitch-project-date-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stitch-project-date-range > label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.stitch-project-date-range > label > span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.stitch-project-filter .stitch-project-date-range input {
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 .stitch-project-filter input::placeholder {
@@ -5398,7 +5427,7 @@ body {
 .stitch-projects-active-filters .stitch-clear-filters {
   margin-left: 3px;
   background: transparent;
-  color: var(--color-accent);
+  color: var(--ink);
 }
 
 .stitch-projects-table-card {
@@ -5414,11 +5443,21 @@ body {
 }
 
 .stitch-projects-table-card table {
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  min-width: 1600px;
   border-collapse: collapse;
-  table-layout: auto;
+  table-layout: fixed;
 }
+
+.stitch-projects-table .projects-col-number { width: 140px; }
+.stitch-projects-table .projects-col-store { width: 200px; }
+.stitch-projects-table .projects-col-nature { width: 230px; }
+.stitch-projects-table .projects-col-counter { width: 160px; }
+.stitch-projects-table .projects-col-opening { width: 145px; }
+.stitch-projects-table .projects-col-designer { width: 190px; }
+.stitch-projects-table .projects-col-status { width: 150px; }
+.stitch-projects-table .projects-col-created { width: 150px; }
+.stitch-projects-table .projects-col-actions { width: 235px; }
 
 .stitch-projects-table-card th {
   height: 38px;
@@ -5434,15 +5473,11 @@ body {
   white-space: nowrap;
 }
 
-.stitch-projects-table-card th:nth-child(1) { min-width: 140px; }
-.stitch-projects-table-card th:nth-child(2) { min-width: 190px; }
-.stitch-projects-table-card th:nth-child(3) { min-width: 230px; }
-.stitch-projects-table-card th:nth-child(4) { min-width: 160px; }
-.stitch-projects-table-card th:nth-child(5) { min-width: 150px; }
-.stitch-projects-table-card th:nth-child(6) { min-width: 190px; }
-.stitch-projects-table-card th:nth-child(7) { min-width: 160px; }
-.stitch-projects-table-card th:nth-child(8) { min-width: 150px; }
-.stitch-projects-table-card th:nth-child(9) { min-width: 230px; text-align: right; padding-right: 16px; }
+.stitch-projects-table-card th:last-child,
+.stitch-projects-table-card td:last-child {
+  padding-right: 16px;
+  text-align: right;
+}
 
 .stitch-projects-table-card td {
   height: 63px;
@@ -5460,8 +5495,8 @@ body {
 }
 
 .stitch-projects-table-card td:first-child a {
-  color: var(--color-accent);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 400;
   text-decoration: none;
 }
 
@@ -5473,7 +5508,9 @@ body {
 }
 
 .stitch-project-store {
+  overflow: hidden;
   font-weight: 500;
+  text-overflow: ellipsis;
 }
 
 .stitch-unassigned {
@@ -5593,9 +5630,9 @@ body {
 }
 
 .stitch-projects-footer button.active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: #fff;
+  border-color: #d4d4d8;
+  background: #e4e4e7;
+  color: #18181b;
 }
 
 .stitch-projects-footer nav span {

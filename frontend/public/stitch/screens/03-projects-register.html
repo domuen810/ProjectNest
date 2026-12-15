@@ -206,13 +206,13 @@
 <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant">
 <span class="material-symbols-outlined text-on-surface" data-icon="info">info</span>
 <p class="text-body-sm font-body-sm">
-          Static design preview; sample content is not connected to the workspace API.
+          Project records and pagination use live workspace data.
         </p>
 </div>
 <!-- Page Header -->
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div>
-<h2 class="text-headline-md font-headline-md text-on-surface">Projects (42)</h2>
+<h2 id="projects-heading" class="text-headline-md font-headline-md text-on-surface">Projects (—)</h2>
 <p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Operational register of store counters, beauty rooms, and renovation deliverables.</p>
 </div>
 <a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container text-on-primary-container text-label-lg font-label-lg transition-colors duration-150" href="/projects/new" target="_top">
@@ -227,19 +227,19 @@
 <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" data-icon="search">search</span>
 <input class="w-full pl-10 pr-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="project-search" placeholder="Search by Project Number, Store, Brand, or Mall..." type="text">
 </div>
-<button class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150" id="toggle-advanced-filters" type="button">
+<button aria-expanded="false" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150" id="toggle-advanced-filters" type="button">
 <span class="material-symbols-outlined" data-icon="tune">tune</span>
 <span>Filters</span>
 </button>
 </div>
 <!-- Compact Filter Controls Grid -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+<div hidden id="project-filters" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
 <!-- Project Status -->
 <div>
 <label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-status">Project Status</label>
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-status">
-<option selected value="Active">Active</option>
 <option value="All">All Statuses</option>
+<option value="Active">Active</option>
 <option value="Paused">Paused</option>
 <option value="Cancelled">Cancelled</option>
 <option value="Completed">Completed</option>
@@ -250,9 +250,6 @@
 <label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-brand">Brand</label>
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-brand">
 <option value="All">All Brands</option>
-<option value="L&#39;Oréal Paris">L&#39;Oréal Paris</option>
-<option value="Lancôme">Lancôme</option>
-<option value="Kiehl&#39;s">Kiehl&#39;s</option>
 </select>
 </div>
 <!-- Mall -->
@@ -260,19 +257,6 @@
 <label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-mall">Mall</label>
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-mall">
 <option value="All">All Malls</option>
-<option value="Plaza 66">Plaza 66</option>
-<option value="SKP Beijing">SKP Beijing</option>
-<option value="Harbour City">Harbour City</option>
-</select>
-</div>
-<!-- Store -->
-<div>
-<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-store">Store</label>
-<select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-store">
-<option value="All">All Stores</option>
-<option value="L&#39;Oréal Paris — Plaza 66 L2">L&#39;Oréal Paris — Plaza 66 L2</option>
-<option value="Lancôme — SKP 1F">Lancôme — SKP 1F</option>
-<option value="Kiehl&#39;s — Harbour City G/F">Kiehl&#39;s — Harbour City G/F</option>
 </select>
 </div>
 <!-- Nature -->
@@ -288,8 +272,8 @@
 <div>
 <label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-category">Category</label>
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-category">
-<option selected value="Permanent Counter">Permanent Counter</option>
 <option value="All">All Categories</option>
+<option value="Permanent Counter">Permanent Counter</option>
 <option value="Independent Beauty Room">Independent Beauty Room</option>
 </select>
 </div>
@@ -298,8 +282,10 @@
 <label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-counter-type">Counter Type</label>
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] disabled:bg-surface-container disabled:text-on-surface-variant disabled:cursor-not-allowed" id="filter-counter-type">
 <option value="All">All Counter Types</option>
-<option value="Flagship Counter">Flagship Counter</option>
-<option value="Boutique Renovation">Boutique Renovation</option>
+<option value="Full Island">Full Island</option>
+<option value="Half Island">Half Island</option>
+<option value="Combined Counter">Combined Counter</option>
+<option value="Wall Counter">Wall Counter</option>
 </select>
 </div>
 <!-- Responsible Designer -->
@@ -308,32 +294,21 @@
 <select class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-designer">
 <option value="All">All Designers</option>
 <option value="Unassigned">Unassigned</option>
-<option value="Sophie Chen">Sophie Chen</option>
-<option value="Marcus Wu">Marcus Wu</option>
+<option value="Assigned">Assigned</option>
 </select>
 </div>
 <!-- Opening Date Range -->
-<div>
-<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-opening-date">Opening Date Range</label>
-<input class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-[#18181b]" id="filter-opening-date" placeholder="2026-04-18 – 2026-04-18" type="text">
-</div>
-<!-- Created Date Range -->
-<div>
-<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-created-date">Created Date Range</label>
-<input class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-[#18181b]" id="filter-created-date" placeholder="2026-04-18 – 2026-04-18" type="text">
+<div class="sm:col-span-2 lg:col-span-2">
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1" for="filter-opening-date-from">Opening Date Range</label>
+<div class="grid grid-cols-2 gap-2">
+<input aria-label="Opening date from" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-opening-date-from" type="date">
+<input aria-label="Opening date to" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b]" id="filter-opening-date-to" type="date">
 </div>
 </div>
+<p id="project-filter-error" class="text-body-sm text-error" role="alert"></p>
 <!-- Removable Active Filter Chips Row -->
 <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant" id="active-chips-row">
 <span class="text-label-sm font-label-sm text-on-surface-variant mr-1">Active filters:</span>
-<button class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-label-md font-label-md hover:bg-surface-container-high transition-colors duration-150" type="button">
-<span>Status: Active</span>
-<span aria-hidden="true">×</span>
-</button>
-<button class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-label-md font-label-md hover:bg-surface-container-high transition-colors duration-150" type="button">
-<span>Category: Permanent Counter</span>
-<span aria-hidden="true">×</span>
-</button>
 <button class="ml-2 text-label-md font-label-md text-on-surface hover:underline" id="clear-all-filters" type="button">
             Clear all
           </button>
@@ -344,242 +319,37 @@
 <div class="overflow-x-auto data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
 <thead>
 <tr class="bg-surface-container border-b border-outline-variant">
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[140px] whitespace-nowrap" scope="col">Project Number</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[190px] whitespace-nowrap" scope="col">Store</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[230px] whitespace-nowrap" scope="col">Project Nature · Category</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[160px] whitespace-nowrap" scope="col">Counter Type</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[150px] whitespace-nowrap" scope="col">Opening Date</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[190px] whitespace-nowrap" scope="col">Responsible Designer</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[160px] whitespace-nowrap" scope="col">Project Status</th>
-<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase min-w-[150px] whitespace-nowrap" scope="col">Created Date</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap min-w-[230px] whitespace-nowrap" scope="col">Actions</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Project No.</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Store</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Category</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Counter Type</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Opening Date</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Designer</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Status</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase whitespace-nowrap" scope="col">Created</th>
+<th class="py-3 px-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase text-center whitespace-nowrap" scope="col">Actions</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
-<!-- Row 1: Active, New, Permanent Counter -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-2.5 min-w-[140px] whitespace-nowrap">
-<a class="text-body-md font-body-md font-semibold text-on-surface hover:underline" href="/project" target="_top">PRJ-2026-041</a>
-</td>
-<td class="py-3.5 px-4 min-w-[190px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface font-medium">L&#39;Oréal Paris — Plaza 66 L2</div>
-</td>
-<td class="py-3 px-2.5 min-w-[230px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface">New</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant">Permanent Counter</div>
-</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap">Flagship Counter</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[190px] whitespace-nowrap">Sophie Chen</td>
-<td class="py-3 px-2.5 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3 px-2.5 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-right min-w-[230px] whitespace-nowrap">
-<div class="inline-flex items-center gap-2 relative">
-<a class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap" href="#">Open Project</a>
-<button aria-label="More actions" class="row-menu-btn p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">⋯</button>
-<div class="row-menu hidden absolute right-0 top-full mt-1 w-48 bg-surface-container-lowest border border-outline-variant rounded-xl py-1 z-20 text-left shadow-sm">
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Edit</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Assign/Reassign Designer</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Pause/Cancel/Status Change</button>
-</div>
-</div>
-</td>
-</tr>
-<!-- Row 2: Active, Renovation, Independent Beauty Room -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-2.5 min-w-[140px] whitespace-nowrap">
-<a class="text-body-md font-body-md font-semibold text-on-surface hover:underline" href="/project" target="_top">PRJ-2026-038</a>
-</td>
-<td class="py-3.5 px-4 min-w-[190px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface font-medium">Lancôme — SKP 1F</div>
-</td>
-<td class="py-3 px-2.5 min-w-[230px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface">Renovation</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant">Independent Beauty Room</div>
-</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface-variant min-w-[160px] whitespace-nowrap">—</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface-variant italic min-w-[190px] whitespace-nowrap">Unassigned</td>
-<td class="py-3 px-2.5 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3 px-2.5 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-right min-w-[230px] whitespace-nowrap">
-<div class="inline-flex items-center gap-2 relative">
-<a class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap" href="#">Open Project</a>
-<button aria-label="More actions" class="row-menu-btn p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">⋯</button>
-<div class="row-menu hidden absolute right-0 top-full mt-1 w-48 bg-surface-container-lowest border border-outline-variant rounded-xl py-1 z-20 text-left shadow-sm">
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Edit</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Assign/Reassign Designer</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Pause/Cancel/Status Change</button>
-</div>
-</div>
-</td>
-</tr>
-<!-- Row 3: Paused, New, Permanent Counter -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-2.5 min-w-[140px] whitespace-nowrap">
-<a class="text-body-md font-body-md font-semibold text-on-surface hover:underline" href="/project" target="_top">PRJ-2026-035</a>
-</td>
-<td class="py-3.5 px-4 min-w-[190px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface font-medium">Kiehl&#39;s — Harbour City G/F</div>
-</td>
-<td class="py-3 px-2.5 min-w-[230px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface">New</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant">Permanent Counter</div>
-</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap">Boutique Renovation</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[190px] whitespace-nowrap">Marcus Wu</td>
-<td class="py-3 px-2.5 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-blue-50 text-blue-700 border border-blue-200/80">Paused</span>
-</td>
-<td class="py-3 px-2.5 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-right min-w-[230px] whitespace-nowrap">
-<div class="inline-flex items-center gap-2 relative">
-<a class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap" href="#">Open Project</a>
-<button aria-label="More actions" class="row-menu-btn p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">⋯</button>
-<div class="row-menu hidden absolute right-0 top-full mt-1 w-48 bg-surface-container-lowest border border-outline-variant rounded-xl py-1 z-20 text-left shadow-sm">
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Edit</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Assign/Reassign Designer</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Pause/Cancel/Status Change</button>
-</div>
-</div>
-</td>
-</tr>
-<!-- Row 4: Completed, Renovation, Permanent Counter -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-2.5 min-w-[140px] whitespace-nowrap">
-<a class="text-body-md font-body-md font-semibold text-on-surface hover:underline" href="/project" target="_top">PRJ-2026-032</a>
-</td>
-<td class="py-3.5 px-4 min-w-[190px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface font-medium">YSL Beauty — IFS L1</div>
-</td>
-<td class="py-3 px-2.5 min-w-[230px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface">Renovation</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant">Permanent Counter</div>
-</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap">Flagship Counter</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[190px] whitespace-nowrap">Sophie Chen</td>
-<td class="py-3 px-2.5 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-secondary-container text-on-secondary-fixed-variant">Completed</span>
-</td>
-<td class="py-3 px-2.5 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-right min-w-[230px] whitespace-nowrap">
-<div class="inline-flex items-center gap-2 relative">
-<a class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap" href="#">Open Project</a>
-<button aria-label="More actions" class="row-menu-btn p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">⋯</button>
-<div class="row-menu hidden absolute right-0 top-full mt-1 w-48 bg-surface-container-lowest border border-outline-variant rounded-xl py-1 z-20 text-left shadow-sm">
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Edit</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Assign/Reassign Designer</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Pause/Cancel/Status Change</button>
-</div>
-</div>
-</td>
-</tr>
-<!-- Row 5: Cancelled, New, Independent Beauty Room -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-2.5 min-w-[140px] whitespace-nowrap">
-<a class="text-body-md font-body-md font-semibold text-on-surface hover:underline" href="/project" target="_top">PRJ-2026-029</a>
-</td>
-<td class="py-3.5 px-4 min-w-[190px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface font-medium">Guerlain — MixC L1</div>
-</td>
-<td class="py-3 px-2.5 min-w-[230px] whitespace-nowrap">
-<div class="text-body-md font-body-md text-on-surface">New</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant">Independent Beauty Room</div>
-</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface-variant min-w-[160px] whitespace-nowrap">—</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-body-md font-body-md text-on-surface min-w-[190px] whitespace-nowrap">Marcus Wu</td>
-<td class="py-3 px-2.5 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-error-container text-on-error-container">Cancelled</span>
-</td>
-<td class="py-3 px-2.5 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-2.5 text-right min-w-[230px] whitespace-nowrap">
-<div class="inline-flex items-center gap-2 relative">
-<a class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap" href="#">Open Project</a>
-<button aria-label="More actions" class="row-menu-btn p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">⋯</button>
-<div class="row-menu hidden absolute right-0 top-full mt-1 w-48 bg-surface-container-lowest border border-outline-variant rounded-xl py-1 z-20 text-left shadow-sm">
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Edit</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Assign/Reassign Designer</button>
-<button class="w-full text-left px-3.5 py-2 text-body-sm font-body-sm text-on-surface hover:bg-surface-container" type="button">Pause/Cancel/Status Change</button>
-</div>
-</div>
-</td>
-</tr>
+<tbody id="projects-body" class="divide-y divide-outline-variant" hidden>
 </tbody>
 </table>
 </div>
 <!-- Pagination Bar -->
-<div class="px-4 py-3.5 bg-surface-container-lowest border-t border-outline-variant flex flex-wrap items-center justify-between gap-4">
+<p id="projects-status" class="px-4 py-3 text-body-sm text-on-surface-variant" role="status">Loading projects…</p>
+<div id="projects-footer" class="px-4 py-3.5 bg-surface-container-lowest border-t border-outline-variant flex flex-wrap items-center justify-between gap-4" style="display:none" hidden>
 <div class="space-y-0.5">
-<p class="text-body-sm font-body-sm text-on-surface-variant">Showing 1–5 of 42 projects</p>
-<p class="text-label-sm font-label-sm text-on-surface-variant">Query context (search, filters, and page) is preserved when returning from a project.</p>
+<p id="projects-count" class="text-body-sm font-body-sm text-on-surface-variant"></p>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Records are loaded from the workspace API.</p>
 </div>
 <nav aria-label="Pagination" class="flex items-center gap-1.5">
-<button class="px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">Previous</button>
-<button aria-current="page" class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">1</button>
-<button class="px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150" type="button">2</button>
-<button class="px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150" type="button">3</button>
-<span class="px-1.5 text-body-sm font-body-sm text-on-surface-variant">…</span>
-<button class="px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors duration-150" type="button">Next</button>
 </nav>
 </div>
 </section>
-<!-- Alternate-State Annotation Card (Dashed Border, Muted) -->
-<section aria-label="Alternate State Specification" class="border border-dashed border-outline-variant rounded-xl p-4 bg-surface-container-low/60 text-on-surface-variant">
-<p class="text-body-sm font-body-sm">
-<span class="font-semibold text-on-surface">Empty / No-Match State:</span> When no projects match the active search or filters, display a restrained empty state with &#39;No projects match your current filters&#39; and a &#39;Reset filters&#39; action.
-        </p>
-</section>
 </main>
 </div>
-<script>
-    // Conditional Counter Type filter enable/disable based on Category selection
-    const categorySelect = document.getElementById('filter-category');
-    const counterTypeSelect = document.getElementById('filter-counter-type');
-
-    function syncCounterTypeState() {
-      const isPermanent = categorySelect.value === 'Permanent Counter';
-      counterTypeSelect.disabled = !isPermanent;
-      if (!isPermanent) {
-        counterTypeSelect.value = 'All';
-      }
-    }
-    categorySelect.addEventListener('change', syncCounterTypeState);
-    syncCounterTypeState();
-
-    // Removable filter chips & Clear all
-    const chipsRow = document.getElementById('active-chips-row');
-    const clearAllBtn = document.getElementById('clear-all-filters');
-
-    chipsRow.addEventListener('click', (e) => {
-      const chip = e.target.closest('.filter-chip');
-      if (chip) {
-        chip.remove();
-      }
-    });
-
-    clearAllBtn.addEventListener('click', () => {
-      chipsRow.querySelectorAll('.filter-chip').forEach((chip) => chip.remove());
-    });
-
-    // Row overflow menu ("⋯") toggle
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('.row-menu-btn');
-      document.querySelectorAll('.row-menu').forEach((menu) => {
-        if (!btn || menu !== btn.nextElementSibling) {
-          menu.classList.add('hidden');
-        }
-      });
-      if (btn) {
-        e.stopPropagation();
-        btn.nextElementSibling.classList.toggle('hidden');
-      }
-    });
-  </script>
+<div id="project-actions" hidden class="fixed z-50 w-40 rounded-xl border border-outline-variant bg-surface-container-lowest py-1 text-left shadow-sm">
+<a id="project-edit" target="_top" class="block px-3.5 py-2 text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
+<button id="project-delete" type="button" class="w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Delete</button>
+</div>
+<script src="../projects-register.js"></script>
 <script src="../preview-notice.js"></script></body></html>

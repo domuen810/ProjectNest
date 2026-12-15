@@ -218,6 +218,8 @@ export default function ProjectCreatePage() {
     }
 
     const request: CreateProjectRequest = {
+      brandId: form.brandId,
+      mallId: form.mallId,
       storeId: store.id,
       projectNature: form.projectNature === '1' ? 1 : 0,
       projectCategory: category,
@@ -283,7 +285,7 @@ export default function ProjectCreatePage() {
   const selectedStore = stores?.find((store) => store.id === form.storeId)
   const selectedBrand = brands.find((brand) => brand.id === form.brandId)
   const selectedMall = malls.find((mall) => mall.id === form.mallId)
-  const matchingStores = (stores ?? []).filter((store) => store.brandId === form.brandId && store.mallId === form.mallId)
+  const matchingStores = (stores ?? []).filter((store) => store.brandId === form.brandId && store.mallId === form.mallId && store.status !== 2 && store.storeType !== null)
   const isPermanentCounter = form.projectCategory === '0'
   const hasExistingCounter = form.hasExistingCounter === 'true'
 
@@ -381,7 +383,7 @@ export default function ProjectCreatePage() {
                 <option value="">{!form.brandId || !form.mallId ? 'Choose Brand and Mall first' : matchingStores.length ? 'Select matching Store' : 'No matching Stores'}</option>
                 {matchingStores.map((store) => (
                   <option key={store.id} value={store.id} disabled={!store.storeCode || !store.shopNumber || store.storeType === null}>
-                    {store.storeCode ?? 'Store details required'} · Shop {store.shopNumber ?? '—'}{store.storeType === null ? ' · Complete Store details before use' : ''}
+                    {store.storeCode}
                   </option>
                 ))}
               </select>
@@ -480,7 +482,7 @@ export default function ProjectCreatePage() {
               <span className="related-record-mark" aria-hidden="true">S</span>
               <div>
                 <strong>{selectedStore.brandName} · {selectedStore.mallName}</strong>
-                <p>Brand and Mall names will be saved as project snapshots. Project Number: {selectedStore.storeCode ? `${selectedStore.storeCode}-[assigned on save]` : 'Store details required'}.</p>
+                <p>Brand and Mall names will be saved as project snapshots. The server assigns the Project Number on save.</p>
               </div>
               <code>{selectedStore.storeCode ?? selectedStore.id}</code>
             </div>

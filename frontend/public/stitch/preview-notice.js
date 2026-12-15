@@ -91,7 +91,7 @@ if (accountAvatar?.parentElement) {
   })
 }
 
-if (window.self === window.top) {
+if (window.self === window.top && !document.body.dataset.directory && !document.querySelector('#projects-body, #create-project-form, #contacts-body, #overview-update')) {
   const notice = document.createElement('div')
   notice.id = 'projectnest-static-preview-notice'
   notice.setAttribute('role', 'note')
