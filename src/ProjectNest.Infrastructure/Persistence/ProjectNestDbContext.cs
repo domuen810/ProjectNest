@@ -36,6 +36,7 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<User> ProjectUsers => Set<User>();
     public DbSet<SystemRole> SystemRoles => Set<SystemRole>();
     public DbSet<JobPosition> JobPositions => Set<JobPosition>();
+    public DbSet<DirectoryFile> DirectoryFiles => Set<DirectoryFile>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
 
     public ProjectNestDbContext(DbContextOptions<ProjectNestDbContext> options)
@@ -46,6 +47,16 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.SharedTypeEntity<Dictionary<string, object>>("ProjectNumberCounters", counter =>
+        {
+            counter.IndexerProperty<Guid>("BrandId");
+            counter.IndexerProperty<Guid>("MallId");
+            counter.IndexerProperty<int>("Year");
+            counter.IndexerProperty<long>("LastValue");
+            counter.HasKey("BrandId", "MallId", "Year");
+            counter.HasOne<Brand>().WithMany().HasForeignKey("BrandId").OnDelete(DeleteBehavior.Restrict);
+            counter.HasOne<Mall>().WithMany().HasForeignKey("MallId").OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ProjectNestDbContext).Assembly);
     }
 }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using ProjectNest.Domain.Stores;
 
 namespace ProjectNest.Application.Stores;
@@ -6,19 +5,16 @@ namespace ProjectNest.Application.Stores;
 public sealed class StoreCreationService(IStoreCreationRepository repository)
 {
     public async Task<Store> CreateAsync(
-        Guid brandId,
-        Guid mallId,
-        string shopNumber,
-        StoreType storeType,
-        StoreStatus status,
-        CancellationToken cancellationToken,
-        Guid? id = null)
+        Guid brandId, Guid mallId, string shopNumber, StoreType storeType, StoreStatus status,
+        CancellationToken cancellationToken, Guid? id = null)
     {
         var errors = new Dictionary<string, string[]>();
-        if (!await repository.BrandExistsAsync(brandId, cancellationToken))
-            errors["brandId"] = ["Brand does not exist."];
-        if (!await repository.MallExistsAsync(mallId, cancellationToken))
-            errors["mallId"] = ["Mall does not exist."];
+        var brand = await repository.GetBrandAsync(brandId, cancellationToken);
+        var mall = await repository.GetMallAsync(mallId, cancellationToken);
+        if (brand is null || !brand.IsActive)
+            errors["brandId"] = ["Select an active Brand."];
+        if (mall is null || !mall.IsActive)
+            errors["mallId"] = ["Select an active Mall."];
         if (string.IsNullOrWhiteSpace(shopNumber))
             errors["shopNumber"] = ["Shop Number is required."];
         if (!Enum.IsDefined(storeType))
@@ -28,16 +24,10 @@ public sealed class StoreCreationService(IStoreCreationRepository repository)
         if (errors.Count != 0)
             throw new StoreCreationValidationException(errors);
 
-        string code;
-        do
-        {
-            var number = await repository.GetNextStoreCodeNumberAsync(cancellationToken);
-            code = $"ST-{number.ToString("D6", CultureInfo.InvariantCulture)}";
-        }
-        while (await repository.StoreCodeExistsAsync(code, cancellationToken));
-        var store = new Store(brandId, mallId, code, shopNumber, storeType, status, id);
-        repository.Add(store);
-        await repository.SaveChangesAsync(cancellationToken);
+        var store = new Store(brand!, mall!, shopNumber, storeType, status, id);
+        if (await repository.StoreCodeExistsAsync(store.StoreCode, cancellationToken))
+            throw StoreCreationValidationException.Duplicate();
+        await repository.SaveAsync(store, cancellationToken);
         return store;
     }
 }
@@ -46,4 +36,9 @@ public sealed class StoreCreationValidationException(Dictionary<string, string[]
     : Exception("Store validation failed.")
 {
     public Dictionary<string, string[]> Errors { get; } = errors;
+
+    public static StoreCreationValidationException Duplicate() => new(new()
+    {
+        ["shopNumber"] = ["A Store with this Brand, Mall and Shop Number already exists."]
+    });
 }

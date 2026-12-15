@@ -4,6 +4,15 @@
 @userId = 00000000-0000-0000-0000-000000000000
 @brandId = 00000000-0000-0000-0000-000000000000
 
+### Directory lists
+GET {{baseUrl}}/api/brands
+
+###
+GET {{baseUrl}}/api/malls
+
+###
+GET {{baseUrl}}/api/stores
+
 ### Project creation options (requires an authenticated ADMIN or MANAGER)
 GET {{baseUrl}}/api/project-reference/designers
 

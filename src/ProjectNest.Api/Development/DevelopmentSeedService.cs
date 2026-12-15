@@ -42,7 +42,11 @@ public sealed class DevelopmentSeedService(
 
         var result = new DevelopmentSeedCounts();
         await SeedIdentityCatalogsAsync(result, cancellationToken);
-        await SeedReferenceDataAsync(result, cancellationToken);
+        await using (var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await SeedReferenceDataAsync(result, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
         await SeedUsersAsync(testUserPassword, result, cancellationToken);
 
         return new DevelopmentSeedResult(
@@ -112,18 +116,30 @@ public sealed class DevelopmentSeedService(
             new("Morrow Lane", "ML"),
             new("Northlight Atelier", "NLA"),
             new("Juniper House Home and Lifestyle Collection", "JHLC"),
-            new("Verde Form", "VF")
+            new("Verde Form", "VF"),
+            new("L'Oréal Paris", "LOREAL"),
+            new("Lancôme", "LANCOME"),
+            new("Kiehl's", "KIEHLS"),
+            new("YSL Beauty", "YSL"),
+            new("Guerlain", "GUERLAIN")
         };
         var brandByCode = await AddBrandsAsync(brands, result, cancellationToken);
 
         var malls = new MallSeed[]
         {
-            new("Harbor Point", "Lakeside", "18 Harbor Way, Lakeside, LS 1028"),
-            new("Cedar Square", "Northbridge", "240 Cedar Avenue, Northbridge, NB 2046"),
-            new("The Meridian Galleries and Riverside Promenade", "Riverside",
+            new("Harbor Point", "HBR", "Lakeside", "18 Harbor Way, Lakeside, LS 1028"),
+            new("Cedar Square", "CED", "Northbridge", "240 Cedar Avenue, Northbridge, NB 2046"),
+            new("The Meridian Galleries and Riverside Promenade", "MER", "Riverside",
                 "1 Meridian Promenade, Riverside, RV 3100"),
-            new("Maple Court", "Westhaven", "77 Maple Street, Westhaven, WH 4082"),
-            new("Orchid District Central", "Eastford", "905 Orchid Boulevard, Eastford, EF 5104")
+            new("Maple Court", "MAP", "Westhaven", "77 Maple Street, Westhaven, WH 4082"),
+            new("Orchid District Central", "ODC", "Eastford", "905 Orchid Boulevard, Eastford, EF 5104"),
+            new("Plaza 66", "P66", "Shanghai", "1266 West Nanjing Rd, Jing'an"),
+            new("SKP Beijing", "SKP", "Beijing", "11 Jianguomen Outer St, Chaoyang"),
+            new("Taikoo Li Chengdu", "TLC", "Chengdu", "8 Middle Shamao St, Jinjiang"),
+            new("TaiKoo Hui", "TKH", "Guangzhou", "383 Tianhe Rd, Tianhe"),
+            new("Harbour City", "HC", "Hong Kong", "Address pending"),
+            new("IFS Chengdu", "IFS", "Chengdu", "Address pending"),
+            new("MixC Shenzhen", "MIXC", "Shenzhen", "Address pending")
         };
         var mallByName = await AddMallsAsync(malls, result, cancellationToken);
 
@@ -150,7 +166,25 @@ public sealed class DevelopmentSeedService(
                 "G-07", StoreType.PermanentCounter, StoreStatus.Open),
             new("VF-ORC-002", brandByCode["VF"], mallByName[
                 ("Orchid District Central", "Eastford")],
-                "F2-121", StoreType.PermanentCounter, StoreStatus.PreOpening)
+                "F2-121", StoreType.PermanentCounter, StoreStatus.PreOpening),
+            new("LOREAL-P66-L1-101", brandByCode["LOREAL"], mallByName[("Plaza 66", "Shanghai")],
+                "L1-101", StoreType.PermanentCounter, StoreStatus.Open),
+            new("LANCOME-SKP-L1-102", brandByCode["LANCOME"], mallByName[("SKP Beijing", "Beijing")],
+                "L1-102", StoreType.PermanentCounter, StoreStatus.PreOpening),
+            new("KIEHLS-HC-L1-103", brandByCode["KIEHLS"], mallByName[("Harbour City", "Hong Kong")],
+                "L1-103", StoreType.PermanentCounter, StoreStatus.Open),
+            new("YSL-IFS-L1-104", brandByCode["YSL"], mallByName[("IFS Chengdu", "Chengdu")],
+                "L1-104", StoreType.PermanentCounter, StoreStatus.Closed),
+            new("GUERLAIN-MIXC-L1-105", brandByCode["GUERLAIN"], mallByName[("MixC Shenzhen", "Shenzhen")],
+                "L1-105", StoreType.PermanentCounter, StoreStatus.Closed),
+            new("AF-ODC-ODC165", brandByCode["AF"], mallByName[("Orchid District Central", "Eastford")],
+                "ODC165", StoreType.PermanentCounter, StoreStatus.PreOpening),
+            new("AF-MAP-MC011", brandByCode["AF"], mallByName[("Maple Court", "Westhaven")],
+                "MC011", StoreType.PermanentCounter, StoreStatus.PreOpening),
+            new("KIEHLS-P66-PL205", brandByCode["KIEHLS"], mallByName[("Plaza 66", "Shanghai")],
+                "PL205", StoreType.PermanentCounter, StoreStatus.PreOpening),
+            new("KIEHLS-P66-PL211", brandByCode["KIEHLS"], mallByName[("Plaza 66", "Shanghai")],
+                "PL211", StoreType.PermanentCounter, StoreStatus.PreOpening)
         ];
         await AddStoresAsync(stores, result, cancellationToken);
 
@@ -235,11 +269,13 @@ public sealed class DevelopmentSeedService(
         foreach (var seed in seeds)
         {
             var existing = await dbContext.Malls.SingleOrDefaultAsync(
-                mall => mall.Name == seed.Name && mall.City == seed.City,
+                mall => mall.Code == seed.Code || (mall.Name == seed.Name && mall.City == seed.City),
                 cancellationToken);
+            if (existing != null && (existing.Name != seed.Name || existing.City != seed.City))
+                throw new InvalidOperationException($"Mall code '{seed.Code}' conflicts with an existing Mall.");
             if (existing is null)
             {
-                existing = new Mall(seed.Name, seed.City, seed.Address);
+                existing = new Mall(seed.Name, seed.Code, seed.City, seed.Address);
                 dbContext.Malls.Add(existing);
                 result.MallsAdded++;
                 added[(seed.Name, seed.City)] = existing;
@@ -266,15 +302,18 @@ public sealed class DevelopmentSeedService(
             var seedId = new Guid(SHA256.HashData(
                 Encoding.UTF8.GetBytes($"ProjectNest.Development.Store:{seed.Code}"))[..16]);
             if (await dbContext.Stores.AnyAsync(
-                    store => store.Id == seedId || store.StoreCode == seed.Code,
+                    store => store.Id == seedId ||
+                        (store.BrandId == seed.BrandId && store.MallId == seed.MallId &&
+                         store.ShopNumber != null && store.ShopNumber.ToUpper() == seed.ShopNumber.ToUpper()),
                     cancellationToken))
             {
                 continue;
             }
 
-            await storeCreation.CreateAsync(
-                seed.BrandId, seed.MallId, seed.ShopNumber, seed.StoreType, seed.Status,
-                cancellationToken, seedId);
+            var store = await storeCreation.CreateAsync(
+                seed.BrandId, seed.MallId, seed.ShopNumber, seed.StoreType,
+                seed.Status == StoreStatus.Closed ? StoreStatus.Open : seed.Status, cancellationToken, seedId);
+            if (seed.Status == StoreStatus.Closed) store.MarkAsClosed();
             result.StoresAdded++;
         }
     }
@@ -358,7 +397,7 @@ public sealed class DevelopmentSeedService(
     }
 
     private sealed record BrandSeed(string Name, string Code);
-    private sealed record MallSeed(string Name, string City, string Address);
+    private sealed record MallSeed(string Name, string Code, string City, string Address);
     private sealed record StoreSeed(
         string Code,
         Guid BrandId,

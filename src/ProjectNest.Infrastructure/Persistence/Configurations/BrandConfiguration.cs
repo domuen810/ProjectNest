@@ -8,8 +8,10 @@ public sealed class BrandConfiguration : IEntityTypeConfiguration<Brand>
 {
     public void Configure(EntityTypeBuilder<Brand> builder)
     {
-        builder.ToTable("Brands");
+        builder.ToTable("Brands", table => table.HasCheckConstraint(
+            "CK_Brands_Code", "\"Code\" ~ '^[A-Z0-9]+$'"));
 
+        builder.HasIndex(entity => entity.Code).IsUnique();
         builder.HasKey(brand => brand.Id);
 
         builder.Property(brand => brand.Name).IsRequired();

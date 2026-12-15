@@ -93,6 +93,7 @@ builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticatio
 builder.Services.AddScoped<IProjectLifecycleTimelineRepository, EfProjectLifecycleTimelineRepository>();
 builder.Services.AddScoped<IProjectLifecycleTimelineService, ProjectLifecycleTimelineService>();
 builder.Services.AddScoped<IProjectCreationReferenceService, EfProjectCreationReferenceService>();
+builder.Services.AddScoped<IProjectNumberSequence, EfProjectNumberSequence>();
 builder.Services.AddScoped<IStoreCreationRepository, EfStoreCreationRepository>();
 builder.Services.AddScoped<StoreCreationService>();
 builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
@@ -192,6 +193,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapStoreEndpoints();
+app.MapDirectoryEndpoints();
 app.MapProjectEndpoints();
 app.MapProjectReferenceEndpoints();
 app.MapOperationalReadEndpoints();

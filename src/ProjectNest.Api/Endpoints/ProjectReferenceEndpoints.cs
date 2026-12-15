@@ -66,7 +66,7 @@ public static class ProjectReferenceEndpoints
             await db.Malls.AsNoTracking()
                 .Where(mall => mall.IsActive)
                 .OrderBy(mall => mall.Name)
-                .Select(mall => new ProjectMallOption(mall.Id, mall.Name, mall.City))
+                .Select(mall => new ProjectMallOption(mall.Id, mall.Name, mall.Code, mall.City))
                 .ToListAsync(ct))
             .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
             .WithName("GetProjectMallOptions");
@@ -74,4 +74,4 @@ public static class ProjectReferenceEndpoints
 }
 
 public sealed record ProjectBrandOption(Guid Id, string Name, string Code);
-public sealed record ProjectMallOption(Guid Id, string Name, string City);
+public sealed record ProjectMallOption(Guid Id, string Name, string Code, string City);

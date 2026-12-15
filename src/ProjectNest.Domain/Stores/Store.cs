@@ -1,3 +1,6 @@
+using ProjectNest.Domain.Brands;
+using ProjectNest.Domain.Malls;
+
 namespace ProjectNest.Domain.Stores;
 
 public class Store
@@ -9,8 +12,8 @@ public class Store
     public Guid Id { get; private set; }
     public Guid BrandId { get; private set; }
     public Guid MallId { get; private set; }
-    public string? StoreCode { get; private set; }
-    public string? ShopNumber { get; private set; }
+    public string StoreCode { get; private set; } = string.Empty;
+    public string ShopNumber { get; private set; } = string.Empty;
     public StoreType? StoreType { get; private set; }
     public StoreStatus Status { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -18,56 +21,47 @@ public class Store
 
     // New Stores normally start in the PreOpening stage.
     // Existing Stores that are already trading can be created directly as Open.
-    public Store(Guid brandId, Guid mallId, string storeCode, string shopNumber, StoreType storeType, StoreStatus status = StoreStatus.PreOpening, Guid? id = null)
+    public Store(Brand brand, Mall mall, string shopNumber, StoreType storeType, StoreStatus status = StoreStatus.PreOpening, Guid? id = null)
     {
-        if (brandId == Guid.Empty)
-        {
-            throw new ArgumentException("Brand is required.", nameof(brandId));
-        }
-
-        if (mallId == Guid.Empty)
-        {
-            throw new ArgumentException("Mall is required.", nameof(mallId));
-        }
+        ArgumentNullException.ThrowIfNull(brand);
+        ArgumentNullException.ThrowIfNull(mall);
 
         if (!Enum.IsDefined(status) || status == StoreStatus.Closed)
         {
             throw new ArgumentException("A Store must be created as PreOpening or Open.", nameof(status));
         }
-        if (string.IsNullOrWhiteSpace(storeCode)) throw new ArgumentException("Store Code is required.", nameof(storeCode));
-        if (string.IsNullOrWhiteSpace(shopNumber)) throw new ArgumentException("Shop Number is required.", nameof(shopNumber));
-        if (!Enum.IsDefined(storeType)) throw new ArgumentException("Invalid Store Type.", nameof(storeType));
         if (id == Guid.Empty) throw new ArgumentException("Store ID is required.", nameof(id));
 
         Id = id ?? Guid.NewGuid();
-        BrandId = brandId;
-        MallId = mallId;
-        StoreCode = storeCode.Trim().ToUpperInvariant();
-        ShopNumber = shopNumber.Trim();
-        StoreType = storeType;
+        BrandId = brand.Id;
+        MallId = mall.Id;
+        UpdateIdentityDetails(brand, mall, shopNumber, storeType);
         Status = status;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
     }
 
-    // A Store can move to Open only after the pre-opening stage is complete.
+    // Reopening reuses the existing Store and its history.
     public void MarkAsOpen()
     {
-        if (Status != StoreStatus.PreOpening)
+        if (Status is not (StoreStatus.PreOpening or StoreStatus.Closed))
         {
-            throw new InvalidOperationException("Only a PreOpening Store can be marked as Open.");
+            throw new InvalidOperationException("Only a PreOpening or Closed Store can be opened.");
         }
 
         Status = StoreStatus.Open;
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void UpdateIdentityDetails(string shopNumber, StoreType storeType)
+    public void UpdateIdentityDetails(Brand brand, Mall mall, string shopNumber, StoreType storeType)
     {
+        if (BrandId != brand.Id || MallId != mall.Id)
+            throw new ArgumentException("Create a new Store to change Brand or Mall.");
         if (string.IsNullOrWhiteSpace(shopNumber)) throw new ArgumentException("Shop Number is required.", nameof(shopNumber));
         if (!Enum.IsDefined(storeType)) throw new ArgumentException("Invalid Store Type.", nameof(storeType));
 
         ShopNumber = shopNumber.Trim();
+        StoreCode = $"{brand.Code}-{mall.Code}-{ShopNumber.ToUpperInvariant()}";
         StoreType = storeType;
         UpdatedAt = DateTime.UtcNow;
     }

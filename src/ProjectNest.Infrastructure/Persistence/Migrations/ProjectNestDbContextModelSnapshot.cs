@@ -155,10 +155,16 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("NormalizedName")
                         .IsUnique();
 
-                    b.ToTable("Brands", (string)null);
+                    b.ToTable("Brands", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Brands_Code", "\"Code\" ~ '^[A-Z0-9]+$'");
+                        });
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Contacts.SavedContact", b =>
@@ -286,6 +292,29 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasIndex("StoredFileId");
 
                     b.ToTable("DrawingRevisionFiles", (string)null);
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Files.DirectoryFile", b =>
+                {
+                    b.Property<Guid>("StoredFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MallId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("StoredFileId");
+
+                    b.HasIndex("BrandId");
+
+                    b.HasIndex("MallId");
+
+                    b.ToTable("DirectoryFiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DirectoryFiles_OneOwner", "num_nonnulls(\"BrandId\", \"MallId\") = 1");
+                        });
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Files.StoredFile", b =>
@@ -436,6 +465,10 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -446,15 +479,24 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("SiteAccess")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("City", "Name")
                         .IsUnique();
 
-                    b.ToTable("Malls", (string)null);
+                    b.ToTable("Malls", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Malls_Code", "\"Code\" ~ '^[A-Z0-9]+$'");
+                        });
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Production.ProductionOrder", b =>
@@ -835,13 +877,20 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MallId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("NormalizedShopNumber")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("upper(btrim(\"ShopNumber\"))", true);
+
                     b.Property<string>("ShopNumber")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
                     b.Property<string>("StoreCode")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int?>("StoreType")
@@ -852,15 +901,18 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BrandId");
-
                     b.HasIndex("MallId");
 
                     b.HasIndex("StoreCode")
-                        .IsUnique()
-                        .HasFilter("\"StoreCode\" IS NOT NULL");
+                        .IsUnique();
 
-                    b.ToTable("Stores", (string)null);
+                    b.HasIndex("BrandId", "MallId", "NormalizedShopNumber")
+                        .IsUnique();
+
+                    b.ToTable("Stores", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Stores_ShopNumber", "\"ShopNumber\" ~ '[^[:space:]]'");
+                        });
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Surveys.SurveyVisit", b =>
@@ -1148,6 +1200,27 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProjectNumberCounters", b =>
+                {
+                    b.Property<Guid>("BrandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MallId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("LastValue")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("BrandId", "MallId", "Year");
+
+                    b.HasIndex("MallId");
+
+                    b.ToTable("ProjectNumberCounters");
+                });
+
             modelBuilder.Entity("UserSystemRoles", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1253,6 +1326,27 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasOne("ProjectNest.Domain.Files.StoredFile", "StoredFile")
                         .WithMany()
                         .HasForeignKey("StoredFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("StoredFile");
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Files.DirectoryFile", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Brands.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProjectNest.Domain.Malls.Mall", null)
+                        .WithMany()
+                        .HasForeignKey("MallId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProjectNest.Domain.Files.StoredFile", "StoredFile")
+                        .WithOne()
+                        .HasForeignKey("ProjectNest.Domain.Files.DirectoryFile", "StoredFileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1626,6 +1720,21 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasOne("ProjectNest.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNumberCounters", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Brands.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Malls.Mall", null)
+                        .WithMany()
+                        .HasForeignKey("MallId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
