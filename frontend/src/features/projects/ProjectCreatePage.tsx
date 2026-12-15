@@ -31,7 +31,6 @@ type ProjectForm = {
   initialArea: string
   measuredArea: string
   floor: string
-  shopNumber: string
   initialRequirements: string
   responsibleDesignerId: string
   brandContactName: string
@@ -64,7 +63,6 @@ const initialForm: ProjectForm = {
   initialArea: '',
   measuredArea: '',
   floor: '',
-  shopNumber: '',
   initialRequirements: '',
   responsibleDesignerId: '',
   brandContactName: '',
@@ -118,8 +116,7 @@ export default function ProjectCreatePage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [isCreateStoreOpen, setIsCreateStoreOpen] = useState(false)
-  const [newStoreCode, setNewStoreCode] = useState('')
-  const [newUnitNumber, setNewUnitNumber] = useState('')
+  const [newShopNumber, setNewShopNumber] = useState('')
   const [newStoreType, setNewStoreType] = useState<0 | 1>(0)
   const [isCreatingStore, setIsCreatingStore] = useState(false)
   const [createStoreErrors, setCreateStoreErrors] = useState<string[]>([])
@@ -214,8 +211,8 @@ export default function ProjectCreatePage() {
       setIsSubmitting(false)
       return
     }
-    if (!store.storeCode || !store.unitNumber || store.storeType === null) {
-      setErrors(['Store: Complete Store Code, Unit Number, and Store Type before creating a Project.'])
+    if (!store.storeCode || !store.shopNumber || store.storeType === null) {
+      setErrors(['Store: Complete Store Code, Shop Number, and Store Type before creating a Project.'])
       setIsSubmitting(false)
       return
     }
@@ -253,7 +250,6 @@ export default function ProjectCreatePage() {
       initialArea: optionalNumber(form.initialArea),
       measuredArea: optionalNumber(form.measuredArea),
       floor: optionalText(form.floor),
-      shopNumber: optionalText(form.shopNumber),
       initialRequirements: optionalText(form.initialRequirements),
       responsibleDesignerId: optionalText(form.responsibleDesignerId),
       brandContactName: optionalText(form.brandContactName),
@@ -299,8 +295,7 @@ export default function ProjectCreatePage() {
       const response = await createStore({
         brandId: selectedBrand.id,
         mallId: selectedMall.id,
-        storeCode: newStoreCode.trim(),
-        unitNumber: newUnitNumber.trim(),
+        shopNumber: newShopNumber.trim(),
         storeType: newStoreType,
         status: 0,
       })
@@ -309,8 +304,11 @@ export default function ProjectCreatePage() {
         return
       }
       const createdResponse: unknown = await response.json()
-      if (!createdResponse || typeof createdResponse !== 'object' || !('id' in createdResponse) || typeof createdResponse.id !== 'string') {
-        throw new Error('The Store was created, but the API did not return its identifier.')
+      if (!createdResponse || typeof createdResponse !== 'object' ||
+          !('id' in createdResponse) || typeof createdResponse.id !== 'string' ||
+          !('storeCode' in createdResponse) || typeof createdResponse.storeCode !== 'string' ||
+          !('shopNumber' in createdResponse) || typeof createdResponse.shopNumber !== 'string') {
+        throw new Error('The Store was created, but the API did not return its details.')
       }
       const createdStore: Store = {
         id: createdResponse.id,
@@ -318,16 +316,14 @@ export default function ProjectCreatePage() {
         brandName: selectedBrand.name,
         mallId: selectedMall.id,
         mallName: selectedMall.name,
-        storeCode: newStoreCode.trim().toUpperCase(),
-        unitNumber: newUnitNumber.trim(),
+        storeCode: createdResponse.storeCode,
+        shopNumber: createdResponse.shopNumber,
         storeType: newStoreType,
         status: 0,
       }
       setStores((current) => [...(current ?? []), createdStore])
       update('storeId', createdStore.id)
-      void fetchStores().then(setStores).catch(() => undefined)
-      setNewStoreCode('')
-      setNewUnitNumber('')
+      setNewShopNumber('')
       setNewStoreType(0)
       setIsCreateStoreOpen(false)
     } catch (error: unknown) {
@@ -384,8 +380,8 @@ export default function ProjectCreatePage() {
               >
                 <option value="">{!form.brandId || !form.mallId ? 'Choose Brand and Mall first' : matchingStores.length ? 'Select matching Store' : 'No matching Stores'}</option>
                 {matchingStores.map((store) => (
-                  <option key={store.id} value={store.id} disabled={!store.storeCode || !store.unitNumber || store.storeType === null}>
-                    {store.storeCode ?? 'Store details required'} · Unit {store.unitNumber ?? '—'}{store.storeType === null ? ' · Complete Store details before use' : ''}
+                  <option key={store.id} value={store.id} disabled={!store.storeCode || !store.shopNumber || store.storeType === null}>
+                    {store.storeCode ?? 'Store details required'} · Shop {store.shopNumber ?? '—'}{store.storeType === null ? ' · Complete Store details before use' : ''}
                   </option>
                 ))}
               </select>
@@ -402,8 +398,7 @@ export default function ProjectCreatePage() {
                 <h3>Create New Store · {selectedBrand.name} · {selectedMall.name}</h3>
                 <p className="section-note">This Store will be associated with the selected Brand and Mall.</p>
                 <div className="field-grid field-grid-3">
-                  <Field label="Store Code"><input value={newStoreCode} onChange={(event) => setNewStoreCode(event.target.value)} required /></Field>
-                  <Field label="Unit Number"><input value={newUnitNumber} onChange={(event) => setNewUnitNumber(event.target.value)} required /></Field>
+                  <Field label="Shop Number"><input value={newShopNumber} onChange={(event) => setNewShopNumber(event.target.value)} required /></Field>
                   <Field label="Store Type">
                     <select value={newStoreType} onChange={(event) => setNewStoreType(event.target.value === '1' ? 1 : 0)}>
                       <option value={0}>Permanent Counter</option>
@@ -412,7 +407,7 @@ export default function ProjectCreatePage() {
                   </Field>
                 </div>
                 {createStoreErrors.length > 0 && <div className="alert alert-error" role="alert"><ul>{createStoreErrors.map((message) => <li key={message}>{message}</li>)}</ul></div>}
-                <button className="button button-primary button-small" type="button" disabled={isCreatingStore || !newStoreCode.trim() || !newUnitNumber.trim()} onClick={() => void handleCreateStore()}>{isCreatingStore ? 'Creating Store…' : 'Save Store and Select'}</button>
+                <button className="button button-primary button-small" type="button" disabled={isCreatingStore || !newShopNumber.trim()} onClick={() => void handleCreateStore()}>{isCreatingStore ? 'Creating Store…' : 'Save Store and Select'}</button>
               </div>
             )}
             <Field label="Project nature">
@@ -464,7 +459,7 @@ export default function ProjectCreatePage() {
                 required
               />
             </Field>
-            <Field label="Initial area">
+            <Field label="Initial area (㎡)">
               <input
                 name="initialArea"
                 type="number"
@@ -477,7 +472,7 @@ export default function ProjectCreatePage() {
               <input name="floor" value={form.floor} onChange={(event) => update('floor', event.target.value)} />
             </Field>
             <Field label="Shop number">
-              <input name="shopNumber" value={form.shopNumber} onChange={(event) => update('shopNumber', event.target.value)} />
+              <input name="shopNumber" value={selectedStore?.shopNumber ?? ''} readOnly />
             </Field>
           </div>
           {selectedStore && (
@@ -667,7 +662,7 @@ export default function ProjectCreatePage() {
             <span className="summary-hint">Open optional fields</span>
           </summary>
           <div className="field-grid">
-            <Field label="Measured area">
+            <Field label="Measured area (㎡)">
               <input name="measuredArea" type="number" step="any" value={form.measuredArea} onChange={(event) => update('measuredArea', event.target.value)} />
             </Field>
             <Field label="Responsible Designer user ID">

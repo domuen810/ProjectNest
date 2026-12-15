@@ -259,7 +259,7 @@ function isStore(value: unknown): value is Store {
     typeof value.mallId === 'string' &&
     typeof value.mallName === 'string' &&
     (value.storeCode === null || typeof value.storeCode === 'string') &&
-    (value.unitNumber === null || typeof value.unitNumber === 'string') &&
+    (value.shopNumber === null || typeof value.shopNumber === 'string') &&
     (value.storeType === null || value.storeType === 0 || value.storeType === 1) &&
     typeof value.status === 'number'
   )

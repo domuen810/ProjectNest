@@ -5,7 +5,7 @@ export type Store = {
   mallId: string
   mallName: string
   storeCode: string | null
-  unitNumber: string | null
+  shopNumber: string | null
   storeType: 0 | 1 | null
   status: number
   createdAt?: string
@@ -193,12 +193,11 @@ export type ProjectLifecycleTimeline = {
 export type CreateStoreRequest = {
   brandId: string
   mallId: string
-  storeCode: string
-  unitNumber: string
+  shopNumber: string
   storeType: 0 | 1
   status: 0 | 1
 }
-export type UpdateStoreIdentityRequest = Pick<CreateStoreRequest, 'storeCode' | 'unitNumber' | 'storeType'>
+export type UpdateStoreIdentityRequest = Pick<CreateStoreRequest, 'shopNumber' | 'storeType'>
 
 export type ProjectBrandOption = { id: string; name: string; code: string }
 export type ProjectMallOption = { id: string; name: string; city: string }
@@ -240,7 +239,6 @@ export type CreateProjectRequest = {
   initialArea?: number
   measuredArea?: number
   floor?: string
-  shopNumber?: string
   initialRequirements?: string
   responsibleDesignerId?: string
   brandContactName?: string

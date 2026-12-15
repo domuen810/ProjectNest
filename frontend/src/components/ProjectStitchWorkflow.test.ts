@@ -33,11 +33,11 @@ describe('Project Stitch workflow', () => {
       if (path === '/api/project-reference/malls') return response([{ id: 'm1', name: 'Mall' }])
       if (path === '/api/project-reference/designers') return response([{ id: 'd1', name: 'Designer' }])
       if (path === '/api/stores' && options?.method === 'POST') return response({
-        id: 's2', brandId: 'b1', mallId: 'm1', storeCode: 'NEW', unitNumber: 'A2', storeType: 0,
+        id: 's2', brandId: 'b1', mallId: 'm1', storeCode: 'ST-000002', shopNumber: 'A2', storeType: 0,
       }, 201)
       if (path === '/api/stores') return response([
-        { id: 's1', brandId: 'b1', mallId: 'm1', storeCode: 'CODE', unitNumber: 'A1', storeType: 0 },
-        { id: 'other', brandId: 'b1', mallId: 'other', storeCode: 'OTHER', unitNumber: 'B1', storeType: 0 },
+        { id: 's1', brandId: 'b1', mallId: 'm1', storeCode: 'CODE', shopNumber: 'A1', storeType: 0 },
+        { id: 'other', brandId: 'b1', mallId: 'other', storeCode: 'OTHER', shopNumber: 'B1', storeType: 0 },
       ])
       if (path === '/api/project-reference/contacts?brandId=b1') return response([
         { id: 'c1', name: 'Contact', position: 'Lead', phone: '123', email: 'contact@example.test' },
@@ -64,14 +64,18 @@ describe('Project Stitch workflow', () => {
     fireEvent.change(page.getElementById('brand-select')!, { target: { value: 'b1' } })
     fireEvent.change(page.getElementById('mall-select')!, { target: { value: 'm1' } })
     expect(page.querySelectorAll('#store-select option')).toHaveLength(2)
+    fireEvent.change(page.getElementById('store-select')!, { target: { value: 's1' } })
+    expect((page.getElementById('shop-number') as HTMLInputElement).value).toBe('A1')
+    expect((page.getElementById('shop-number') as HTMLInputElement).readOnly).toBe(true)
     fireEvent.click(page.getElementById('create-new-store-open')!)
-    fireEvent.change(page.getElementById('new-store-code')!, { target: { value: 'NEW' } })
-    fireEvent.change(page.getElementById('new-store-unit')!, { target: { value: 'A2' } })
+    expect(page.getElementById('new-store-code')).toBeNull()
+    fireEvent.change(page.getElementById('new-store-shop')!, { target: { value: 'A2' } })
     fireEvent.change(page.getElementById('new-store-type')!, { target: { value: 'Permanent Counter' } })
     fireEvent.submit(page.getElementById('new-store-form')!)
     await waitFor(() => expect((page.getElementById('store-select') as HTMLSelectElement).value).toBe('s2'))
     const createStore = fetch.mock.calls.find(([path, options]) => path === '/api/stores' && options?.method === 'POST')
-    expect(JSON.parse(createStore![1]!.body!)).toMatchObject({ brandId: 'b1', mallId: 'm1', storeCode: 'NEW' })
+    expect(JSON.parse(createStore![1]!.body!)).toEqual({ brandId: 'b1', mallId: 'm1', shopNumber: 'A2', storeType: 0 })
+    expect((page.getElementById('shop-number') as HTMLInputElement).value).toBe('A2')
     fireEvent.click(page.querySelector('[data-contact-owner="brand"]')!)
     await waitFor(() => expect(page.querySelector('#contact-options button')).toBeTruthy())
     fireEvent.click(page.querySelector('#contact-options button')!)
@@ -80,6 +84,14 @@ describe('Project Stitch workflow', () => {
     fireEvent.change(page.getElementById('responsible-designer')!, { target: { value: 'd1' } })
     fireEvent.change(page.getElementById('brand-pct')!, { target: { value: '33.5' } })
     fireEvent.change(page.getElementById('mall-pct')!, { target: { value: '66.5' } })
+    for (const id of ['initial-area', 'measured-area']) {
+      const input = page.getElementById(id) as HTMLInputElement
+      expect(input.type).toBe('number')
+      expect(input.step).toBe('any')
+      expect(input.parentElement?.textContent).toContain('㎡')
+    }
+    fireEvent.change(page.getElementById('initial-area')!, { target: { value: '12.5' } })
+    fireEvent.change(page.getElementById('measured-area')!, { target: { value: '13.75' } })
     fireEvent.submit(page.getElementById('create-project-form')!)
     await waitFor(() => expect(page.getElementById('project-form-error')?.textContent).toBe('Mall is inactive.'))
     fireEvent.submit(page.getElementById('create-project-form')!)
@@ -91,8 +103,10 @@ describe('Project Stitch workflow', () => {
     expect(JSON.parse(create![1]!.body!)).toMatchObject({
       storeId: 's2', responsibleDesignerId: 'd1', counterType: 3,
       brandPaymentPercentage: 33.5, mallPaymentPercentage: 66.5,
+      initialArea: 12.5, measuredArea: 13.75,
       brandContactName: 'Contact', brandContactPosition: 'Lead',
     })
+    expect(JSON.parse(create![1]!.body!)).not.toHaveProperty('shopNumber')
   })
 
   it('explains when no eligible Designer is available', async () => {

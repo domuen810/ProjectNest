@@ -341,17 +341,17 @@
 <!-- Shop Number -->
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="shop-number">Shop Number</label>
-<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="shop-number" placeholder="Shop Number" type="text">
+<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="shop-number" placeholder="Copied from Store" type="text" readonly>
 </div>
 <!-- Initial Area -->
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="initial-area">Initial Area</label>
-<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="initial-area" placeholder="Area sq m" type="text">
+<div class="relative"><input class="w-full px-3 py-2 pr-12 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="initial-area" placeholder="Area" type="number" step="any"><span class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant">㎡</span></div>
 </div>
 <!-- Measured Area -->
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="measured-area">Measured Area</label>
-<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="measured-area" placeholder="Area sq m" type="text">
+<div class="relative"><input class="w-full px-3 py-2 pr-12 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="measured-area" placeholder="Area" type="number" step="any"><span class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant">㎡</span></div>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Later-measured; reason required when changed</p>
 </div>
 </div>
@@ -526,8 +526,8 @@
 <div class="mb-5 flex items-start justify-between gap-4 border-b border-outline-variant pb-4"><div><h2 class="text-title-lg font-title-lg" id="new-store-title">Create New Store</h2><p class="mt-1 text-body-sm font-body-sm text-on-surface-variant">This Store will be linked to the Brand and Mall selected on the Project.</p></div><button aria-label="Close dialog" class="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container" id="new-store-close" type="button">×</button></div>
 <div class="mb-5 flex flex-wrap gap-2 rounded-lg bg-surface-container-low p-3 text-body-sm"><span class="font-medium text-on-surface-variant">Linked Brand</span><span class="rounded-md bg-white px-2 py-1 font-medium" id="new-store-brand-context">Brand</span><span class="ml-2 font-medium text-on-surface-variant">Linked Mall</span><span class="rounded-md bg-white px-2 py-1 font-medium" id="new-store-mall-context">Mall</span></div>
 <form class="grid grid-cols-1 gap-4" id="new-store-form">
-<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-code">Store Code <span class="text-on-surface">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-code" placeholder="Enter Store Code" required></div>
-<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-unit">Unit Number <span class="text-on-surface">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-unit" placeholder="Enter Unit Number" required></div>
+<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-shop">Shop Number <span class="text-on-surface">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-shop" placeholder="Enter Shop Number" required></div>
+<p class="text-body-sm text-on-surface-variant">Store Code is generated automatically.</p>
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-type">Store Type <span class="text-on-surface">*</span></label><select class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-type" required><option disabled selected value>Select Store Type</option><option value="Permanent Counter">Permanent Counter</option><option value="Independent Beauty Room">Independent Beauty Room</option></select></div>
 <p class="text-body-sm text-error" id="new-store-error" role="alert"></p>
 <div class="mt-2 flex justify-end gap-3 border-t border-outline-variant pt-4"><button class="rounded-xl border border-outline-variant bg-white px-4 py-2 text-label-lg font-label-lg hover:bg-surface-container" id="new-store-cancel" type="button">Cancel</button><button class="hover:bg-[#dc2626] hover:text-white rounded-xl bg-primary px-5 py-2 text-label-lg font-label-lg text-on-primary " type="submit">Create Store</button></div>

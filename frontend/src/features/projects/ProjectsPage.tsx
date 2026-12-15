@@ -109,7 +109,7 @@ export default function ProjectsPage() {
   const rows = useMemo(() => (projects ?? []).map((project) => {
     const linkedStore = storesById.get(project.storeId)
     const storeLocation = linkedStore
-      ? [linkedStore.unitNumber, linkedStore.storeCode].filter(Boolean).join(' · ')
+      ? [linkedStore.shopNumber, linkedStore.storeCode].filter(Boolean).join(' · ')
       : ''
     return {
       project,

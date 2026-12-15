@@ -46,6 +46,8 @@ The following areas are outside the initial MVP:
 * Pausing or cancelling a Project requires a reason; other status changes do not require one.
 * An Active Project may be paused, cancelled, or completed; a Paused Project may be resumed or cancelled. Cancelled and Completed Projects do not transition further.
 * Store remains a separate Brand-in-Mall location with lifecycle `PreOpening`, `Open`, `Closed` and a one-to-many relationship to Project; counter classification belongs to Project.
+* Store Code is generated globally in sequence (`ST-000001`, etc.) and does not change after creation. Store Shop Number is the current Mall unit, entered by the user.
+* A new Project copies its Store's Shop Number as a snapshot; later Store changes do not update existing Projects. Existing Project values are preserved.
 * New Projects require a Store associated with an active Brand and an active Mall.
 * Store creation and identity updates are restricted to `ADMIN` and `MANAGER`.
 * SavedContact is an MVP reusable contact directory associated with either a Brand or a Mall.

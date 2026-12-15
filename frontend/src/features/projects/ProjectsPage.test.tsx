@@ -51,7 +51,7 @@ const stores: Store[] = [
     mallId: 'mall-1',
     mallName: 'Central Mall',
     storeCode: 'LUM-01',
-    unitNumber: '02-101',
+    shopNumber: '02-101',
     storeType: 0,
     status: 1,
   },

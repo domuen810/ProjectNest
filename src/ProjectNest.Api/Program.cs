@@ -10,12 +10,14 @@ using ProjectNest.Api.Middleware;
 using ProjectNest.Application.Files;
 using ProjectNest.Application.Identity;
 using ProjectNest.Application.Projects;
+using ProjectNest.Application.Stores;
 using ProjectNest.Application.Surveys;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Infrastructure.Files;
 using ProjectNest.Infrastructure.Identity;
 using ProjectNest.Infrastructure.Persistence;
 using ProjectNest.Infrastructure.Projects;
+using ProjectNest.Infrastructure.Stores;
 using ProjectNest.Infrastructure.Surveys;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -91,6 +93,8 @@ builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticatio
 builder.Services.AddScoped<IProjectLifecycleTimelineRepository, EfProjectLifecycleTimelineRepository>();
 builder.Services.AddScoped<IProjectLifecycleTimelineService, ProjectLifecycleTimelineService>();
 builder.Services.AddScoped<IProjectCreationReferenceService, EfProjectCreationReferenceService>();
+builder.Services.AddScoped<IStoreCreationRepository, EfStoreCreationRepository>();
+builder.Services.AddScoped<StoreCreationService>();
 builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
 builder.Services.AddScoped<ISurveyService, SurveyService>();
 builder.Services.AddSingleton<IStoredFileStorage>(_ =>

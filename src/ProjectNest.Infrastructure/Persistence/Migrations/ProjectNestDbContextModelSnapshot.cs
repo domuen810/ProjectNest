@@ -835,6 +835,9 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MallId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ShopNumber")
+                        .HasColumnType("text");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -843,9 +846,6 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("StoreType")
                         .HasColumnType("integer");
-
-                    b.Property<string>("UnitNumber")
-                        .HasColumnType("text");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

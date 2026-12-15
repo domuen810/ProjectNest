@@ -211,6 +211,8 @@ Store
 ├── Id
 ├── BrandId
 ├── MallId
+├── StoreCode
+├── ShopNumber
 ├── Status
 ├── CreatedAt
 └── UpdatedAt
@@ -225,6 +227,8 @@ Store 1 ───── 0..* Project
 ```
 
 A Store must be associated with one Brand and one Mall.
+
+A Store Code is generated globally in sequence (for example `ST-000001`) and remains unchanged. Shop Number is the Store's current Mall unit, entered by the user.
 
 A Store represents one operating lifecycle of a Brand within a Mall.
 
@@ -278,18 +282,7 @@ An independent beauty room is modelled as a separate Project under the same Stor
 
 Island counters do not have integrated beauty rooms.
 
-Project-specific location information belongs to the Project rather than the Store.
-
-This includes:
-
-- Floor
-- Shop Number
-
-This allows Projects under the same Store to have different locations, for example:
-
-- Temporary counter on one floor
-- Permanent counter in another location
-- Independent beauty room on another floor
+Floor is Project-specific. A Project's Shop Number is copied from its Store when the Project is created and saved independently; later changes to the Store do not update existing Projects. Historical Project values are retained rather than backfilled as snapshots.
 ---
 
 ## 3.4 Project
@@ -1392,6 +1385,8 @@ UpdatedAt           required
 Id                  PK
 BrandId             FK → Brands
 MallId              FK → Malls
+StoreCode           system-generated, globally unique
+ShopNumber          current Mall unit, entered by the user
 Status              required (PreOpening, Open, Closed)
 CreatedAt           required
 UpdatedAt           required

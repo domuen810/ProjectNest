@@ -44,16 +44,22 @@
   function syncStores(selectedId) {
     const matched = stores.filter((item) => item.brandId === brand.value && item.mallId === mall.value);
     setOptions(store, 'Select a matching Store', matched, (item) =>
-      [item.storeCode || 'Incomplete Store Code', item.unitNumber || 'Incomplete Unit Number'].join(' — '));
+      [item.storeCode || 'Incomplete Store Code', item.shopNumber || 'Incomplete Shop Number'].join(' — '));
     const canChoose = ready && Boolean(brand.value && mall.value);
     store.disabled = !canChoose;
     createStoreButton.disabled = !canChoose;
     if (selectedId) store.value = selectedId;
+    syncShopNumber();
     byId('store-match-message').textContent = !canChoose
       ? 'Choose a Brand and Mall to see matching Stores.'
       : matched.length ? 'Showing Stores that match the selected Brand and Mall.'
         : 'No existing Store matches this Brand and Mall. Create a new Store to continue.';
     byId('new-store-success').classList.add('hidden');
+  }
+
+  function syncShopNumber() {
+    const selected = stores.find((item) => item.id === store.value);
+    byId('shop-number').value = selected?.shopNumber || '';
   }
 
   function updateConditions() {
@@ -103,8 +109,8 @@
       ? new Date(`${openingDate}T00:00:00Z`) : null;
     if (!brand.value || !mall.value || !store.value) throw new Error('Select a Brand, Mall and Store.');
     const selectedStore = stores.find((item) => item.id === store.value);
-    if (!selectedStore || !selectedStore.storeCode || !selectedStore.unitNumber || selectedStore.storeType == null) {
-      throw new Error('Complete the Store Code, Unit Number and Store Type before creating a Project.');
+    if (!selectedStore || !selectedStore.storeCode || !selectedStore.shopNumber || selectedStore.storeType == null) {
+      throw new Error('Complete the Store Code, Shop Number and Store Type before creating a Project.');
     }
     if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== openingDate) {
       throw new Error('Enter a valid opening date in YYYY-MM-DD format.');
@@ -132,7 +138,6 @@
       initialArea: optionalNumber('initial-area'),
       measuredArea: optionalNumber('measured-area'),
       floor: text('floor-input'),
-      shopNumber: text('shop-number'),
       initialRequirements: text('initial-requirements'),
       responsibleDesignerId: designer.value || null,
       brandContactName: text('brand-contact-name'),
@@ -148,6 +153,7 @@
 
   brand.addEventListener('change', () => syncStores());
   mall.addEventListener('change', () => syncStores());
+  store.addEventListener('change', syncShopNumber);
   form.addEventListener('input', () => { dirty = true; updateConditions(); updateAllocation(); });
   form.addEventListener('change', () => { dirty = true; updateConditions(); });
   byId('cancel-project').addEventListener('click', () => {
@@ -175,8 +181,7 @@
       const created = await request('/api/stores', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          brandId: brand.value, mallId: mall.value, storeCode: text('new-store-code'),
-          unitNumber: text('new-store-unit'),
+          brandId: brand.value, mallId: mall.value, shopNumber: text('new-store-shop'),
           storeType: byId('new-store-type').value === 'Permanent Counter' ? 0 : 1
         })
       });

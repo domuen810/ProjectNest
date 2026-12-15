@@ -62,10 +62,10 @@ public static class ProjectEndpoints
                 validationErrors["storeId"] = ["Store does not exist."];
             }
             else if (string.IsNullOrWhiteSpace(store.StoreCode) ||
-                     string.IsNullOrWhiteSpace(store.UnitNumber) ||
+                     string.IsNullOrWhiteSpace(store.ShopNumber) ||
                      store.StoreType is null)
             {
-                validationErrors["storeId"] = ["Complete Store Code, Unit Number, and Store Type before creating a Project for this Store."];
+                validationErrors["storeId"] = ["Complete Store Code, Shop Number, and Store Type before creating a Project for this Store."];
             }
             else if (!await dbContext.Brands.AnyAsync(
                          brand => brand.Id == store.BrandId && brand.IsActive,
@@ -132,7 +132,7 @@ public static class ProjectEndpoints
                     request.InitialArea,
                     request.MeasuredArea,
                     request.Floor,
-                    request.ShopNumber,
+                    store.ShopNumber,
                     request.InitialRequirements,
                     request.ResponsibleDesignerId,
                     request.BrandContactName,
@@ -211,7 +211,6 @@ public sealed record CreateProjectRequest(
     decimal? InitialArea = null,
     decimal? MeasuredArea = null,
     string? Floor = null,
-    string? ShopNumber = null,
     string? InitialRequirements = null,
     Guid? ResponsibleDesignerId = null,
     string? BrandContactName = null,

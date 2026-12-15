@@ -16,7 +16,7 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(store => store.BrandId).IsRequired();
         builder.Property(store => store.MallId).IsRequired();
         builder.Property(store => store.StoreCode);
-        builder.Property(store => store.UnitNumber);
+        builder.Property(store => store.ShopNumber);
         builder.Property(store => store.StoreType);
         builder.Property(store => store.Status).IsRequired();
         builder.Property(store => store.CreatedAt).IsRequired();

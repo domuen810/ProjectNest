@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Identity;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Application.Identity;
+using ProjectNest.Application.Stores;
 using ProjectNest.Domain.Brands;
 using ProjectNest.Domain.Contacts;
 using ProjectNest.Domain.Identity;
@@ -14,6 +17,7 @@ namespace ProjectNest.Api.Development;
 public sealed class DevelopmentSeedService(
     ProjectNestDbContext dbContext,
     IIdentityManagementService identityManagementService,
+    StoreCreationService storeCreation,
     RoleManager<ApplicationRole> roleManager)
 {
     public async Task<DevelopmentSeedResult> SeedAsync(
@@ -258,20 +262,19 @@ public sealed class DevelopmentSeedService(
     {
         foreach (var seed in seeds)
         {
+            // Stable IDs identify newly seeded Stores independently of editable details and generated codes.
+            var seedId = new Guid(SHA256.HashData(
+                Encoding.UTF8.GetBytes($"ProjectNest.Development.Store:{seed.Code}"))[..16]);
             if (await dbContext.Stores.AnyAsync(
-                    store => store.StoreCode == seed.Code,
+                    store => store.Id == seedId || store.StoreCode == seed.Code,
                     cancellationToken))
             {
                 continue;
             }
 
-            dbContext.Stores.Add(new Store(
-                seed.BrandId,
-                seed.MallId,
-                seed.Code,
-                seed.UnitNumber,
-                seed.StoreType,
-                seed.Status));
+            await storeCreation.CreateAsync(
+                seed.BrandId, seed.MallId, seed.ShopNumber, seed.StoreType, seed.Status,
+                cancellationToken, seedId);
             result.StoresAdded++;
         }
     }
@@ -360,7 +363,7 @@ public sealed class DevelopmentSeedService(
         string Code,
         Guid BrandId,
         Guid MallId,
-        string UnitNumber,
+        string ShopNumber,
         StoreType StoreType,
         StoreStatus Status);
     private sealed record ContactSeed(

@@ -5,6 +5,7 @@ using ProjectNest.Domain.Malls;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Infrastructure.Persistence;
 using ProjectNest.Domain.Identity;
+using ProjectNest.Application.Stores;
 
 namespace ProjectNest.Api.Endpoints;
 
@@ -28,7 +29,7 @@ public static class StoreEndpoints
                         store.MallId,
                         mall.Name,
                         store.StoreCode,
-                        store.UnitNumber,
+                        store.ShopNumber,
                         store.StoreType,
                         store.Status,
                         store.CreatedAt,
@@ -40,64 +41,30 @@ public static class StoreEndpoints
             .WithDescription("Returns all stores with their associated Brand and Mall names.")
             .Produces<List<StoreResponse>>(StatusCodes.Status200OK);
 
-        app.MapPost("/api/stores", async Task<Results<Created<Store>, ValidationProblem>> (
+        app.MapPost("/api/stores", async Task<Results<Created<CreatedStoreResponse>, ValidationProblem>> (
             CreateStoreRequest request,
-            ProjectNestDbContext dbContext,
+            StoreCreationService storeCreation,
             CancellationToken cancellationToken) =>
         {
-            Store store;
             try
             {
-                store = new Store(request.BrandId, request.MallId, request.StoreCode, request.UnitNumber, request.StoreType, request.Status ?? StoreStatus.PreOpening);
+                var store = await storeCreation.CreateAsync(
+                    request.BrandId, request.MallId, request.ShopNumber, request.StoreType,
+                    request.Status ?? StoreStatus.PreOpening, cancellationToken);
+                return TypedResults.Created("/api/stores", new CreatedStoreResponse(
+                    store.Id, store.BrandId, store.MallId, store.StoreCode!, store.ShopNumber!,
+                    store.StoreType!.Value, store.Status, store.CreatedAt, store.UpdatedAt));
             }
-            catch (ArgumentException exception)
+            catch (StoreCreationValidationException exception)
             {
-                return CreateValidationProblem(
-                    exception.ParamName ?? "request",
-                    exception.Message);
+                return TypedResults.ValidationProblem(exception.Errors);
             }
-
-            var validationErrors = new Dictionary<string, string[]>();
-
-            if (!await dbContext.Brands.AnyAsync(
-                    brand => brand.Id == request.BrandId,
-                    cancellationToken))
-            {
-                validationErrors["brandId"] = ["Brand does not exist."];
-            }
-
-            if (!await dbContext.Malls.AnyAsync(
-                    mall => mall.Id == request.MallId,
-                    cancellationToken))
-            {
-                validationErrors["mallId"] = ["Mall does not exist."];
-            }
-
-            if (string.IsNullOrWhiteSpace(request.StoreCode) || string.IsNullOrWhiteSpace(request.UnitNumber))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["store"] = ["Store Code and Unit Number are required."] });
-            }
-            var normalizedStoreCode = request.StoreCode.Trim().ToUpperInvariant();
-            if (await dbContext.Stores.AnyAsync(store => store.StoreCode == normalizedStoreCode, cancellationToken))
-            {
-                validationErrors["storeCode"] = ["Store Code must be globally unique."];
-            }
-
-            if (validationErrors.Count > 0)
-            {
-                return TypedResults.ValidationProblem(validationErrors);
-            }
-
-            dbContext.Stores.Add(store);
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            return TypedResults.Created("/api/stores", store);
         })
             .RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory)
             .WithName("CreateStore")
             .WithSummary("Create a store")
             .WithDescription("Creates a store for an existing brand and mall.")
-            .Produces<Store>(StatusCodes.Status201Created)
+            .Produces<CreatedStoreResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
 
         app.MapPut("/api/stores/{id:guid}", async Task<Results<NoContent, NotFound, ValidationProblem>> (
@@ -109,20 +76,9 @@ public static class StoreEndpoints
             var store = await dbContext.Stores.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
             if (store is null) return TypedResults.NotFound();
 
-            if (string.IsNullOrWhiteSpace(request.StoreCode) || string.IsNullOrWhiteSpace(request.UnitNumber))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["store"] = ["Store Code and Unit Number are required."] });
-            }
-
-            var normalizedStoreCode = request.StoreCode.Trim().ToUpperInvariant();
-            if (await dbContext.Stores.AnyAsync(candidate => candidate.Id != id && candidate.StoreCode == normalizedStoreCode, cancellationToken))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["storeCode"] = ["Store Code must be globally unique."] });
-            }
-
             try
             {
-                store.UpdateIdentityDetails(request.StoreCode, request.UnitNumber, request.StoreType);
+                store.UpdateIdentityDetails(request.ShopNumber, request.StoreType);
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
             catch (ArgumentException exception)
@@ -139,12 +95,6 @@ public static class StoreEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesValidationProblem();
     }
-
-    private static ValidationProblem CreateValidationProblem(string field, string message) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [field] = [message]
-        });
 }
 
 /// <summary>Store details and associated Brand and Mall names returned by the API.</summary>
@@ -155,7 +105,7 @@ public sealed record StoreResponse(
     Guid MallId,
     string MallName,
     string? StoreCode,
-    string? UnitNumber,
+    string? ShopNumber,
     StoreType? StoreType,
     StoreStatus Status,
     DateTime CreatedAt,
@@ -165,9 +115,12 @@ public sealed record StoreResponse(
 public sealed record CreateStoreRequest(
     Guid BrandId,
     Guid MallId,
-    string StoreCode,
-    string UnitNumber,
+    string ShopNumber,
     StoreType StoreType,
     StoreStatus? Status = null);
 
-public sealed record UpdateStoreIdentityRequest(string StoreCode, string UnitNumber, StoreType StoreType);
+public sealed record UpdateStoreIdentityRequest(string ShopNumber, StoreType StoreType);
+
+public sealed record CreatedStoreResponse(
+    Guid Id, Guid BrandId, Guid MallId, string StoreCode, string ShopNumber,
+    StoreType StoreType, StoreStatus Status, DateTime CreatedAt, DateTime UpdatedAt);
