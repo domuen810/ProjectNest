@@ -121,13 +121,14 @@ Implemented:
 - ASP.NET Core Identity cookie authentication and role-based API authorization
 - Fixed SystemRole and JobPosition catalogs, user administration API, and administrator UI
 - Interactive one-time first-administrator CLI; it requires the Identity database schema to exist
-- Identity EF Core migration generated but not applied
-- Project and Store API slices and frontend pages
+- EF Core migrations and [development data setup](docs/development-seed.md)
+- Live Brand, Mall, Store and Project registers, reference documents, saved contacts and annual Project numbering
+- The Project register includes Designer names, filters and pagination.
 - Site Survey work orders, visits, project-assignment authorization, Designer confirmation, and private file upload/download
 
 Still in progress:
 
-- Drawing, Production, and Brands/Malls vertical slices
+- Drawing and Production workflows
 - End-to-end tests across the frontend, API, and PostgreSQL
 - CI/CD and deployment
 

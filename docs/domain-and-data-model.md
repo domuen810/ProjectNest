@@ -130,6 +130,7 @@ A `Brand` represents a retail brand served by the business.
 Brand
 ├── Id
 ├── Name
+├── Code
 ├── IsActive
 ├── CreatedAt
 └── UpdatedAt
@@ -180,6 +181,9 @@ rather than relying on the display name.
 Mall
 ├── Id
 ├── Name
+├── Code
+├── Address
+├── SiteAccess?
 ├── City
 ├── IsActive
 ├── CreatedAt
@@ -228,23 +232,23 @@ Store 1 ───── 0..* Project
 
 A Store must be associated with one Brand and one Mall.
 
-A Store Code is generated globally in sequence (for example `ST-000001`) and remains unchanged. Shop Number is the Store's current Mall unit, entered by the user.
+The server generates Store Code from the uppercase Brand Code, Mall Code and trimmed Shop Number, joined by hyphens. Correcting a Shop Number recalculates the code. Store and Project IDs remain stable.
 
 A Store represents one operating lifecycle of a Brand within a Mall.
 
-If a Store is closed and the Brand later returns to the same Mall, a new Store is created rather than reopening the old Store.
+Reuse a closed Store at the same Brand, Mall and Shop Number by reopening it. A change of Brand or Mall requires a new Store.
 
 ### Store Lifecycle
 
 ```text
-PreOpening → Open → Closed
+PreOpening → Open ↔ Closed
 ```
 
 - New Stores normally start as `PreOpening`.
 - Existing Stores that are already trading may be created directly as `Open`.
-- `Closed` is a terminal state and cannot return to `Open`.
+- A `Closed` Store cannot receive new Projects until it returns to `Open`.
 
-`BrandId` and `MallId` are part of the Store's identity and are not normally changed after creation.
+`BrandId` and `MallId` are part of the Store's identity and cannot change after creation.
 
 A Store does not store a separate Store name.
 
@@ -1363,6 +1367,7 @@ Workshop names are restricted to the seven values above and cannot be renamed. T
 ```text
 Id                  PK
 Name                required
+Code                required, uppercase, unique
 IsActive            required
 CreatedAt           required
 UpdatedAt           required
@@ -1373,7 +1378,10 @@ UpdatedAt           required
 ```text
 Id                  PK
 Name                required
+Code                required, uppercase, unique
 City                required
+Address             required
+SiteAccess          optional
 IsActive            required
 CreatedAt           required
 UpdatedAt           required
@@ -1386,7 +1394,8 @@ Id                  PK
 BrandId             FK → Brands
 MallId              FK → Malls
 StoreCode           system-generated, globally unique
-ShopNumber          current Mall unit, entered by the user
+ShopNumber          required, entered by the user
+StoreType           required for new Stores
 Status              required (PreOpening, Open, Closed)
 CreatedAt           required
 UpdatedAt           required
@@ -1394,11 +1403,19 @@ UpdatedAt           required
 
 `Store` remains a separate Brand-in-Mall location entity; counter classification belongs to Project. Its lifecycle is `PreOpening`, `Open`, or `Closed`, and a Store may have multiple Projects over time.
 
+## DirectoryFiles
+
+Each reference document links a private StoredFile to exactly one Brand or Mall. The owner ID determines file access. A Store or SavedContact reference locks the owner Code.
+
+## ProjectNumberCounters
+
+The primary key comprises BrandId, MallId and the creation year in Pacific/Auckland. PostgreSQL inserts or increments LastValue atomically within the Project transaction. Formatting uses at least three digits. Rollback releases the increment. Deletion and reassignment leave this counter intact. The migration orders historical Projects by CreatedAt and Id within each group, then initializes each counter from its largest assigned number.
+
 ## Projects
 
 ```text
 Id                          PK
-ProjectNumber               required
+ProjectNumber               immutable BrandCode-MallCode-YYYY-NNN
 StoreId                     FK → Stores
 ProjectNature               required
 ProjectCategory             required
@@ -1704,6 +1721,16 @@ Names such as Brand name or Mall name are business/display data and are not used
 ## 11.2 Unique Constraints
 
 ```text
+Brands
+UNIQUE(Code)
+
+Malls
+UNIQUE(Code)
+
+Stores
+UNIQUE(StoreCode)
+UNIQUE(BrandId, MallId, NormalizedShopNumber)
+
 Projects
 UNIQUE(ProjectNumber)
 
@@ -2062,6 +2089,7 @@ erDiagram
     BRAND {
         uuid Id PK
         string Name
+        string Code
         bool IsActive
         datetime CreatedAt
         uuid CreatedById FK
@@ -2072,6 +2100,7 @@ erDiagram
     MALL {
         uuid Id PK
         string Name
+        string Code
         string City
         bool IsActive
         datetime CreatedAt
@@ -2082,6 +2111,8 @@ erDiagram
         uuid Id PK
         uuid BrandId FK
         uuid MallId FK
+        string StoreCode
+        string ShopNumber
         string Status
         datetime CreatedAt
         datetime UpdatedAt
