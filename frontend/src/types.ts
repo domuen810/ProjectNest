@@ -200,7 +200,7 @@ export type CreateStoreRequest = {
 export type UpdateStoreIdentityRequest = Pick<CreateStoreRequest, 'shopNumber' | 'storeType'>
 
 export type ProjectBrandOption = { id: string; name: string; code: string }
-export type ProjectMallOption = { id: string; name: string; city: string }
+export type ProjectMallOption = { id: string; name: string; code: string; city: string }
 
 export type DrawingFileRecord = { id: string; fileName: string; contentType: string; fileSize: number; role: string }
 export type DrawingRevisionRecord = {
@@ -220,6 +220,8 @@ export type ProductionOrderRecord = {
 }
 
 export type CreateProjectRequest = {
+  brandId: string
+  mallId: string
   storeId: string
   projectNature: 0 | 1
   projectCategory: 0 | 1

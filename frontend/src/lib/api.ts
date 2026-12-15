@@ -528,6 +528,18 @@ export async function fetchStores(signal?: AbortSignal): Promise<Store[]> {
   return parseStores(await getJson('/stores', signal))
 }
 
+export async function fetchDirectory(kind: 'brands' | 'malls', signal?: AbortSignal) {
+  const values = await getJson(`/${kind}`, signal)
+  if (!Array.isArray(values)) throw new Error('Invalid directory response.')
+  return values.map(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string' ||
+        typeof item.code !== 'string' || typeof item.isActive !== 'boolean') {
+      throw new Error('Invalid directory record.')
+    }
+    return { id: item.id, name: item.name, code: item.code, isActive: item.isActive }
+  })
+}
+
 export async function fetchProjectBrands(signal?: AbortSignal): Promise<ProjectBrandOption[]> {
   const value = await getJson('/project-reference/brands', signal)
   if (!Array.isArray(value)) throw new Error('The Brand options API returned an invalid response.')
@@ -540,7 +552,7 @@ export async function fetchProjectBrands(signal?: AbortSignal): Promise<ProjectB
 export async function fetchProjectMalls(signal?: AbortSignal): Promise<ProjectMallOption[]> {
   const value = await getJson('/project-reference/malls', signal)
   if (!Array.isArray(value)) throw new Error('The Mall options API returned an invalid response.')
-  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.city === 'string')) {
+  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.code === 'string' && typeof item.city === 'string')) {
     throw new Error('The Mall options API returned an invalid Mall.')
   }
   return value as ProjectMallOption[]

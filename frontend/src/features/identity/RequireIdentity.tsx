@@ -47,3 +47,12 @@ export function RequireProjectManager() {
 
   return <Outlet />
 }
+
+export function RequireDirectoryManager() {
+  const { user } = useIdentity()
+  const { pathname } = useLocation()
+  if (!user?.permissions.includes('directory.manage')) {
+    return <Navigate to={pathname.startsWith('/brands') ? '/brands' : '/malls'} replace />
+  }
+  return <Outlet />
+}

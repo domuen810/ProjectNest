@@ -1,0 +1,23 @@
+[data-directory] [hidden] { display: none !important; }
+.directory-trigger { font-size: 22px; line-height: 30px; width: 36px; border-radius: 8px; }
+.directory-trigger:hover, .directory-trigger[aria-expanded=true], .directory-menu button:is(:hover,:focus-visible) { background: #f4f4f5; }
+.directory-menu, .directory-dialog { border: 1px solid #e4e4e7; border-radius: 12px; background: white; color: #18181b; box-shadow: 0 12px 32px #18181b20; font-size: 14px; }
+.directory-menu { position: fixed; z-index: 100; padding: 5px; min-width: 155px; }
+.directory-menu button { display: block; width: 100%; padding: 8px 12px; text-align: left; border-radius: 8px; }
+.directory-dialog { margin: auto; width: min(480px, 94vw); padding: 24px; }
+.directory-dialog::backdrop { background: #18181b40; }
+.directory-dialog form { display: grid; gap: 16px; }
+.directory-dialog h3 { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.directory-dialog label { display: grid; gap: 4px; font-weight: 500; }
+.directory-dialog :is(input,select) { font-weight: 400; border: 1px solid #d4d4d8; padding: 8px 12px; border-radius: 10px; width: 100%; }
+.directory-dialog input[readonly] { background: #f4f4f5; }
+.directory-dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
+.directory-dialog footer button, .directory-primary { padding: 9px 16px; border: 1px solid #d4d4d8; border-radius: 10px; font-weight: 600; }
+.directory-dialog button[type=submit], .directory-primary { background: #18181b; color: white; }
+.directory-dialog button[type=submit]:hover, .directory-primary:hover { background: #dc2626; }
+.directory-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; }
+.directory-dialog dt, .directory-dialog small { color: #52525b; }
+.directory-dialog dd { overflow-wrap: anywhere; }
+[data-directory] [role=alert] { color: #b91c1c; }
+.directory-dialog [role=alert]:empty { display: none; }
+.directory-dialog button:disabled { opacity: .6; }

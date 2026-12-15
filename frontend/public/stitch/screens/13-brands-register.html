@@ -121,8 +121,9 @@
 .data-table-scroll:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
-</style><style data-id="immersive-translate-input-injected-css"></style></head>
-<body class="bg-surface text-on-surface antialiased min-h-screen flex">
+</style><style data-id="immersive-translate-input-injected-css"></style><link href="../directory.css" rel="stylesheet">
+</head>
+<body data-directory="brand" class="bg-surface text-on-surface antialiased min-h-screen flex">
 <aside class="bg-surface-container dark:bg-surface-container-high border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 w-60 py-6 px-4 shrink-0">
 <div class="flex flex-col gap-6 overflow-y-auto">
 <div class="flex items-center gap-2.5 px-2">
@@ -208,7 +209,7 @@
 <main class="flex-1 px-8 py-6 space-y-6 flex flex-col">
 <section class="flex flex-wrap items-center justify-between gap-4">
 <h2 class="text-headline-md font-headline-md text-on-surface">Brands</h2>
-<a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" href="../create-brand/index.html">
+<a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" hidden id="directory-create" href="/brands/new" target="_top">
 <span class="material-symbols-outlined text-[18px]">add</span>
 <span>Create Brand</span>
 </a>
@@ -217,10 +218,10 @@
 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
 <div class="md:col-span-8 relative">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
-<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="brand-search" oninput="filterBrands()" placeholder="Search by Brand Name or Brand Code..." type="text">
+<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="brand-search" placeholder="Search by Brand Name or Brand Code..." type="text">
 </div>
 <div class="md:col-span-4">
-<select aria-label="Filter by Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="brand-status-filter" onchange="filterBrands()">
+<select aria-label="Filter by Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="brand-status-filter">
 <option value="all">All Statuses</option>
 <option value="Active">Active</option>
 <option value="Inactive">Inactive</option>
@@ -236,159 +237,61 @@
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Brand Name</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Brand Code</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Status</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Created At</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Updated At</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant" id="brands-tbody">
-<tr class="bg-surface-container-low/60 hover:bg-surface-container-low transition-colors duration-150" data-code="LOREAL" data-created="2026-01-12 09:30" data-name="L&#39;Oréal Paris" data-status="Active" data-updated="2026-03-04 14:15">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">L&#39;Oréal Paris</td>
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">LOREAL</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-01-12 09:30</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-03-04 14:15</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<button class="text-on-surface hover:underline" onclick="viewBrand(this)" type="button">View details</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface font-medium hover:underline" onclick="editBrand(this)" type="button">Edit Brand Name</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface-variant hover:text-on-surface hover:underline" onclick="toggleBrandStatus(this)" type="button">Deactivate</button>
-</div>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150" data-code="LANCOME" data-created="2026-01-15 11:05" data-name="Lancôme" data-status="Active" data-updated="2026-02-20 16:40">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Lancôme</td>
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">LANCOME</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-01-15 11:05</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-02-20 16:40</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<button class="text-on-surface hover:underline" onclick="viewBrand(this)" type="button">View details</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface font-medium hover:underline" onclick="editBrand(this)" type="button">Edit Brand Name</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface-variant hover:text-on-surface hover:underline" onclick="toggleBrandStatus(this)" type="button">Deactivate</button>
-</div>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150" data-code="KIEHLS" data-created="2026-01-22 10:12" data-name="Kiehl&#39;s" data-status="Active" data-updated="2026-02-28 09:50">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Kiehl&#39;s</td>
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">KIEHLS</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-01-22 10:12</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-02-28 09:50</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<button class="text-on-surface hover:underline" onclick="viewBrand(this)" type="button">View details</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface font-medium hover:underline" onclick="editBrand(this)" type="button">Edit Brand Name</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface-variant hover:text-on-surface hover:underline" onclick="toggleBrandStatus(this)" type="button">Deactivate</button>
-</div>
-</td>
-</tr>
-<tr class="bg-surface-container-low/40 text-on-surface-variant" data-code="YSL" data-created="2025-11-08 15:20" data-name="YSL Beauty" data-status="Inactive" data-updated="2026-01-30 18:05">
-<td class="py-3.5 px-4 text-body-md font-body-md whitespace-nowrap">YSL Beauty</td>
-<td class="py-3.5 px-4 text-body-md font-body-md whitespace-nowrap">YSL</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant">Inactive</span>
-</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2025-11-08 15:20</td>
-<td class="py-3.5 px-4 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap">2026-01-30 18:05</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<button class="text-on-surface hover:underline" onclick="viewBrand(this)" type="button">View details</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-on-surface font-medium hover:underline" onclick="editBrand(this)" type="button">Edit Brand Name</button>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<button class="text-tertiary hover:underline" onclick="toggleBrandStatus(this)" type="button">Reactivate</button>
-</div>
-</td>
-</tr>
-</tbody>
+<tbody class="divide-y divide-outline-variant" id="brands-tbody"></tbody>
 </table>
 </div>
-<div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border-t border-outline-variant">
-<div class="text-body-sm font-body-sm text-on-surface-variant" id="brands-count-label">
-            Showing 1–4 of 4 Brands
-          </div>
-<div class="flex items-center gap-1">
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">Previous</button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">1</button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">Next</button>
-</div>
+<div class="flex items-center justify-between border-t border-outline-variant px-4 py-3">
+<span class="text-body-sm text-on-surface-variant" id="directory-count" role="status">Loading…</span>
+<nav class="flex items-center gap-3 text-label-md" aria-label="Pagination">
+<button type="button" disabled>Previous</button>
+<span id="directory-page"></span>
+<button type="button" disabled>Next</button>
+</nav>
 </div>
 </section>
-<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-6 flex-1 flex flex-col justify-between">
+<section id="directory-details" hidden class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-6 flex-1 flex flex-col justify-between">
 <div class="space-y-6">
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
 <div>
-<h3 class="text-title-lg font-title-lg text-on-surface" id="detail-title">Brand Details — L&#39;Oréal Paris</h3>
+<h3 class="text-title-lg font-title-lg text-on-surface" id="detail-title"></h3>
 <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
               Brand entity metadata, brand design guideline files, and linked stores.
             </p>
 </div>
 <div class="flex flex-wrap items-center gap-3">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80" id="detail-status">Active</span>
-<a class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150" href="../create-brand/index.html">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80" id="detail-status"></span>
+<button id="detail-edit" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150">
 <span class="material-symbols-outlined text-[16px]">edit</span>
 <span>Edit Brand</span>
-</a>
+</button>
 </div>
 </div>
 <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-surface-container-low border border-outline-variant text-body-md font-body-md">
 <div>
 <dt class="text-label-sm font-label-sm uppercase text-on-surface-variant">Brand Name</dt>
-<dd class="text-on-surface font-medium mt-1" id="detail-name">L&#39;Oréal Paris</dd>
+<dd class="text-on-surface font-medium mt-1" id="detail-name"></dd>
 </div>
 <div>
 <dt class="text-label-sm font-label-sm uppercase text-on-surface-variant">Brand Code</dt>
-<dd class="text-on-surface font-medium mt-1" id="detail-code">LOREAL</dd>
+<dd class="text-on-surface font-medium mt-1" id="detail-code"></dd>
 </div>
 <div>
 <dt class="text-label-sm font-label-sm uppercase text-on-surface-variant">Created At</dt>
-<dd class="text-on-surface-variant mt-1" id="detail-created">2026-01-12 09:30</dd>
+<dd class="text-on-surface-variant mt-1" id="detail-created"></dd>
 </div>
 <div>
 <dt class="text-label-sm font-label-sm uppercase text-on-surface-variant">Updated At</dt>
-<dd class="text-on-surface-variant mt-1" id="detail-updated">2026-03-04 14:15</dd>
+<dd class="text-on-surface-variant mt-1" id="detail-updated"></dd>
 </div>
 </dl>
 <div class="space-y-3">
 <h4 class="text-title-md font-title-md text-on-surface">Brand Guidelines &amp; Spec Files</h4>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-<div class="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
-<span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0 mt-0.5">description</span>
-<div class="min-w-0">
-<div class="text-body-md font-body-md font-medium text-on-surface truncate">Brand_SI_Guideline_2026.pdf</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Counter &amp; lighting standards · 12.4 MB</div>
+<div id="detail-files" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
 </div>
-</div>
-<div class="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
-<span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0 mt-0.5">architecture</span>
-<div class="min-w-0">
-<div class="text-body-md font-body-md font-medium text-on-surface truncate">Fixture_Display_Spec_v3.dwg</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Standard gondola &amp; tester modules · 8.1 MB</div>
-</div>
-</div>
-<div class="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant">
-<span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0 mt-0.5">palette</span>
-<div class="min-w-0">
-<div class="text-body-md font-body-md font-medium text-on-surface truncate">Material_Finish_Schedule.xlsx</div>
-<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Approved laminates &amp; metal finishes · 2.3 MB</div>
-</div>
-</div>
-</div>
-</div>
+<p id="detail-stores" class="text-body-sm text-on-surface-variant"></p>
 </div>
 <div class="space-y-3">
 <h4 class="text-title-md font-title-md text-on-surface">Brand Contacts</h4>
@@ -401,90 +304,14 @@
 <th class="py-2.5 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Email</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Sophie Laurent</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">Retail Design Director</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">sophie.laurent@loreal.com</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-4 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Zhang Min</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">Store Development PM</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">min.zhang@loreal.com</td>
-</tr>
-</tbody>
+<tbody class="divide-y divide-outline-variant" id="detail-contacts"></tbody>
 </table>
 </div>
 </div>
 </section>
 </main>
 </div>
-<script>
-    function filterBrands() {
-      const q = (document.getElementById('brand-search').value || '').toLowerCase();
-      const status = document.getElementById('brand-status-filter').value;
-      const rows = document.querySelectorAll('#brands-tbody tr');
-      let visible = 0;
-      rows.forEach(row => {
-        const name = (row.dataset.name || '').toLowerCase();
-        const code = (row.dataset.code || '').toLowerCase();
-        const rowStatus = row.dataset.status || '';
-        const matchText = !q || name.includes(q) || code.includes(q);
-        const matchStatus = status === 'all' || rowStatus === status;
-        const show = matchText && matchStatus;
-        row.style.display = show ? '' : 'none';
-        if (show) visible++;
-      });
-      document.getElementById('brands-count-label').textContent = 'Showing ' + visible + ' of ' + rows.length + ' Brands';
-    }
-    function viewBrand(btn) {
-      const row = btn.closest('tr');
-      document.getElementById('detail-name').textContent = row.dataset.name;
-      document.getElementById('detail-code').textContent = row.dataset.code;
-      document.getElementById('detail-created').textContent = row.dataset.created;
-      document.getElementById('detail-updated').textContent = row.dataset.updated;
-      const badge = document.getElementById('detail-status');
-      badge.textContent = row.dataset.status;
-      badge.className = row.dataset.status === 'Active'
-        ? 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-        : 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant';
-    }
-    function editBrand(btn) {
-      const row = btn.closest('tr');
-      document.getElementById('form-title').textContent = 'Edit Brand Name';
-      document.getElementById('form-mode-hint').textContent = 'Editing ' + row.dataset.code;
-      document.getElementById('input-brand-name').value = row.dataset.name;
-      const codeInput = document.getElementById('input-brand-code');
-      codeInput.value = row.dataset.code;
-      codeInput.readOnly = true;
-      codeInput.classList.add('bg-surface-container-low', 'text-on-surface-variant', 'cursor-not-allowed');
-      document.getElementById('code-helper').textContent = 'Brand Code is read-only when editing.';
-      document.getElementById('form-submit-btn').textContent = 'Save Changes';
-    }
-    function openCreateBrand() {
-      document.getElementById('form-title').textContent = 'Create Brand';
-      document.getElementById('form-mode-hint').textContent = 'New record';
-      document.getElementById('input-brand-name').value = '';
-      const codeInput = document.getElementById('input-brand-code');
-      codeInput.value = '';
-      codeInput.readOnly = false;
-      codeInput.classList.remove('bg-surface-container-low', 'text-on-surface-variant', 'cursor-not-allowed');
-      document.getElementById('code-helper').textContent = 'Uppercase; read-only when editing.';
-      document.getElementById('form-submit-btn').textContent = 'Create Brand';
-    }
-    function toggleBrandStatus(btn) {
-      const row = btn.closest('tr');
-      const isActive = row.dataset.status === 'Active';
-      const next = isActive ? 'Inactive' : 'Active';
-      row.dataset.status = next;
-      const badge = row.querySelector('td:nth-child(3) span');
-      badge.textContent = next;
-      badge.className = next === 'Active'
-        ? 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-        : 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant';
-      btn.textContent = next === 'Active' ? 'Deactivate' : 'Reactivate';
-      btn.className = next === 'Active' ? 'text-on-surface-variant hover:text-on-surface hover:underline' : 'text-tertiary hover:underline';
-    }
-  </script>
-
-<script src="../preview-notice.js"></script></body></html>
+<script src="../directory.js"></script>
+<script src="../directory-register.js"></script>
+<script src="../preview-notice.js"></script>
+</body></html>

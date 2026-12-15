@@ -4,10 +4,12 @@ import ModulePreviewPage from './features/previews/ModulePreviewPage'
 import LoginPage from './features/identity/LoginPage'
 import StitchScreen from './components/StitchScreen'
 import DevelopmentEnvironmentIndicator from './components/DevelopmentEnvironmentIndicator'
+import StoresPage from './features/stores/StoresPage'
 import DirectoryPage from './features/directory/DirectoryPage'
 import { IdentityProvider } from './features/identity/IdentityContext'
 import {
   RequireAdministrator,
+  RequireDirectoryManager,
   RequireIdentity,
   RequireProjectManager,
 } from './features/identity/RequireIdentity'
@@ -52,12 +54,14 @@ export default function App() {
               </Route>
               <Route path="projects/:projectId" element={<StitchScreen screen="05-project-overview" title="05 — Project Overview" />} />
               <Route path="project" element={<StitchScreen screen="05-project-overview" title="05 — Project Overview" />} />
-              <Route path="stores" element={<StitchScreen screen="12-stores-register" title="12 — Stores Register" />} />
+              <Route path="stores" element={<StoresPage />} />
               <Route path="directory" element={<DirectoryPage />} />
               <Route path="brands" element={<StitchScreen screen="13-brands-register" title="13 — Brands Register" />} />
-              <Route path="brands/new" element={<StitchScreen screen="13b-create-brand" title="13b — Create Brand" />} />
+              <Route element={<RequireDirectoryManager />}>
+                <Route path="brands/new" element={<StitchScreen screen="13b-create-brand" title="13b — Create Brand" />} />
+                <Route path="malls/new" element={<StitchScreen screen="14b-create-mall" title="14b — Create Mall" />} />
+              </Route>
               <Route path="malls" element={<StitchScreen screen="14-malls-register" title="14 — Malls Register" />} />
-              <Route path="malls/new" element={<StitchScreen screen="14b-create-mall" title="14b — Create Mall" />} />
               <Route path="contacts" element={<StitchScreen screen="15-contacts-register" title="15 — Saved Contacts Register" />} />
               <Route path="contacts/new" element={<StitchScreen screen="15b-create-contact" title="15b — Add Contact" />} />
               <Route path="surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="07 — Survey Work Order Detail" />} />
