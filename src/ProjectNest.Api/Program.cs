@@ -146,6 +146,16 @@ if (args is ["identity:init-admin"])
     return;
 }
 
+if (args is ["development:workflow", var documents])
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Workflow data requires Development.");
+    using var scope = app.Services.CreateScope();
+    var seed = ActivatorUtilities.CreateInstance<DevelopmentWorkflowSeed>(scope.ServiceProvider);
+    Console.WriteLine(await seed.RunAsync(documents));
+    return;
+}
+
 if (args is ["development:seed"])
 {
     if (!app.Environment.IsDevelopment())
@@ -198,6 +208,7 @@ app.MapProjectEndpoints();
 app.MapProjectReferenceEndpoints();
 app.MapOperationalReadEndpoints();
 app.MapDrawingWriteEndpoints();
+app.MapWorkflowEndpoints();
 app.MapProjectLifecycleTimelineEndpoints();
 app.MapSurveyEndpoints();
 app.MapIdentityEndpoints();

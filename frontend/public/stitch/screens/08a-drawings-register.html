@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Global Drawings Register — ProjectNest</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary": "#09090b",
+            "secondary-container": "#f3f3f5",
+            "on-secondary-fixed": "#09090b",
+            "tertiary": "#047857",
+            "on-tertiary": "#ffffff",
+            "error": "#b91c1c",
+            "primary-container": "#e4e4e7",
+            "inverse-primary": "#d4d4d8",
+            "on-tertiary-container": "#18181b",
+            "on-primary-fixed": "#09090b",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#ffffff",
+            "on-surface-variant": "#52525b",
+            "tertiary-fixed": "#f3f3f5",
+            "on-surface": "#09090b",
+            "surface-container": "#ffffff",
+            "surface": "#f7f7f8",
+            "surface-container-high": "#f3f3f5",
+            "surface-variant": "#f3f3f5",
+            "on-primary-fixed-variant": "#3f3f46",
+            "tertiary-container": "#f3f3f5",
+            "secondary-fixed": "#f3f3f5",
+            "tertiary-fixed-dim": "#e4e4e7",
+            "inverse-on-surface": "#f4f4f5",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#eaeaef",
+            "on-secondary-fixed-variant": "#3f3f46",
+            "surface-container-highest": "#e4e4e7",
+            "secondary": "#52525b",
+            "inverse-surface": "#18181b",
+            "on-primary-container": "#09090b",
+            "outline": "#a1a1aa",
+            "primary": "#e4e4e7",
+            "on-tertiary-fixed-variant": "#18181b",
+            "secondary-fixed-dim": "#e4e4e7",
+            "on-tertiary-fixed": "#09090b",
+            "surface-tint": "#18181b",
+            "error-container": "#e4e4e7",
+            "on-background": "#09090b",
+            "surface-container-low": "#fafafa",
+            "primary-fixed-dim": "#e4e4e7",
+            "on-error": "#ffffff",
+            "primary-fixed": "#f3f3f5",
+            "on-secondary-container": "#3f3f46",
+            "on-error-container": "#18181b",
+            "background": "#f7f7f8",
+            "outline-variant": "#eaeaef"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "1.5rem",
+            "margin": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Wix Madefor Display", "sans-serif"],
+            "label-sm": ["Instrument Sans", "sans-serif"],
+            "title-lg": ["Wix Madefor Display", "sans-serif"],
+            "body-sm": ["Instrument Sans", "sans-serif"],
+            "headline-lg": ["Wix Madefor Display", "sans-serif"],
+            "headline-md": ["Wix Madefor Display", "sans-serif"],
+            "title-md": ["Instrument Sans", "sans-serif"],
+            "label-md": ["Instrument Sans", "sans-serif"],
+            "body-md": ["Instrument Sans", "sans-serif"],
+            "body-lg": ["Instrument Sans", "sans-serif"],
+            "label-lg": ["Instrument Sans", "sans-serif"],
+            "headline-lg-mobile": ["Wix Madefor Display", "sans-serif"]
+          },
+          "fontSize": {
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "500" }],
+            "title-md": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "title-lg": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.005em", "fontWeight": "500" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Instrument Sans', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full">
+<!-- Persistent Left SideNavBar -->
+<aside class="flex flex-col justify-between h-screen sticky top-0 w-60 py-6 px-4 shrink-0 bg-surface-container border-r border-outline-variant">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="flex items-center gap-2.5 px-2">
+<div class="w-8 h-8 rounded-lg bg-on-surface text-surface flex items-center justify-center shrink-0">
+<svg aria-hidden="true" class="w-4 h-4" fill="none" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+<rect fill="currentColor" height="4.5" rx="1" width="4.5" x="2.5" y="2.5"></rect>
+<rect fill="currentColor" fill-opacity="0.55" height="4.5" rx="1" width="4.5" x="9" y="2.5"></rect>
+<rect fill="currentColor" fill-opacity="0.55" height="4.5" rx="1" width="4.5" x="2.5" y="9"></rect>
+<rect fill="currentColor" height="4.5" rx="1" width="4.5" x="9" y="9"></rect>
+</svg>
+</div>
+<span class="text-title-lg font-title-lg font-semibold tracking-tight text-on-surface truncate">ProjectNest</span>
+</div>
+<!-- Primary Navigation -->
+<nav aria-label="Workspace Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../ef77788ceb174606bbd2871dff5cc01e/index.html">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../b403468583524115a4ba0091d781b6ec/index.html">
+<span class="material-symbols-outlined">folder_open</span>
+<span>Projects</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../72c7e82106b64fb5b955de676309d530/index.html">
+<span class="material-symbols-outlined">assignment</span>
+<span>Surveys</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 pr-3 pl-3 text-label-lg font-label-lg transition-colors duration-150 rounded-r-lg border-l-2 border-[#dc2626] bg-[#fff5f5] text-[#dc2626] font-semibold" href="../e5d3989102b340499be6bf6a2a98e675/index.html">
+<span class="material-symbols-outlined">architecture</span>
+<span>Drawings</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../4780c877ab724dc6a07c00cd5db83afd/index.html">
+<span class="material-symbols-outlined">precision_manufacturing</span>
+<span>Production</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../2cff592d8c56481f83a77fbfad63ebf6/index.html">
+<span class="material-symbols-outlined">database</span>
+<span>Reference Data</span>
+</a>
+</nav>
+</div>
+<!-- Footer Navigation & User -->
+<div class="pt-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 text-label-lg font-label-lg hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="../administration/index.html">
+<span class="material-symbols-outlined">admin_panel_settings</span>
+<span>Administration</span>
+</a>
+</div>
+</aside>
+<!-- Main Workspace Column -->
+<div class="flex flex-col flex-1 min-w-0">
+<!-- TopNavBar -->
+<header class="flex justify-between items-center w-full px-8 py-4 bg-surface border-b border-outline-variant shrink-0">
+<div class="flex items-center gap-3">
+<h1 class="text-headline-sm font-headline-sm text-on-surface">Global Drawings Register</h1>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Notifications" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">help_outline</span>
+</button>
+<div class="ml-1 pl-3 border-l border-outline-variant flex items-center gap-2.5">
+<img alt="Admin account avatar" class="w-8 h-8 rounded-full object-cover border border-outline-variant shrink-0" src="../assets/admin-preview.jpg">
+<span class="text-label-lg font-label-lg text-on-surface whitespace-nowrap">Admin User</span>
+</div>
+</div>
+</header>
+<main id="drawing-register" class="flex-1 min-w-0 px-4 sm:px-8 py-6 space-y-6"></main>
+</div>
+</div>
+<script src="../preview-notice.js"></script></body></html>

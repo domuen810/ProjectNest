@@ -137,6 +137,7 @@ export type SurveyWorkspaceRecord = {
 }
 
 export type SurveyWorkspace = {
+  personnelNames?: string[]
   projects: SurveyProjectOption[]
   workOrders: SurveyWorkspaceRecord[]
   canOverrideResponsibleDesigner: boolean
@@ -207,13 +208,14 @@ export type DrawingRevisionRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   stage: string; revisionNumber: string; changeScope: string; changeReason: string
   changeSummary: string | null; feedbackOrChangeRequest: string | null; affectedPagesOrAreas: string | null
-  isCurrent: boolean; createdByUserId: string; createdAt: string; files: DrawingFileRecord[]
+  isCurrent: boolean; createdByUserId: string; createdByName: string; createdAt: string; files: DrawingFileRecord[]
 }
 export type ReworkRecordView = { progressId: string; reason: string; note: string | null; recordedByUserId: string; recordedAt: string }
-export type WorkshopProgressRecord = { progressId: string; productionOrderId: string; workshopName: string; status: string; reworkHistory: ReworkRecordView[] }
+export type WorkshopProgressRecord = { progressId: string; productionOrderId: string; workshopName: string; status: string; reworkHistory: ReworkRecordView[]; history: { previousStatus: string; newStatus: string; changedAt: string; changedBy: string }[] }
 export type ProductionOrderRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   orderNumber: string; scope: string; status: string
+  initialDrawingRevisionId: string; currentDrawingRevisionId: string; createdByName: string; updatedByName: string
   initialDrawingRevisionNumber: string; initialDrawingStage: string
   currentDrawingRevisionNumber: string; currentDrawingStage: string
   createdAt: string; updatedAt: string; workshops: WorkshopProgressRecord[]
@@ -289,4 +291,11 @@ export type UpdateIdentityUserRequest = {
   jobPositionCode: string
   isActive: boolean
   systemRoleCodes: string[]
+}
+
+export type RegisterProject = Pick<Project, 'id' | 'projectNumber' | 'brandNameSnapshot' | 'mallNameSnapshot' |
+  'responsibleDesignerId' | 'status' | 'openingDate' | 'shopNumber' | 'createdAt'> & {
+  responsibleDesignerName: string | null
+  approval: { approvedBy: string; approvedAt: string; drawingRevisionId: string; revisionNumber: string } | null
+  currentDrawings: { id: string; stage: string; revisionNumber: string }[]
 }

@@ -5,6 +5,8 @@ namespace ProjectNest.Application.Surveys;
 
 public interface ISurveyRepository
 {
+    Task<IReadOnlyList<string>> GetPersonnelNamesAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SurveyProjectOption>> GetProjectOptionsAsync(
         Guid userId,
         bool canManageAllProjects,
@@ -49,6 +51,7 @@ public interface ISurveyRepository
         Guid storedFileId,
         CancellationToken cancellationToken);
 
+    void Remove(SurveyWorkOrder workOrder);
     void Add(SurveyWorkOrder workOrder);
     void Add(StoredFile file);
     void Add(SurveyVisitFile file);

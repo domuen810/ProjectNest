@@ -6,5 +6,6 @@ public enum SurveyFileCategory
     MeasurementSketch,
     MallProvidedFile,
     SurveyForm,
-    Other
+    Other,
+    SurveyRequirement
 }

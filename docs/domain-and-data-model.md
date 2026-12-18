@@ -539,7 +539,7 @@ SurveyWorkOrder
 ├── Id
 ├── ProjectId
 ├── SurveyNumber
-├── SurveyType (legacy first-visit type)
+├── SurveyType (latest Visit type)
 ├── Status
 ├── StatusBeforePause?
 ├── PlannedSurveyDate?
@@ -570,7 +570,7 @@ Project 1 ───── 0..* SurveyWorkOrder
 
 `SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple historical Work Orders but at most one unfinished Work Order.
 
-Each independent measurement occasion has its own Work Order. A later Re-survey therefore requires a new Work Order after the earlier one is completed; a completed Work Order is never reopened for additional measurement. The existing Work Order `SurveyType` is retained only as current/historical persistence metadata until the implementation is reconciled. It must not be interpreted as allowing Initial Survey and Re-survey occasions to coexist as Visit types in one Work Order.
+Each new Visit sets the Work Order SurveyType to its own type. The latest Visit is determined by creation sequence, regardless of its planned date or cancellation. A completed Work Order cannot be reopened.
 
 ---
 
@@ -607,11 +607,11 @@ Planned
 InProgress
 ```
 
-Visits are sequential within their Work Order. Only one unfinished Visit may exist at a time, and the next Visit may be started only after the previous Visit is completed or cancelled.
+Visits may be planned in advance. Within a Work Order, only the first unfinished Visit in creation order may be started or confirmed.
 
 Each SurveyVisit requires a planned date and at least one survey person. Personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
 
-The retained `SurveyVisit.SurveyType` values (`InitialSurvey`, `ReMeasurement`, and `FollowUpSurvey`) are historical persistence metadata. New Visits inherit their Work Order's type. They are not user-selectable Visit types and must not be used to place a later Re-survey occasion inside an Initial Survey Work Order.
+The user selects `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey` for each Visit, including Visit 1. Previous Visits keep their selected types. Requirement files use the `SurveyRequirement` category on the relevant Visit.
 
 ---
 
@@ -655,6 +655,7 @@ MeasurementSketch
 MallProvidedFile
 SurveyForm
 Other
+SurveyRequirement
 ```
 
 ---
@@ -693,8 +694,8 @@ One Project
 → has at most one Planned, InProgress, or Paused work order
 
 Survey visits
-→ at most one visit may be Planned or InProgress at a time
-→ the current visit must be Completed or Cancelled before another visit is added
+→ multiple visits may be Planned and at most one may be InProgress
+→ earlier visits must be Completed or Cancelled before a later visit is started or confirmed
 → completing a visit does not automatically complete the SurveyWorkOrder
 → the responsible Designer submits the final report and explicitly completes the work order when no visit is Planned or InProgress
 → cancelling a work order also cancels its unfinished visits
@@ -1307,7 +1308,8 @@ SurveyFileCategory
 ├── MeasurementSketch
 ├── MallProvidedFile
 ├── SurveyForm
-└── Other
+├── Other
+└── SurveyRequirement
 
 DrawingStage
 ├── InitialDesign
@@ -1511,7 +1513,7 @@ UpdatedAt           required
 Id                          PK
 ProjectId                   FK → Projects
 SurveyNumber                required; unique within Project
-SurveyType                  required; historical first-visit type
+SurveyType                  required, updated on each new Visit
 Status                      required (Planned, InProgress, Paused, Completed, Cancelled)
 StatusBeforePause           optional; required while Paused
 Version                     required; optimistic concurrency token for work order and visit changes
@@ -1936,11 +1938,11 @@ SURVEY
 
 A Project may have multiple SurveyWorkOrders, but only one unfinished SurveyWorkOrder at a time.
 
-Each independent measurement occasion, including Re-survey, uses its own SurveyWorkOrder. A completed WorkOrder is not reopened.
+An unfinished SurveyWorkOrder can contain Visits of different types. A completed Work Order is not reopened.
 
 One SurveyWorkOrder may require multiple sequential SurveyVisits.
 
-Only one unfinished SurveyVisit may exist in a WorkOrder at a time. Completing a Visit does not complete the WorkOrder.
+A WorkOrder may have several planned SurveyVisits and at most one in progress. Completing a Visit does not complete the WorkOrder.
 
 Survey personnel may differ between visits; each visit records its own name/phone SurveyPersonnel, not Users.
 

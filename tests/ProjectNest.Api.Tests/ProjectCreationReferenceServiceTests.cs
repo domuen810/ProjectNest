@@ -19,6 +19,7 @@ public sealed class ProjectCreationReferenceServiceTests
     public async Task CreationReferenceEndpoints_RequireProjectManagementPermission()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Services.AddAntiforgery();
         builder.Services.AddDbContext<ProjectNestDbContext>(
             options => options.UseInMemoryDatabase(Guid.NewGuid().ToString()));
         builder.Services.AddScoped<IProjectCreationReferenceService, EfProjectCreationReferenceService>();

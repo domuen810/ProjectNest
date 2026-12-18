@@ -26,6 +26,8 @@ public static class DrawingWriteEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["Select a valid Project, Stage, Change Scope, and Change Reason."] });
             }
 
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT \"Id\" FROM \"Projects\" WHERE \"Id\" = {projectId} FOR UPDATE", ct);
             var project = await db.Projects.SingleOrDefaultAsync(item => item.Id == projectId, ct);
             if (project is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Project does not exist."] });
 
@@ -48,10 +50,8 @@ public static class DrawingWriteEndpoints
             }
             var fileTuples = new List<(StoredFile File, DrawingRevisionFileRole FileRole)>();
             var storageKeys = new List<string>();
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             try
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT \"Id\" FROM \"Projects\" WHERE \"Id\" = {projectId} FOR UPDATE", ct);
                 var revisions = await db.DrawingRevisions.Where(item => item.ProjectId == projectId && item.DrawingStage == stage).ToListAsync(ct);
                 var previousCurrent = revisions.SingleOrDefault(item => item.IsCurrent);
                 var numericNumbers = revisions.Select(item => int.TryParse(item.RevisionNumber, out var number) ? number : 0);
@@ -83,8 +83,9 @@ public static class DrawingWriteEndpoints
                     httpRequest.Form["affectedPagesOrAreas"]);
                 db.DrawingRevisions.Add(revision);
                 await db.SaveChangesAsync(ct);
+                var result = (await OperationalReadEndpoints.GetDrawingRows(db, projectId, ct, revision.Id)).Single();
                 await transaction.CommitAsync(ct);
-                return Results.Created($"/api/drawings/{revision.Id}", revision);
+                return Results.Created($"/api/drawings/{revision.Id}", result);
             }
             catch (ArgumentException exception)
             {

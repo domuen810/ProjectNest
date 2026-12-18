@@ -110,14 +110,11 @@ describe('StitchScreen', () => {
     expect(link?.getAttribute('target')).toBe('_top')
   })
 
-  it('links Create Work Order from the survey register to the work order preview', () => {
+  it('provides a dialog trigger rather than navigating to an empty preview', () => {
     const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
-    const link = Array.from(document.querySelectorAll('a'))
-      .find((element) => element.textContent?.includes('Create Work Order'))
-
-    expect(link?.getAttribute('href')).toBe('/surveys/work-orders/preview')
-    expect(link?.getAttribute('target')).toBe('_top')
+    expect(document.getElementById('create-survey')?.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(document.querySelector('a[href="/surveys/work-orders/preview"]')).toBeNull()
   })
 
   it('links Create Order from the production register to the creation preview', () => {

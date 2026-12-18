@@ -86,7 +86,7 @@ public sealed class SurveyWorkOrderTests
     }
 
     [Fact]
-    public void A_new_visit_requires_the_previous_visit_to_be_completed_or_cancelled()
+    public void A_planned_visit_becomes_current_after_the_previous_visit_is_completed()
     {
         var userId = Guid.NewGuid();
         var workOrder = new SurveyWorkOrder(
@@ -101,12 +101,13 @@ public sealed class SurveyWorkOrderTests
 
         var secondVisit = new SurveyVisit(workOrder.Id, new DateOnly(2026, 12, 6));
         secondVisit.SetPersonnel([new SurveyPersonnel("Second Surveyor", "555-0101")]);
-        Assert.Throws<InvalidOperationException>(() => workOrder.AddVisit(secondVisit));
+        workOrder.AddVisit(secondVisit);
+        workOrder.RequireCurrentVisit(firstVisit);
+        Assert.Throws<InvalidOperationException>(() => workOrder.RequireCurrentVisit(secondVisit));
 
         AddVisitFiles(firstVisit, userId);
         firstVisit.ConfirmWithoutResult("First visit complete", userId);
-        workOrder.AddVisit(secondVisit);
-
+        workOrder.RequireCurrentVisit(secondVisit);
         Assert.Equal(2, workOrder.Visits.Count);
     }
 
@@ -199,7 +200,7 @@ public sealed class SurveyWorkOrderTests
     }
 
     [Fact]
-    public void Visits_must_belong_to_the_work_orders_measurement_occasion()
+    public void Latest_visit_sets_order_type_without_changing_previous_visits()
     {
         var userId = Guid.NewGuid();
         var order = new SurveyWorkOrder(Guid.NewGuid(), 1, SurveyType.InitialSurvey, null, userId);
@@ -210,12 +211,17 @@ public sealed class SurveyWorkOrderTests
             return visit;
         }
 
-        Assert.Throws<ArgumentException>(() => order.AddVisit(Visit(SurveyType.ReMeasurement)));
         var first = Visit(SurveyType.InitialSurvey);
         order.AddVisit(first);
         first.Cancel();
-        var replacement = Visit(SurveyType.InitialSurvey);
-        order.AddVisit(replacement);
+        var followUp = Visit(SurveyType.FollowUpSurvey);
+        order.AddVisit(followUp);
+        Assert.Equal(SurveyType.FollowUpSurvey, order.SurveyType);
+        followUp.Cancel();
+        order.AddVisit(Visit(SurveyType.ReMeasurement));
+        Assert.Equal(SurveyType.ReMeasurement, order.SurveyType);
+        Assert.Equal(SurveyType.InitialSurvey, first.SurveyType);
+        Assert.Equal(SurveyType.FollowUpSurvey, followUp.SurveyType);
 
         var reSurvey = new SurveyWorkOrder(
             Guid.NewGuid(),

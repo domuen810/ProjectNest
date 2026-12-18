@@ -213,6 +213,29 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProjectNest.Domain.Drawings.DesignApproval", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DrawingRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ProjectId");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("DrawingRevisionId");
+
+                    b.ToTable("DesignApprovals");
+                });
+
             modelBuilder.Entity("ProjectNest.Domain.Drawings.DrawingRevision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -966,7 +989,7 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SurveyWorkOrderId")
                         .IsUnique()
-                        .HasFilter("\"Status\" IN (0, 1)");
+                        .HasFilter("\"Status\" = 1");
 
                     b.HasIndex("VisitReportFileId");
 
@@ -1298,6 +1321,27 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("MallId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Drawings.DesignApproval", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Drawings.DrawingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DrawingRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Projects.Project", null)
+                        .WithOne()
+                        .HasForeignKey("ProjectNest.Domain.Drawings.DesignApproval", "ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Drawings.DrawingRevision", b =>
