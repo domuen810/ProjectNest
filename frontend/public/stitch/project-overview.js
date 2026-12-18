@@ -123,6 +123,7 @@
       timeline.querySelector('h3').after(timelineNote);
       for (const section of [header, facts, cards, timeline]) section.style.display = '';
       status.textContent = '';
+      if (window.location.hash === '#timeline') timeline.scrollIntoView();
       try {
         const data = await get(`/api/projects/${encodeURIComponent(projectId)}/timeline`);
         showTimeline(data);

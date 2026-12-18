@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using ProjectNest.Domain.Identity;
+using ProjectNest.Domain.Contacts;
+using ProjectNest.Domain.Stores;
 using ProjectNest.Domain.Projects;
 using ProjectNest.Application.Projects;
 using ProjectNest.Infrastructure.Persistence;
@@ -24,6 +26,31 @@ public static class ProjectEndpoints
             .WithDescription("Returns all projects.")
             .Produces<List<Project>>(StatusCodes.Status200OK);
 
+        app.MapGet("/api/projects/register", async (ProjectNestDbContext db, Guid? projectId, CancellationToken ct) =>
+            await (
+                from project in db.Projects.AsNoTracking()
+                where !projectId.HasValue || project.Id == projectId.Value
+                join user in db.ProjectUsers on project.ResponsibleDesignerId equals user.Id into designers
+                from designer in designers.DefaultIfEmpty()
+                select new
+                {
+                    project.Id, project.ProjectNumber, project.StoreId, project.BrandNameSnapshot,
+                    project.MallNameSnapshot, project.ShopNumber, project.ProjectNature, project.ProjectCategory,
+                    project.CounterType, project.OpeningDate, project.Status, project.CreatedAt,
+                    project.ResponsibleDesignerId,
+                    ResponsibleDesignerName = designer == null ? null : designer.Name,
+                    Approval = (from approval in db.DesignApprovals
+                                join actor in db.ProjectUsers on approval.ApprovedByUserId equals actor.Id
+                                join revision in db.DrawingRevisions on approval.DrawingRevisionId equals revision.Id
+                                where approval.ProjectId == project.Id
+                                select new { approval.ApprovedAt, ApprovedBy = actor.Name, approval.DrawingRevisionId,
+                                    revision.RevisionNumber }).FirstOrDefault(),
+                    CurrentDrawings = db.DrawingRevisions.Where(r => r.ProjectId == project.Id && r.IsCurrent)
+                        .Select(r => new { r.Id, Stage = r.DrawingStage.ToString(), r.RevisionNumber }).ToList()
+                }).ToListAsync(ct))
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
+            .WithName("GetProjectRegister");
+
         app.MapGet("/api/projects/{id:guid}", async Task<Results<Ok<Project>, NotFound>> (
             Guid id,
             ProjectNestDbContext dbContext,
@@ -44,67 +71,197 @@ public static class ProjectEndpoints
             .Produces<Project>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
-        app.MapPost("/api/projects", async Task<Results<Created<Project>, ValidationProblem>> (
-            CreateProjectRequest request,
+        app.MapPut("/api/projects/{id:guid}", async Task<IResult> (
+            Guid id,
+            SaveProjectRequest request,
             ClaimsPrincipal principal,
             ProjectNestDbContext dbContext,
             IProjectCreationReferenceService references,
             CancellationToken cancellationToken) =>
         {
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-            var store = await dbContext.Stores
-                .FromSqlInterpolated($"SELECT * FROM \"Stores\" WHERE \"Id\" = {request.StoreId} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken);
+            var project = await ProjectForWrite(dbContext, id)
+                .Include(candidate => candidate.ResponsibleDesignerAssignmentHistory)
+                .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+            if (project is null)
+            {
+                return TypedResults.NotFound();
+            }
 
+            if (request.UpdatedAt != project.UpdatedAt)
+            {
+                return Results.Conflict(new { message = "This Project has changed. Reload it before saving." });
+            }
+            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var updatedByUserId) ||
+                !await dbContext.ProjectUsers.AnyAsync(user => user.Id == updatedByUserId, cancellationToken))
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["updatedByUserId"] = ["The authenticated user does not exist in the Project workspace."]
+                });
+            }
+
+            var designerChanged = request.ResponsibleDesignerId != project.ResponsibleDesignerId;
+            if (designerChanged && request.ResponsibleDesignerId is null)
+            {
+                return CreateValidationProblem("responsibleDesignerId", "A Designer assignment cannot be cleared.");
+            }
+            if (designerChanged && request.ResponsibleDesignerId is Guid designerId &&
+                !await references.IsEligibleDesignerAsync(designerId, cancellationToken))
+            {
+                return CreateValidationProblem("responsibleDesignerId", "Select an active user with the Designer job position.");
+            }
+            if (project.MeasuredArea != request.MeasuredArea && string.IsNullOrWhiteSpace(request.MeasuredAreaChangeReason))
+            {
+                return CreateValidationProblem("measuredAreaChangeReason", "Enter a reason for the measured area change.");
+            }
+
+            var destination = await LoadStoreAsync(dbContext, request.StoreId, cancellationToken);
+            var changingStore = project.StoreId != request.StoreId;
+            if (destination is null || !destination.Matches(request) || (changingStore && !destination.IsEligible))
+            {
+                return CreateValidationProblem("storeId", StoreError);
+            }
+            var store = destination.Store;
+            var previousStore = changingStore
+                ? await dbContext.Stores.AsNoTracking().SingleAsync(x => x.Id == project.StoreId, cancellationToken)
+                : store;
+            var brandChanged = previousStore.BrandId != store.BrandId ||
+                (project.BrandContactName, project.BrandContactPosition, project.BrandContactPhone, project.BrandContactEmail) !=
+                (request.BrandContactName, request.BrandContactPosition, request.BrandContactPhone, request.BrandContactEmail);
+            var mallChanged = previousStore.MallId != store.MallId ||
+                (project.MallContactName, project.MallContactPosition, project.MallContactPhone, project.MallContactEmail) !=
+                (request.MallContactName, request.MallContactPosition, request.MallContactPhone, request.MallContactEmail);
+
+            try
+            {
+                project.UpdateClassification(request.ProjectNature, request.ProjectCategory, request.CounterType,
+                    request.HasIntegratedBeautyRoom, request.RequiresTemporaryCounter, request.TemporaryCounterNotes, updatedByUserId);
+                project.UpdateExistingCounter(request.HasExistingCounter, request.ExistingCounterLocationRelation,
+                    request.RequiresExistingCounterRemoval, request.ExistingCounterRemovalReason, updatedByUserId);
+                project.UpdatePaymentShares(request.BrandPaymentPercentage, request.MallPaymentPercentage, updatedByUserId);
+                project.ChangeOpeningDate(request.OpeningDate, updatedByUserId);
+                if (changingStore)
+                {
+                    project.ChangeStore(store.Id, destination.BrandName, destination.MallName, store.ShopNumber, updatedByUserId);
+                }
+                project.UpdateFloor(request.Floor, updatedByUserId);
+                project.UpdateInitialArea(request.InitialArea, updatedByUserId);
+                project.ChangeMeasuredArea(request.MeasuredArea, updatedByUserId, request.MeasuredAreaChangeReason ?? "");
+                project.UpdateInitialRequirements(request.InitialRequirements, updatedByUserId);
+                project.UpdateBrandContact(request.BrandContactName, request.BrandContactPosition,
+                    request.BrandContactPhone, request.BrandContactEmail, updatedByUserId);
+                project.UpdateMallContact(request.MallContactName, request.MallContactPosition,
+                    request.MallContactPhone, request.MallContactEmail, updatedByUserId);
+                if (designerChanged && request.ResponsibleDesignerId is Guid newDesigner)
+                {
+                    project.AssignResponsibleDesigner(newDesigner, updatedByUserId);
+                    dbContext.ProjectAssignments.Add(project.ResponsibleDesignerAssignmentHistory.Last());
+                }
+            }
+            catch (ArgumentException exception)
+            {
+                return CreateValidationProblem(exception.ParamName ?? "request", exception.Message);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Results.Conflict(new { message = exception.Message });
+            }
+
+            await AddFirstContactsAsync(dbContext, store, project, brandChanged, mallChanged, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(project);
+        })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
+            .WithName("UpdateProject")
+            .WithSummary("Update an existing project")
+            .Produces<Project>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem();
+
+        app.MapDelete("/api/projects/{id:guid}", async Task<IResult> (
+            Guid id,
+            ProjectNestDbContext dbContext,
+            CancellationToken cancellationToken) =>
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var project = await ProjectForWrite(dbContext, id)
+                .Include(candidate => candidate.StatusHistory)
+                .Include(candidate => candidate.ResponsibleDesignerAssignmentHistory)
+                .Include(candidate => candidate.OpeningDateHistory)
+                .Include(candidate => candidate.MeasuredAreaHistory)
+                .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var hasHistory = project.StatusHistory.Count > 0 ||
+                project.ResponsibleDesignerAssignmentHistory.Any(assignment =>
+                    assignment.EndedAt.HasValue || assignment.AssignedAt != project.CreatedAt) ||
+                project.OpeningDateHistory.Count > 0 ||
+                project.MeasuredAreaHistory.Count > 0;
+            var hasOperationalRecords =
+                await dbContext.SurveyWorkOrders.AnyAsync(order => order.ProjectId == id, cancellationToken) ||
+                await dbContext.DrawingRevisions.AnyAsync(revision => revision.ProjectId == id, cancellationToken) ||
+                await dbContext.ProductionOrders.AnyAsync(order => order.ProjectId == id, cancellationToken);
+
+            if (hasHistory || hasOperationalRecords)
+            {
+                return Results.Conflict(new
+                {
+                    message = "Projects with history or operational records cannot be deleted."
+                });
+            }
+
+            // A Designer selected during creation produces an initial assignment even on a brand-new Project.
+            dbContext.ProjectAssignments.RemoveRange(project.ResponsibleDesignerAssignmentHistory);
+            dbContext.Projects.Remove(project);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
+                { SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation })
+            {
+                return Results.Conflict(new
+                {
+                    message = "This Project has related records and cannot be deleted."
+                });
+            }
+
+            return Results.NoContent();
+        })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
+            .WithName("DeleteProject")
+            .WithSummary("Delete a project without history or operational records")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict);
+
+        app.MapPost("/api/projects", async Task<Results<Created<Project>, ValidationProblem>> (
+            SaveProjectRequest request,
+            ClaimsPrincipal principal,
+            ProjectNestDbContext dbContext,
+            IProjectCreationReferenceService references,
+            IProjectNumberSequence sequence,
+            CancellationToken cancellationToken) =>
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var destination = await LoadStoreAsync(dbContext, request.StoreId, cancellationToken);
+            if (destination is null || !destination.Matches(request) || !destination.IsEligible)
+            {
+                return CreateValidationProblem("storeId", StoreError);
+            }
+            var store = destination.Store;
             var validationErrors = new Dictionary<string, string[]>();
-            if (store is null)
-            {
-                validationErrors["storeId"] = ["Store does not exist."];
-            }
-            else if (string.IsNullOrWhiteSpace(store.StoreCode) ||
-                     string.IsNullOrWhiteSpace(store.UnitNumber) ||
-                     store.StoreType is null)
-            {
-                validationErrors["storeId"] = ["Complete Store Code, Unit Number, and Store Type before creating a Project for this Store."];
-            }
-            else if (!await dbContext.Brands.AnyAsync(
-                         brand => brand.Id == store.BrandId && brand.IsActive,
-                         cancellationToken))
-            {
-                validationErrors["storeId"] = ["A Project can only be created using a Store associated with an Active Brand."];
-            }
-            else if (!await references.IsActiveMallAsync(store.MallId, cancellationToken))
-            {
-                validationErrors["storeId"] = ["A Project can only be created using a Store associated with an Active Mall."];
-            }
-
-            if (validationErrors.Count > 0)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return TypedResults.ValidationProblem(validationErrors);
-            }
-
-            var prefix = $"{store!.StoreCode}-";
-            var existingNumbers = await dbContext.Projects.AsNoTracking()
-                .Where(project => project.StoreId == store.Id && project.ProjectNumber.StartsWith(prefix))
-                .Select(project => project.ProjectNumber)
-                .ToListAsync(cancellationToken);
-            var lastSequence = existingNumbers
-                .Select(number => number[prefix.Length..])
-                .Where(suffix => int.TryParse(suffix, out _))
-                .Select(int.Parse)
-                .DefaultIfEmpty(0)
-                .Max();
-            var generatedProjectNumber = $"{prefix}{lastSequence + 1:D3}";
-            var brandNameSnapshot = await dbContext.Brands.AsNoTracking()
-                .Where(brand => brand.Id == store.BrandId)
-                .Select(brand => brand.Name)
-                .SingleAsync(cancellationToken);
-            var mallNameSnapshot = await dbContext.Malls.AsNoTracking()
-                .Where(mall => mall.Id == store.MallId)
-                .Select(mall => mall.Name)
-                .SingleAsync(cancellationToken);
-
+            var createdAt = DateTime.UtcNow;
+            var year = ProjectNumbering.CreationYear(createdAt);
+            var number = await sequence.NextAsync(store.BrandId, store.MallId, year, cancellationToken);
+            var generatedProjectNumber = ProjectNumbering.Format(destination.BrandCode, destination.MallCode, year, number);
             Project project;
             try
             {
@@ -114,8 +271,8 @@ public static class ProjectEndpoints
                     request.ProjectNature,
                     request.ProjectCategory,
                     request.OpeningDate,
-                    brandNameSnapshot,
-                    mallNameSnapshot,
+                    destination.BrandName,
+                    destination.MallName,
                     Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!),
                     request.BrandPaymentPercentage,
                     request.MallPaymentPercentage,
@@ -132,7 +289,7 @@ public static class ProjectEndpoints
                     request.InitialArea,
                     request.MeasuredArea,
                     request.Floor,
-                    request.ShopNumber,
+                    store.ShopNumber,
                     request.InitialRequirements,
                     request.ResponsibleDesignerId,
                     request.BrandContactName,
@@ -140,7 +297,7 @@ public static class ProjectEndpoints
                     request.BrandContactPhone,
                     request.BrandContactEmail,
                     request.MallContactPosition,
-                    request.MallContactEmail);
+                    request.MallContactEmail, createdAt);
             }
             catch (ArgumentException exception)
             {
@@ -169,6 +326,7 @@ public static class ProjectEndpoints
                 return TypedResults.ValidationProblem(validationErrors);
             }
 
+            await AddFirstContactsAsync(dbContext, store, project, true, true, cancellationToken);
             dbContext.Projects.Add(project);
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -183,6 +341,54 @@ public static class ProjectEndpoints
             .ProducesValidationProblem();
     }
 
+    private const string StoreError = "Select a matching Pre-Opening or Open Store with a Shop Number, Store Type, active Brand and active Mall.";
+
+    private sealed record ProjectStore(Store Store, string BrandName, string MallName, string BrandCode, string MallCode, bool Active)
+    {
+        public bool Matches(SaveProjectRequest request) =>
+            Store.BrandId == request.BrandId && Store.MallId == request.MallId;
+        public bool IsEligible => Active && Store.Status != StoreStatus.Closed && !string.IsNullOrWhiteSpace(Store.StoreCode) &&
+            !string.IsNullOrWhiteSpace(Store.ShopNumber) && Store.StoreType.HasValue;
+    }
+
+    private static Task<ProjectStore?> LoadStoreAsync(ProjectNestDbContext db, Guid id, CancellationToken ct) =>
+        (from store in db.Stores.FromSqlInterpolated($"SELECT * FROM \"Stores\" WHERE \"Id\" = {id} FOR UPDATE")
+         join brand in db.Brands on store.BrandId equals brand.Id
+         join mall in db.Malls on store.MallId equals mall.Id
+         select new ProjectStore(store, brand.Name, mall.Name, brand.Code, mall.Code, brand.IsActive && mall.IsActive))
+        .SingleOrDefaultAsync(ct);
+
+    private static async Task AddFirstContactsAsync(ProjectNestDbContext db, Store store, Project project,
+        bool brandChanged, bool mallChanged, CancellationToken ct)
+    {
+        // Serialize the first-contact check across different stores sharing the same owner.
+        if (brandChanged && project.BrandContactName is { } brandName)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Brands\" WHERE \"Id\" = {store.BrandId} FOR NO KEY UPDATE", ct);
+            if (!await db.SavedContacts.AnyAsync(c => c.BrandId == store.BrandId && c.IsActive, ct))
+            {
+                db.SavedContacts.Add(new SavedContact(store.BrandId, null, brandName,
+                    project.BrandContactPosition, project.BrandContactPhone, project.BrandContactEmail));
+            }
+        }
+        if (mallChanged && project.MallContactName is { } mallName)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Malls\" WHERE \"Id\" = {store.MallId} FOR NO KEY UPDATE", ct);
+            if (!await db.SavedContacts.AnyAsync(c => c.MallId == store.MallId && c.IsActive, ct))
+            {
+                db.SavedContacts.Add(new SavedContact(null, store.MallId, mallName,
+                    project.MallContactPosition, project.MallContactPhone, project.MallContactEmail));
+            }
+        }
+    }
+
+    private static IQueryable<Project> ProjectForWrite(ProjectNestDbContext dbContext, Guid id) =>
+        dbContext.Projects
+            .FromSqlInterpolated($"SELECT * FROM \"Projects\" WHERE \"Id\" = {id} FOR UPDATE")
+            .AsSplitQuery();
+
     private static ValidationProblem CreateValidationProblem(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]>
         {
@@ -190,8 +396,10 @@ public static class ProjectEndpoints
         });
 }
 
-/// <summary>Request data for creating a Project.</summary>
-public sealed record CreateProjectRequest(
+/// <summary>Project form fields. Updates also carry the original timestamp and any measured area change reason.</summary>
+public sealed record SaveProjectRequest(
+    Guid BrandId,
+    Guid MallId,
     Guid StoreId,
     ProjectNature ProjectNature,
     ProjectCategory ProjectCategory,
@@ -211,7 +419,6 @@ public sealed record CreateProjectRequest(
     decimal? InitialArea = null,
     decimal? MeasuredArea = null,
     string? Floor = null,
-    string? ShopNumber = null,
     string? InitialRequirements = null,
     Guid? ResponsibleDesignerId = null,
     string? BrandContactName = null,
@@ -219,4 +426,6 @@ public sealed record CreateProjectRequest(
     string? BrandContactPhone = null,
     string? BrandContactEmail = null,
     string? MallContactPosition = null,
-    string? MallContactEmail = null);
+    string? MallContactEmail = null,
+    DateTime? UpdatedAt = null,
+    string? MeasuredAreaChangeReason = null);

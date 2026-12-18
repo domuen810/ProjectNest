@@ -1,6 +1,11 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { bindSurveyRegister } from './surveyRegister'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import StitchScreen from '../../components/StitchScreen'
+import SurveyPreview from './SurveyPreview'
 import SurveyWorkspacePage from './SurveyWorkspacePage'
 import type { SurveyWorkspace, SurveyWorkspaceRecord } from '../../types'
 import { formatDateTime } from '../../lib/format'
@@ -9,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchSurveyWorkspace: vi.fn(),
   createSurveyWorkOrder: vi.fn(),
   updateSurveyWorkOrder: vi.fn(),
+  deleteSurveyWorkOrder: vi.fn(),
   createSurveyVisit: vi.fn(),
   updateSurveyVisit: vi.fn(),
   confirmSurveyVisit: vi.fn(),
@@ -147,6 +153,443 @@ describe('SurveyWorkspacePage', () => {
     vi.clearAllMocks()
   })
 
+  function loadSurveyFrame(title: string, name: string) {
+    const frame = screen.getByTitle(title) as HTMLIFrameElement
+    const doc = frame.contentDocument!
+    const html = readFileSync(`public/stitch/screens/${name}.html`, 'utf8')
+    doc.open()
+    doc.write(html.slice(html.indexOf('<body'), html.indexOf('<script src="../preview-notice.js">')) + '</body>')
+    doc.close()
+    const proto = Object.getPrototypeOf(doc.createElement('dialog'))
+    proto.showModal = function () { this.open = true }
+    proto.close = function () { this.open = false }
+    Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() } })
+    fireEvent.load(frame)
+    return doc
+  }
+
+  it('keeps the project scope when clearing survey filters and switching tabs', async () => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace, workOrders: [createdRecord, { ...createdRecord, projectId: 'project-2' }],
+    })
+    render(<MemoryRouter initialEntries={['/surveys?projectId=project-1']}>
+      <Routes>
+        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Project register" />} />
+        <Route path="/projects/:projectId" element={<StitchScreen screen="05-project-overview" title="Project" />} />
+      </Routes>
+    </MemoryRouter>)
+    const doc = loadSurveyFrame('Project register', '06-surveys-register')
+    await waitFor(() => expect(doc.querySelector('h1')?.textContent).toContain('PRJ-001'))
+    expect(mocks.fetchSurveyWorkspace).toHaveBeenCalledWith({ projectId: 'project-1' })
+    doc.getElementById('clear-all-filters')!.click()
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(doc.querySelector('#project-sections [aria-current]')?.textContent).toBe('Surveys')
+    fireEvent.click(doc.querySelector('#project-sections a')!)
+    const overview = loadSurveyFrame('Project', '05-project-overview')
+    expect(overview.querySelector('#project-sections [aria-current]')?.textContent).toBe('Overview')
+    for (const section of ['Surveys', 'Drawings', 'Production']) {
+      const href = section === 'Surveys'
+        ? '/surveys/work-orders/preview?projectId=project-1'
+        : '/' + section.toLowerCase() + '?projectId=project-1'
+      expect(overview.querySelector(`[data-section="${section}"]`)?.getAttribute('href')).toBe(href)
+      expect(overview.querySelector(`#project-sections a[href="${href}"]`)?.textContent).toBe(section)
+    }
+  })
+
+  it.each([
+    ['Planned', 'work-order-1'],
+    ['Completed', 'work-order-2'],
+  ])('opens the current or latest survey from the project tab when the first order is %s', async (status, expected) => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace,
+      workOrders: [
+        { ...createdRecord, projectId: 'project-2' },
+        { ...createdRecord, workOrder: { ...createdRecord.workOrder, status } },
+        { ...createdRecord, workOrder: { ...createdRecord.workOrder, id: 'work-order-2', surveyNumber: 2, status: 'Completed' } },
+      ],
+    })
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?projectId=project-1']}>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} /></Routes>
+    </MemoryRouter>)
+    const tabs = await screen.findByRole('navigation', { name: 'Project sections' })
+    expect(within(tabs).getByText('Surveys').getAttribute('href'))
+      .toBe('/surveys/work-orders/preview?workOrderId=' + expected)
+    expect(mocks.fetchSurveyWorkspace).toHaveBeenCalledWith({ projectId: 'project-1' }, expect.anything())
+  })
+
+  it('offers the project register for creation when no survey exists', async () => {
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?projectId=project-1']}>
+      <Routes>
+        <Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
+        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Empty register" />} />
+      </Routes>
+    </MemoryRouter>)
+    expect((await screen.findByTitle('Empty register')).getAttribute('src'))
+      .toBe('/stitch/screens/06-surveys-register.html?projectId=project-1')
+  })
+
+  it('creates from the register dialog and retries only failed uploads before opening the saved preview', async () => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, personnelNames: ['Alex Surveyor'] })
+    render(<MemoryRouter initialEntries={['/surveys']}>
+      <Routes>
+        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Survey register" />} />
+        <Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
+      </Routes>
+    </MemoryRouter>)
+    const doc = loadSurveyFrame('Survey register', '06-surveys-register')
+    const ui = within(doc.body)
+    await waitFor(() => expect((doc.getElementById('create-survey') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(doc.getElementById('create-survey')!)
+    const editor = within(await ui.findByRole('dialog', { name: 'Create Survey Work Order' }))
+    fireEvent.change(editor.getByLabelText('Project *'), { target: { value: 'project-1' } })
+    expect(editor.getByText('Harbour City, 100 Example Road')).toBeTruthy()
+    fireEvent.change(editor.getByLabelText('Survey Requirements'), { target: { value: 'Check ceiling' } })
+    fireEvent.change(editor.getByLabelText('Visit Type *'), { target: { value: 'FollowUpSurvey' } })
+    fireEvent.change(editor.getByLabelText('Planned Date *'), { target: { value: '2026-12-10' } })
+    fireEvent.change(editor.getByLabelText('Survey Personnel *'), { target: { value: '0' } })
+    expect((editor.getByLabelText('Person 1 name') as HTMLInputElement).value).toBe('Alex Surveyor')
+    fireEvent.change(editor.getByLabelText('Person 1 phone'), { target: { value: '555-0110' } })
+    const files = [new File(['abc'], 'brief.pdf'), new File(['abc'], 'floor.pdf')]
+    fireEvent.change(editor.getByLabelText('Upload files or drag and drop'), { target: { files } })
+    mocks.uploadSurveyFile.mockResolvedValueOnce(createdRecord).mockRejectedValueOnce(new Error('Upload interrupted')).mockResolvedValueOnce(createdRecord)
+    fireEvent.click(editor.getByRole('button', { name: 'Create Work Order' }))
+    await editor.findByText(/Upload interrupted/)
+    expect(mocks.createSurveyWorkOrder).toHaveBeenCalledWith({
+      projectId: 'project-1', surveyType: 'FollowUpSurvey', notes: 'Check ceiling', plannedSurveyDate: null,
+      firstVisitPlannedDate: '2026-12-10', firstVisitPersonnel: [{ name: 'Alex Surveyor', phone: '555-0110' }],
+    })
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
+    fireEvent.click(editor.getByRole('button', { name: 'Retry upload' }))
+    expect(await screen.findByText('Survey Work Order: SWO-001')).toBeTruthy()
+    expect(mocks.createSurveyWorkOrder).toHaveBeenCalledTimes(1)
+    expect(mocks.uploadSurveyFile).toHaveBeenCalledTimes(3)
+    expect(mocks.uploadSurveyFile).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/files/SurveyRequirement', files[1])
+  })
+
+  it('edits requirements in preview and derives the work order type from the new visit', async () => {
+    const first = createdRecord.workOrder.visits[0]
+    const order = { ...createdRecord.workOrder, visits: [first] }
+    const record = { ...createdRecord, workOrder: order }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
+    mocks.updateSurveyWorkOrder.mockResolvedValue({ ...record, workOrder: { ...order, notes: 'New brief' } })
+    mocks.createSurveyVisit.mockResolvedValue({ ...record, workOrder: { ...order, visits: [
+      first, { ...first, status: 'Planned', id: 'visit-2', surveyType: 'ReMeasurement' },
+    ] } })
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1&edit=1']}>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="Survey preview" />} /></Routes>
+    </MemoryRouter>)
+    const doc = loadSurveyFrame('Survey preview', '07-survey-detail')
+    const ui = within(doc.body)
+    const requirements = await ui.findByLabelText('Survey Requirements')
+    fireEvent.change(requirements, { target: { value: 'New brief' } })
+    fireEvent.click(ui.getByRole('button', { name: 'Save' }))
+    expect(await ui.findByText('New brief')).toBeTruthy()
+    expect(mocks.updateSurveyWorkOrder).toHaveBeenCalledWith(order.id, { notes: 'New brief', plannedSurveyDate: null })
+    expect(ui.queryByText(/Return to Surveys Register|Open Project →/)).toBeNull()
+    const addVisit = ui.getByRole('button', { name: '+ Create Visit' })
+    expect(addVisit.className).toContain('hover:bg-[#dc2626]')
+    fireEvent.click(addVisit)
+    expect(ui.queryByLabelText('Project *')).toBeNull()
+    expect(ui.queryByLabelText('Search projects')).toBeNull()
+    fireEvent.change(ui.getByLabelText('Visit Type *'), { target: { value: 'ReMeasurement' } })
+    fireEvent.change(ui.getByLabelText('Planned Date *'), { target: { value: '2026-12-08' } })
+    fireEvent.change(ui.getByLabelText('Survey Personnel *'), { target: { value: '0' } })
+    fireEvent.click(ui.getByRole('button', { name: 'Create Visit' }))
+    expect(await ui.findByText('Type: Re-measurement')).toBeTruthy()
+    expect(mocks.createSurveyVisit).toHaveBeenCalledWith(order.id, 'ReMeasurement', '2026-12-08', first.personnel)
+    expect(ui.getByText('Visit 1 — Initial Survey')).toBeTruthy()
+    expect(ui.getByText('Visit 2 Detail — Planned')).toBeTruthy()
+    expect(ui.queryByText(/Findings|No Result Reason/)).toBeNull()
+    const secondVisit = { ...first, status: 'Planned', id: 'visit-2', surveyType: 'ReMeasurement', notes: 'Check fitting' }
+    mocks.updateSurveyVisit.mockResolvedValueOnce({
+      ...record, workOrder: { ...order, visits: [first, secondVisit] },
+    })
+    fireEvent.change(ui.getByLabelText('Notes'), { target: { value: 'Check fitting' } })
+    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
+    await waitFor(() => expect(ui.queryByRole('button', { name: 'Save Notes' })).toBeNull())
+    expect(mocks.updateSurveyVisit).toHaveBeenCalledWith(order.id, 'visit-2', {
+      plannedDate: first.plannedDate, actualVisitDate: null, personnel: first.personnel, findings: null, notes: 'Check fitting',
+    })
+    expect((ui.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Check fitting')
+    expect((ui.getByRole('button', { name: '+ Create Visit' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
+    expect((ui.getByRole('button', { name: 'Start Visit' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((ui.getByRole('button', { name: 'Confirm Visit' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(ui.getByText('Visit 1 — Initial Survey'))
+    expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
+    fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
+    expect((ui.getByRole('button', { name: 'Start Visit' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((ui.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  function renderVisitPreview() {
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1']}>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="Survey preview" />} /></Routes>
+    </MemoryRouter>)
+    return within(loadSurveyFrame('Survey preview', '07-survey-detail').body)
+  }
+
+  it('shows visit and mall details, expands on hover and confirms each action before changing the visit', async () => {
+    const visit = { ...createdRecord.workOrder.visits[0], actualVisitDate: '2026-12-11' }
+    const record = { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } }
+    const withStatus = (status: string) => ({ ...record, workOrder: { ...record.workOrder, visits: [{ ...visit, status }] } })
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
+    mocks.transitionSurvey.mockResolvedValueOnce(withStatus('InProgress')).mockResolvedValueOnce(withStatus('Cancelled'))
+    const ui = renderVisitPreview()
+    const actions = await ui.findByRole('button', { name: 'Actions' })
+    expect(ui.getByText('2026-12-10')).toBeTruthy()
+    expect(ui.getByText('2026-12-11')).toBeTruthy()
+    expect(ui.getByText('Alex Surveyor — 555-0110')).toBeTruthy()
+    expect(ui.getByText('100 Example Road, Harbour City')).toBeTruthy()
+    expect(ui.getByText('Morgan Mall · Leasing Manager 555-0199 morgan@example.test')).toBeTruthy()
+    expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
+    fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
+    expect(ui.getByRole('group', { name: 'Visit actions' }).querySelectorAll('button')).toHaveLength(4)
+    fireEvent.pointerLeave(actions, { pointerType: 'mouse' })
+    expect(actions.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(actions)
+    fireEvent.keyDown(actions, { key: 'Escape' })
+    expect(actions.getAttribute('aria-expanded')).toBe('false')
+
+    function choose(name: string) {
+      fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
+      fireEvent.click(ui.getByRole('button', { name: name + ' Visit' }))
+      return within(ui.getByRole('dialog', { name: name + ' Visit 1?' }))
+    }
+    for (const name of ['Start', 'Edit', 'Cancel', 'Confirm']) {
+      const dialog = choose(name)
+      fireEvent.click(dialog.getByRole('button', { name: 'Back' }))
+      expect(ui.queryByRole('dialog')).toBeNull()
+    }
+    expect(mocks.transitionSurvey).not.toHaveBeenCalled()
+    expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
+    expect(mocks.updateSurveyVisit).not.toHaveBeenCalled()
+
+    fireEvent.click(choose('Start').getByRole('button', { name: 'Confirm' }))
+    expect(await ui.findByText('Visit 1 Detail — In Progress')).toBeTruthy()
+    expect(mocks.transitionSurvey).toHaveBeenCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/start')
+    fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
+    const started = ui.getByRole<HTMLButtonElement>('button', { name: 'Start Visit' })
+    expect(started.disabled).toBe(true)
+    expect(started.className).toContain('disabled:text-gray-400')
+    fireEvent.click(choose('Edit').getByRole('button', { name: 'Confirm' }))
+    const editor = within(ui.getByRole('dialog', { name: 'Edit Visit' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(choose('Cancel').getByRole('button', { name: 'Confirm' }))
+    expect(await ui.findByText('Visit 1 Detail — Cancelled')).toBeTruthy()
+    expect(mocks.transitionSurvey).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/cancel')
+    expect(ui.queryByRole('button', { name: 'Actions' })).toBeNull()
+  })
+
+  it('keeps confirmation disabled for a user without designer permission', async () => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
+    const ui = renderVisitPreview()
+    fireEvent.click(await ui.findByRole('button', { name: 'Actions' }))
+    const confirm = ui.getByRole<HTMLButtonElement>('button', { name: 'Confirm Visit' })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.click(confirm)
+    expect(ui.queryByRole('dialog')).toBeNull()
+  })
+
+  it('confirms measurement results only after choosing that option in the dialog', async () => {
+    const visit = { ...createdRecord.workOrder.visits[0], actualVisitDate: '2026-12-10' }
+    const record = { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
+    mocks.confirmSurveyVisit.mockResolvedValueOnce({
+      ...record, workOrder: { ...record.workOrder, visits: [{ ...visit, status: 'Completed' }] },
+    })
+    const ui = renderVisitPreview()
+    fireEvent.click(await ui.findByRole('button', { name: 'Actions' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Confirm Visit' }))
+    const dialog = within(ui.getByRole('dialog', { name: 'Confirm Visit 1?' }))
+    expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Confirm without results' }).disabled).toBe(true)
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm with results' }))
+    expect(await ui.findByText('Visit 1 Detail — Completed')).toBeTruthy()
+    expect(mocks.confirmSurveyVisit).toHaveBeenCalledWith(record.workOrder.id, visit.id, {
+      hasMeasurementResult: true, noResultReason: null,
+    })
+  })
+
+  it('keeps existing findings and uses saved Notes for confirmation without results', async () => {
+    const visit = { ...createdRecord.workOrder.visits[0], findings: 'Previous observation' }
+    const record = { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } }
+    const saved = { ...record, workOrder: { ...record.workOrder, visits: [{ ...visit, notes: 'No access' }] } }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
+    mocks.updateSurveyVisit.mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce(saved)
+    mocks.confirmSurveyVisit.mockResolvedValueOnce({
+      ...saved, workOrder: { ...saved.workOrder, visits: [{ ...saved.workOrder.visits[0], status: 'Completed' }] },
+    })
+    const ui = renderVisitPreview()
+    const notes = await ui.findByLabelText<HTMLTextAreaElement>('Notes')
+    fireEvent.change(notes, { target: { value: 'No access' } })
+    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
+    expect(await ui.findByText('Save failed')).toBeTruthy()
+    expect(notes.value).toBe('No access')
+    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
+    await waitFor(() => expect(ui.queryByRole('button', { name: 'Save Notes' })).toBeNull())
+    expect(mocks.updateSurveyVisit).toHaveBeenLastCalledWith(record.workOrder.id, visit.id,
+      expect.objectContaining({ findings: visit.findings, notes: 'No access' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Confirm Visit' }))
+    expect(ui.getByRole('dialog', { name: 'Confirm Visit 1?' })).toBeTruthy()
+    expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
+    expect(ui.getByRole<HTMLButtonElement>('button', { name: 'Confirm with results' }).disabled).toBe(true)
+    fireEvent.click(ui.getByRole('button', { name: 'Confirm without results' }))
+    expect(await ui.findByText('Visit 1 Detail — Completed')).toBeTruthy()
+    expect(mocks.confirmSurveyVisit).toHaveBeenCalledWith(record.workOrder.id, visit.id, {
+      hasMeasurementResult: false, noResultReason: 'No access',
+    })
+    expect(notes.readOnly).toBe(true)
+  })
+
+  it('loads and filters real work orders inside the original register template', async () => {
+    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace,
+      workOrders: Array.from({ length: 6 }, (_, index) => ({
+        ...createdRecord,
+        workOrder: { ...createdRecord.workOrder, id: String(index), surveyNumber: index + 1 },
+      })),
+    })
+    await bindSurveyRegister(doc, null)
+    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys (6)')
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(5)
+    expect(doc.querySelector('tbody')?.textContent).toContain('Alex Surveyor')
+    doc.querySelector<HTMLButtonElement>('#survey-pagination button:last-child')!.click()
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-006')
+    const filters = doc.getElementById('survey-filters')!
+    expect(filters.hidden).toBe(true)
+    doc.getElementById('toggle-advanced-filters')!.click()
+    expect(filters.hidden).toBe(false)
+    const brand = filters.querySelector<HTMLSelectElement>('[name=brand]')!
+    brand.value = 'Brand One'
+    brand.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(5)
+    const search = doc.querySelector<HTMLInputElement>('input[type=search]')!
+    search.value = 'swo-002'
+    search.dispatchEvent(new Event('input'))
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-002')
+  })
+
+  it('shows Active filters and Clear all on expansion, even before selection and after clearing', async () => {
+    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    await bindSurveyRegister(doc, null)
+    const toggle = doc.getElementById('toggle-advanced-filters')!
+    const row = doc.getElementById('active-chips-row')!
+    const clear = doc.getElementById('clear-all-filters')!
+    expect(row.hidden).toBe(true)
+    toggle.click()
+    expect(row.hidden).toBe(false)
+    expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Clear all$/)
+    const status = doc.querySelector<HTMLSelectElement>('#filter-status')!
+    status.value = 'Planned'
+    status.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Status: Planned ×\s*Clear all$/)
+    clear.click()
+    expect(status.value).toBe('')
+    expect(row.hidden).toBe(false)
+    expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Clear all$/)
+    toggle.click()
+    expect(row.hidden).toBe(true)
+  })
+
+  it('matches a single planned date and keeps removable filters visible when collapsed', async () => {
+    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace,
+      workOrders: ['2026-12-09', '2026-12-10', '2026-12-11'].map((plannedSurveyDate, index) => ({
+        ...createdRecord,
+        workOrder: { ...createdRecord.workOrder, id: String(index), surveyNumber: index + 1,
+          visits: [{ ...createdRecord.workOrder.visits[0], plannedDate: plannedSurveyDate }] },
+      })),
+    })
+    await bindSurveyRegister(doc, null)
+    const project = doc.querySelector<HTMLSelectElement>('#filter-projectId')!
+    project.value = 'project-1'
+    project.dispatchEvent(new Event('change', { bubbles: true }))
+    const chips = doc.getElementById('active-chips-row')!
+    expect(chips.textContent).toContain('Project No.: PRJ-001')
+    const dates = doc.querySelectorAll<HTMLInputElement>('#survey-filters input[type=date]')
+    expect(dates).toHaveLength(1)
+    const toggle = doc.getElementById('toggle-advanced-filters')!
+    toggle.click()
+    dates[0].value = '2026-12-10'
+    dates[0].dispatchEvent(new Event('change', { bubbles: true }))
+    toggle.click()
+    expect(chips.hidden).toBe(false)
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-002')
+    const dateChip = Array.from(chips.querySelectorAll('button'))
+      .find(button => button.textContent.includes('Planned Date: 2026-12-10'))
+    dateChip!.click()
+    expect(dates[0].value).toBe('')
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(3)
+    const search = doc.querySelector<HTMLInputElement>('main input[type=search]')!
+    search.value = 'SWO-003'
+    search.dispatchEvent(new Event('input'))
+    expect(chips.querySelectorAll('.filter-chip')).toHaveLength(2)
+    doc.getElementById('clear-all-filters')!.click()
+    expect(chips.hidden).toBe(true)
+    expect(search.value).toBe('')
+    expect(doc.querySelector<HTMLSelectElement>('#filter-projectId')!.value).toBe('')
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(3)
+  })
+
+  it('offers all filters, links to the saved preview and deletes only after confirmation', async () => {
+    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const dialog = doc.querySelector('dialog')!
+    dialog.showModal = () => { dialog.open = true }
+    dialog.close = () => { dialog.open = false }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
+    await bindSurveyRegister(doc, null)
+    const choices = (name: string) => Array.from(doc.querySelectorAll(`#filter-${name} option`), option => option.textContent)
+    expect(choices('status')).toEqual(['All Statuses', 'Planned', 'In Progress', 'Paused', 'Completed', 'Cancelled'])
+    expect(choices('visitStatus')).toContain('Cancelled')
+    expect(choices('visitType')).toContain('Follow-up Survey')
+    expect(choices('report')).toContain('Ready')
+    expect(choices('projectId')).toContain('PRJ-003')
+    expect(choices('brand')).toContain('Brand Three')
+    expect(choices('mall')).toContain('Mall Three')
+    expect(doc.body.textContent).not.toContain('Service-Error State')
+    expect(doc.body.textContent).not.toContain('Empty / No-Match State')
+
+    const orderLink = doc.querySelector<HTMLAnchorElement>('tbody a')!
+    expect(orderLink.textContent).toBe('SWO-001')
+    expect(orderLink.target).toBe('_top')
+    const open = vi.fn((event: Event) => event.preventDefault())
+    orderLink.addEventListener('click', open)
+    doc.querySelector<HTMLTableCellElement>('tbody td')!.click()
+    expect(open).toHaveBeenCalledTimes(1)
+    doc.querySelector<HTMLButtonElement>('tbody button')!.click()
+    expect(open).toHaveBeenCalledTimes(1)
+    const menu = doc.getElementById('survey-actions')!
+    expect(menu.hidden).toBe(false)
+    const [view, edit] = menu.querySelectorAll('a')
+    expect(view.getAttribute('href')).toBe('/surveys/work-orders/preview?workOrderId=work-order-1')
+    expect(orderLink.href).toBe(view.href)
+    expect(edit.getAttribute('href')).toBe(view.getAttribute('href') + '&edit=1')
+    menu.querySelector('button')!.click()
+    expect(dialog.open).toBe(true)
+    const save = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(mocks.deleteSurveyWorkOrder).not.toHaveBeenCalled()
+    mocks.deleteSurveyWorkOrder.mockRejectedValueOnce(new Error('Forbidden'))
+    save()
+    await waitFor(() => expect(dialog.textContent).toContain('Forbidden'))
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
+    save()
+    await waitFor(() => expect(dialog.open).toBe(false))
+    expect(mocks.deleteSurveyWorkOrder).toHaveBeenCalledWith('work-order-1')
+    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys (0)')
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(0)
+  })
+
   it('renders a work order detail page from its direct route', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
     render(
@@ -251,7 +694,7 @@ describe('SurveyWorkspacePage', () => {
     expect(screen.queryByRole('heading', { name: 'Surveys' })).toBeNull()
     expect(screen.getByText('Showing 1–0 of 0 Survey Work Orders').closest('.survey-results-footer')).toBeTruthy()
     expect(screen.getByLabelText('Project Number')).toBeTruthy()
-    expect(screen.getByLabelText('Measurement Occasion')).toBeTruthy()
+    expect(screen.getByLabelText('Visit Type')).toBeTruthy()
     expect(screen.getByLabelText('Work Order Status')).toBeTruthy()
     expect(screen.getByRole('searchbox')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -389,7 +832,8 @@ describe('SurveyWorkspacePage', () => {
     ])
     fireEvent.change(projectSelect, { target: { value: 'project-2' } })
     expect(screen.getByText('North City, 200 Other Road')).toBeTruthy()
-    expect((screen.getByLabelText('Measurement occasion') as HTMLSelectElement).value).toBe('InitialSurvey')
+    expect((screen.getByLabelText('Visit type') as HTMLSelectElement).value).toBe('')
+    fireEvent.change(screen.getByLabelText('Visit type'), { target: { value: 'InitialSurvey' } })
 
     fireEvent.change(projectSelect, { target: { value: 'project-1' } })
     fireEvent.change(screen.getByLabelText('First visit planned date'), {
@@ -914,7 +1358,7 @@ describe('SurveyWorkspacePage', () => {
     expect(screen.queryByRole('button', { name: 'Upload measurement report' })).toBeNull()
   })
 
-  it('creates an additional visit without a visit type', async () => {
+  it('creates an additional visit with an explicitly selected type', async () => {
     mocks.createSurveyVisit.mockResolvedValue(createdRecord)
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
@@ -935,13 +1379,13 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.mouseLeave(nextStep.parentElement!)
     fireEvent.click(nextStep)
     fireEvent.click(screen.getByRole('button', { name: 'Add visit' }))
-    expect(screen.queryByLabelText('Visit type')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Visit type'), { target: { value: 'FollowUpSurvey' } })
     fireEvent.change(screen.getByLabelText('Planned measurement date'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Surveyor' } })
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0101' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create visit' }))
     await waitFor(() => expect(mocks.createSurveyVisit).toHaveBeenCalledWith(
-      'work-order-1', '2026-12-15', [{ name: 'Surveyor', phone: '555-0101' }],
+      'work-order-1', 'FollowUpSurvey', '2026-12-15', [{ name: 'Surveyor', phone: '555-0101' }],
     ))
   })
 
@@ -960,6 +1404,6 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /PRJ-001_001_site_survey/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Next step' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add visit' }))
-    expect(screen.queryByLabelText('Visit type')).toBeNull()
+    expect(screen.getByLabelText('Visit type')).toBeTruthy()
   })
 })

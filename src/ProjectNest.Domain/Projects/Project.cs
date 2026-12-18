@@ -68,7 +68,8 @@ public class Project
         Guid? responsibleDesignerId = null,
         string? brandContactName = null, string? brandContactPosition = null,
         string? brandContactPhone = null, string? brandContactEmail = null,
-        string? mallContactPosition = null, string? mallContactEmail = null)
+        string? mallContactPosition = null, string? mallContactEmail = null,
+        DateTime? createdAtUtc = null)
     {
         ProjectNumber = RequiredText(projectNumber, nameof(projectNumber));
         RequireId(storeId, nameof(storeId));
@@ -89,8 +90,8 @@ public class Project
 
         ProjectNature = projectNature;
         ProjectCategory = projectCategory;
-        ValidateCounter(counterType, hasIntegratedBeautyRoom);
-        ValidateTemporaryCounter(requiresTemporaryCounter, temporaryCounterNotes);
+        ValidateCounter(ProjectCategory, counterType, hasIntegratedBeautyRoom);
+        ValidateTemporaryCounter(ProjectCategory, requiresTemporaryCounter, temporaryCounterNotes);
         ValidateExistingCounter(hasExistingCounter, existingCounterLocationRelation,
             requiresExistingCounterRemoval, existingCounterRemovalReason);
 
@@ -124,7 +125,7 @@ public class Project
         Status = ProjectStatus.Active;
         CreatedByUserId = createdByUserId;
         UpdatedByUserId = createdByUserId;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = createdAtUtc ?? DateTime.UtcNow;
         UpdatedAt = CreatedAt;
 
         if (ResponsibleDesignerId.HasValue)
@@ -147,6 +148,30 @@ public class Project
         UpdatedAt = changedAt;
     }
 
+    public void UpdateClassification(
+        ProjectNature projectNature, ProjectCategory projectCategory, CounterType? counterType,
+        bool? hasIntegratedBeautyRoom, bool requiresTemporaryCounter, string? temporaryCounterNotes,
+        Guid updatedByUserId)
+    {
+        if (!Enum.IsDefined(projectNature))
+        {
+            throw new ArgumentException("Invalid project nature.", nameof(projectNature));
+        }
+        if (!Enum.IsDefined(projectCategory))
+        {
+            throw new ArgumentException("Invalid project category.", nameof(projectCategory));
+        }
+        ValidateCounter(projectCategory, counterType, hasIntegratedBeautyRoom);
+        ValidateTemporaryCounter(projectCategory, requiresTemporaryCounter, temporaryCounterNotes);
+        Touch(updatedByUserId);
+        ProjectNature = projectNature;
+        ProjectCategory = projectCategory;
+        CounterType = counterType;
+        HasIntegratedBeautyRoom = hasIntegratedBeautyRoom;
+        RequiresTemporaryCounter = requiresTemporaryCounter;
+        TemporaryCounterNotes = OptionalText(temporaryCounterNotes);
+    }
+
     public void ChangeMeasuredArea(decimal? measuredArea, Guid updatedByUserId, string reason)
     {
         RequireId(updatedByUserId, nameof(updatedByUserId));
@@ -166,11 +191,23 @@ public class Project
         InitialArea = initialArea;
     }
 
-    public void UpdateLocation(string? floor, string? shopNumber, Guid updatedByUserId)
+    public void ChangeStore(Guid storeId, string brandName, string mallName, string shopNumber, Guid updatedByUserId)
+    {
+        RequireId(storeId, nameof(storeId));
+        brandName = RequiredText(brandName, nameof(brandName));
+        mallName = RequiredText(mallName, nameof(mallName));
+        shopNumber = RequiredText(shopNumber, nameof(shopNumber));
+        Touch(updatedByUserId);
+        StoreId = storeId;
+        BrandNameSnapshot = brandName;
+        MallNameSnapshot = mallName;
+        ShopNumber = shopNumber;
+    }
+
+    public void UpdateFloor(string? floor, Guid updatedByUserId)
     {
         Touch(updatedByUserId);
         Floor = OptionalText(floor);
-        ShopNumber = OptionalText(shopNumber);
     }
 
     public void UpdateInitialRequirements(string? initialRequirements, Guid updatedByUserId)
@@ -227,20 +264,18 @@ public class Project
         BrandContactEmail = OptionalText(email);
     }
 
-    public void UpdateMallContact(string name, string? position, string phone, string? email, Guid updatedByUserId)
+    public void UpdateMallContact(string? name, string? position, string? phone, string? email, Guid updatedByUserId)
     {
-        name = RequiredText(name, nameof(name));
-        phone = RequiredText(phone, nameof(phone));
         Touch(updatedByUserId);
-        MallContactName = name;
-        MallContactPhone = phone;
+        MallContactName = OptionalText(name);
+        MallContactPhone = OptionalText(phone);
         MallContactPosition = OptionalText(position);
         MallContactEmail = OptionalText(email);
     }
 
     public void UpdateCounter(CounterType? counterType, bool? hasIntegratedBeautyRoom, Guid updatedByUserId)
     {
-        ValidateCounter(counterType, hasIntegratedBeautyRoom);
+        ValidateCounter(ProjectCategory, counterType, hasIntegratedBeautyRoom);
         Touch(updatedByUserId);
         CounterType = counterType;
         HasIntegratedBeautyRoom = hasIntegratedBeautyRoom;
@@ -248,7 +283,7 @@ public class Project
 
     public void UpdateTemporaryCounter(bool requiresTemporaryCounter, string? notes, Guid updatedByUserId)
     {
-        ValidateTemporaryCounter(requiresTemporaryCounter, notes);
+        ValidateTemporaryCounter(ProjectCategory, requiresTemporaryCounter, notes);
         Touch(updatedByUserId);
         RequiresTemporaryCounter = requiresTemporaryCounter;
         TemporaryCounterNotes = OptionalText(notes);
@@ -303,9 +338,9 @@ public class Project
         UpdatedAt = changedAt;
     }
 
-    private void ValidateCounter(CounterType? counterType, bool? hasIntegratedBeautyRoom)
+    private static void ValidateCounter(ProjectCategory category, CounterType? counterType, bool? hasIntegratedBeautyRoom)
     {
-        if (ProjectCategory == global::ProjectNest.Domain.Projects.ProjectCategory.PermanentCounter)
+        if (category == Projects.ProjectCategory.PermanentCounter)
         {
             if (!counterType.HasValue || !Enum.IsDefined(counterType.Value))
             {
@@ -318,15 +353,15 @@ public class Project
         }
 
         if (hasIntegratedBeautyRoom == true &&
-            (ProjectCategory != global::ProjectNest.Domain.Projects.ProjectCategory.PermanentCounter || counterType != Projects.CounterType.WallCounter))
+            (category != Projects.ProjectCategory.PermanentCounter || counterType != Projects.CounterType.WallCounter))
         {
             throw new ArgumentException("Only wall counters can have an integrated beauty room.", nameof(hasIntegratedBeautyRoom));
         }
     }
 
-    private void ValidateTemporaryCounter(bool requiresTemporaryCounter, string? notes)
+    private static void ValidateTemporaryCounter(ProjectCategory category, bool requiresTemporaryCounter, string? notes)
     {
-        if (ProjectCategory != global::ProjectNest.Domain.Projects.ProjectCategory.PermanentCounter &&
+        if (category != Projects.ProjectCategory.PermanentCounter &&
             (requiresTemporaryCounter || !string.IsNullOrWhiteSpace(notes)))
         {
             throw new ArgumentException("Temporary counter configuration only applies to permanent counters.");

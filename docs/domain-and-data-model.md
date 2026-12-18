@@ -130,6 +130,7 @@ A `Brand` represents a retail brand served by the business.
 Brand
 ├── Id
 ├── Name
+├── Code
 ├── IsActive
 ├── CreatedAt
 └── UpdatedAt
@@ -180,6 +181,9 @@ rather than relying on the display name.
 Mall
 ├── Id
 ├── Name
+├── Code
+├── Address
+├── SiteAccess?
 ├── City
 ├── IsActive
 ├── CreatedAt
@@ -211,6 +215,8 @@ Store
 ├── Id
 ├── BrandId
 ├── MallId
+├── StoreCode
+├── ShopNumber
 ├── Status
 ├── CreatedAt
 └── UpdatedAt
@@ -226,21 +232,23 @@ Store 1 ───── 0..* Project
 
 A Store must be associated with one Brand and one Mall.
 
+The server generates Store Code from the uppercase Brand Code, Mall Code and trimmed Shop Number, joined by hyphens. Correcting a Shop Number recalculates the code. Store and Project IDs remain stable.
+
 A Store represents one operating lifecycle of a Brand within a Mall.
 
-If a Store is closed and the Brand later returns to the same Mall, a new Store is created rather than reopening the old Store.
+Reuse a closed Store at the same Brand, Mall and Shop Number by reopening it. A change of Brand or Mall requires a new Store.
 
 ### Store Lifecycle
 
 ```text
-PreOpening → Open → Closed
+PreOpening → Open ↔ Closed
 ```
 
 - New Stores normally start as `PreOpening`.
 - Existing Stores that are already trading may be created directly as `Open`.
-- `Closed` is a terminal state and cannot return to `Open`.
+- A `Closed` Store cannot receive new Projects until it returns to `Open`.
 
-`BrandId` and `MallId` are part of the Store's identity and are not normally changed after creation.
+`BrandId` and `MallId` are part of the Store's identity and cannot change after creation.
 
 A Store does not store a separate Store name.
 
@@ -278,18 +286,7 @@ An independent beauty room is modelled as a separate Project under the same Stor
 
 Island counters do not have integrated beauty rooms.
 
-Project-specific location information belongs to the Project rather than the Store.
-
-This includes:
-
-- Floor
-- Shop Number
-
-This allows Projects under the same Store to have different locations, for example:
-
-- Temporary counter on one floor
-- Permanent counter in another location
-- Independent beauty room on another floor
+Floor is Project-specific. A Project's Shop Number is copied from its Store when the Project is created and saved independently; later changes to the Store do not update existing Projects. Historical Project values are retained rather than backfilled as snapshots.
 ---
 
 ## 3.4 Project
@@ -542,7 +539,7 @@ SurveyWorkOrder
 ├── Id
 ├── ProjectId
 ├── SurveyNumber
-├── SurveyType (legacy first-visit type)
+├── SurveyType (latest Visit type)
 ├── Status
 ├── StatusBeforePause?
 ├── PlannedSurveyDate?
@@ -573,7 +570,7 @@ Project 1 ───── 0..* SurveyWorkOrder
 
 `SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple historical Work Orders but at most one unfinished Work Order.
 
-Each independent measurement occasion has its own Work Order. A later Re-survey therefore requires a new Work Order after the earlier one is completed; a completed Work Order is never reopened for additional measurement. The existing Work Order `SurveyType` is retained only as current/historical persistence metadata until the implementation is reconciled. It must not be interpreted as allowing Initial Survey and Re-survey occasions to coexist as Visit types in one Work Order.
+Each new Visit sets the Work Order SurveyType to its own type. The latest Visit is determined by creation sequence, regardless of its planned date or cancellation. A completed Work Order cannot be reopened.
 
 ---
 
@@ -610,11 +607,11 @@ Planned
 InProgress
 ```
 
-Visits are sequential within their Work Order. Only one unfinished Visit may exist at a time, and the next Visit may be started only after the previous Visit is completed or cancelled.
+Visits may be planned in advance. Within a Work Order, only the first unfinished Visit in creation order may be started or confirmed.
 
 Each SurveyVisit requires a planned date and at least one survey person. Personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
 
-The retained `SurveyVisit.SurveyType` values (`InitialSurvey`, `ReMeasurement`, and `FollowUpSurvey`) are historical persistence metadata. New Visits inherit their Work Order's type. They are not user-selectable Visit types and must not be used to place a later Re-survey occasion inside an Initial Survey Work Order.
+The user selects `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey` for each Visit, including Visit 1. Previous Visits keep their selected types. Requirement files use the `SurveyRequirement` category on the relevant Visit.
 
 ---
 
@@ -658,6 +655,7 @@ MeasurementSketch
 MallProvidedFile
 SurveyForm
 Other
+SurveyRequirement
 ```
 
 ---
@@ -696,8 +694,8 @@ One Project
 → has at most one Planned, InProgress, or Paused work order
 
 Survey visits
-→ at most one visit may be Planned or InProgress at a time
-→ the current visit must be Completed or Cancelled before another visit is added
+→ multiple visits may be Planned and at most one may be InProgress
+→ earlier visits must be Completed or Cancelled before a later visit is started or confirmed
 → completing a visit does not automatically complete the SurveyWorkOrder
 → the responsible Designer submits the final report and explicitly completes the work order when no visit is Planned or InProgress
 → cancelling a work order also cancels its unfinished visits
@@ -1310,7 +1308,8 @@ SurveyFileCategory
 ├── MeasurementSketch
 ├── MallProvidedFile
 ├── SurveyForm
-└── Other
+├── Other
+└── SurveyRequirement
 
 DrawingStage
 ├── InitialDesign
@@ -1370,6 +1369,7 @@ Workshop names are restricted to the seven values above and cannot be renamed. T
 ```text
 Id                  PK
 Name                required
+Code                required, uppercase, unique
 IsActive            required
 CreatedAt           required
 UpdatedAt           required
@@ -1380,7 +1380,10 @@ UpdatedAt           required
 ```text
 Id                  PK
 Name                required
+Code                required, uppercase, unique
 City                required
+Address             required
+SiteAccess          optional
 IsActive            required
 CreatedAt           required
 UpdatedAt           required
@@ -1392,6 +1395,9 @@ UpdatedAt           required
 Id                  PK
 BrandId             FK → Brands
 MallId              FK → Malls
+StoreCode           system-generated, globally unique
+ShopNumber          required, entered by the user
+StoreType           required for new Stores
 Status              required (PreOpening, Open, Closed)
 CreatedAt           required
 UpdatedAt           required
@@ -1399,11 +1405,19 @@ UpdatedAt           required
 
 `Store` remains a separate Brand-in-Mall location entity; counter classification belongs to Project. Its lifecycle is `PreOpening`, `Open`, or `Closed`, and a Store may have multiple Projects over time.
 
+## DirectoryFiles
+
+Each reference document links a private StoredFile to exactly one Brand or Mall. The owner ID determines file access. A Store or SavedContact reference locks the owner Code.
+
+## ProjectNumberCounters
+
+The primary key comprises BrandId, MallId and the creation year in Pacific/Auckland. PostgreSQL inserts or increments LastValue atomically within the Project transaction. Formatting uses at least three digits. Rollback releases the increment. Deletion and reassignment leave this counter intact. The migration orders historical Projects by CreatedAt and Id within each group, then initializes each counter from its largest assigned number.
+
 ## Projects
 
 ```text
 Id                          PK
-ProjectNumber               required
+ProjectNumber               immutable BrandCode-MallCode-YYYY-NNN
 StoreId                     FK → Stores
 ProjectNature               required
 ProjectCategory             required
@@ -1499,7 +1513,7 @@ UpdatedAt           required
 Id                          PK
 ProjectId                   FK → Projects
 SurveyNumber                required; unique within Project
-SurveyType                  required; historical first-visit type
+SurveyType                  required, updated on each new Visit
 Status                      required (Planned, InProgress, Paused, Completed, Cancelled)
 StatusBeforePause           optional; required while Paused
 Version                     required; optimistic concurrency token for work order and visit changes
@@ -1709,6 +1723,16 @@ Names such as Brand name or Mall name are business/display data and are not used
 ## 11.2 Unique Constraints
 
 ```text
+Brands
+UNIQUE(Code)
+
+Malls
+UNIQUE(Code)
+
+Stores
+UNIQUE(StoreCode)
+UNIQUE(BrandId, MallId, NormalizedShopNumber)
+
 Projects
 UNIQUE(ProjectNumber)
 
@@ -1914,11 +1938,11 @@ SURVEY
 
 A Project may have multiple SurveyWorkOrders, but only one unfinished SurveyWorkOrder at a time.
 
-Each independent measurement occasion, including Re-survey, uses its own SurveyWorkOrder. A completed WorkOrder is not reopened.
+An unfinished SurveyWorkOrder can contain Visits of different types. A completed Work Order is not reopened.
 
 One SurveyWorkOrder may require multiple sequential SurveyVisits.
 
-Only one unfinished SurveyVisit may exist in a WorkOrder at a time. Completing a Visit does not complete the WorkOrder.
+A WorkOrder may have several planned SurveyVisits and at most one in progress. Completing a Visit does not complete the WorkOrder.
 
 Survey personnel may differ between visits; each visit records its own name/phone SurveyPersonnel, not Users.
 
@@ -2067,6 +2091,7 @@ erDiagram
     BRAND {
         uuid Id PK
         string Name
+        string Code
         bool IsActive
         datetime CreatedAt
         uuid CreatedById FK
@@ -2077,6 +2102,7 @@ erDiagram
     MALL {
         uuid Id PK
         string Name
+        string Code
         string City
         bool IsActive
         datetime CreatedAt
@@ -2087,6 +2113,8 @@ erDiagram
         uuid Id PK
         uuid BrandId FK
         uuid MallId FK
+        string StoreCode
+        string ShopNumber
         string Status
         datetime CreatedAt
         datetime UpdatedAt

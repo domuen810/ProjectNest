@@ -1,3 +1,4 @@
+using ProjectNest.Domain.Brands;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Application.Files;
 using ProjectNest.Application.Surveys;
@@ -14,6 +15,28 @@ namespace ProjectNest.Api.Tests;
 public sealed class SurveyRepositoryTests
 {
     [Fact]
+    public async Task Removing_a_survey_removes_its_visits_and_personnel()
+    {
+        var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new ProjectNestDbContext(options);
+        var order = new SurveyWorkOrder(Guid.NewGuid(), 1, SurveyType.InitialSurvey, null, Guid.NewGuid());
+        var visit = new SurveyVisit(order.Id, new DateOnly(2026, 12, 10));
+        visit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
+        order.AddVisit(visit);
+        db.SurveyWorkOrders.Add(order);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var repository = new EfSurveyRepository(db);
+        repository.Remove((await repository.GetWorkOrderForUpdateAsync(order.Id, CancellationToken.None))!);
+        await repository.SaveChangesAsync(CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Assert.Empty(db.SurveyVisits);
+        Assert.Empty(db.SurveyWorkOrders);
+    }
+
+    [Fact]
     public async Task Project_options_show_the_current_designer_and_preserve_project_access()
     {
         var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
@@ -23,8 +46,8 @@ public sealed class SurveyRepositoryTests
         var position = JobPositionCatalog.CreateEntities().Single(item => item.Code == "DESIGNER");
         var firstDesigner = new User("First Designer", "first@example.test", position);
         var currentDesigner = new User("Current Designer", "current@example.test", position);
-        var mall = new Mall("Mall", "City", "Address");
-        var store = new Store(Guid.NewGuid(), mall.Id, "TEST-001", "1", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
+        var mall = new Mall("Mall", "M", "City", "Address");
+        var store = new Store(new Brand("Brand", "B"), mall, "1", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
         var project = new Project(
             "PRJ-ASSIGNED", store.Id, ProjectNature.New,
             ProjectCategory.IndependentBeautyRoom, new DateOnly(2027, 1, 1),
@@ -89,8 +112,8 @@ public sealed class SurveyRepositoryTests
             .Options;
         await using var dbContext = new ProjectNestDbContext(options);
         var userId = Guid.NewGuid();
-        var mall = new Mall("Mall", "City", "Address");
-        var store = new Store(Guid.NewGuid(), mall.Id, "TEST-002", "2", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
+        var mall = new Mall("Mall", "M", "City", "Address");
+        var store = new Store(new Brand("Brand", "B"), mall, "2", ProjectNest.Domain.Stores.StoreType.PermanentCounter);
         var project = new Project(
             "PRJ-WITH-INITIAL", store.Id, ProjectNature.New,
             ProjectCategory.IndependentBeautyRoom, new DateOnly(2027, 1, 1),
@@ -187,6 +210,41 @@ public sealed class SurveyRepositoryTests
 
         Assert.Equal("survey.pdf", download.OriginalFileName);
         Assert.Equal(content, downloaded.ToArray());
+    }
+
+    [Fact]
+    public async Task New_visit_type_persists_and_filters_by_creation_order_not_planned_date()
+    {
+        var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new ProjectNestDbContext(options);
+        var userId = Guid.NewGuid();
+        var project = new Project("PRJ-TYPE", Guid.NewGuid(), ProjectNature.New,
+            ProjectCategory.IndependentBeautyRoom, new DateOnly(2027, 1, 1),
+            "Brand", "Mall", userId, 60, 40, hasExistingCounter: false);
+        var order = new SurveyWorkOrder(project.Id, 1, SurveyType.InitialSurvey, null, userId);
+        var first = new SurveyVisit(order.Id, new DateOnly(2026, 12, 20));
+        first.SetPersonnel([new SurveyPersonnel("First", "555-0100")]);
+        order.AddVisit(first);
+        db.Projects.Add(project);
+        db.SurveyWorkOrders.Add(order);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var repository = new EfSurveyRepository(db);
+        var service = new SurveyService(repository, new MemoryFileStorage());
+        await service.CreateVisitAsync(order.Id, "FollowUpSurvey", new DateOnly(2026, 12, 10),
+            [new SurveyPersonnelInput("Second", "555-0101")], userId, true, CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Assert.Equal(SurveyType.FollowUpSurvey, (await db.SurveyWorkOrders.SingleAsync()).SurveyType);
+        var results = await repository.GetWorkOrdersAsync(project.Id, SurveyType.FollowUpSurvey,
+            null, null, userId, true, CancellationToken.None);
+        var result = Assert.Single(results).WorkOrder;
+        Assert.Equal("FollowUpSurvey", result.SurveyType);
+        Assert.Equal(["InitialSurvey", "FollowUpSurvey"], result.Visits.Select(visit => visit.SurveyType));
+        Assert.All(result.Visits, visit => Assert.Equal("Planned", visit.Status));
+        Assert.Empty(await repository.GetWorkOrdersAsync(project.Id, SurveyType.InitialSurvey,
+            null, null, userId, true, CancellationToken.None));
     }
 
     [Fact]

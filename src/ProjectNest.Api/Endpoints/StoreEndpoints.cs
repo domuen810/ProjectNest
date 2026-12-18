@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using ProjectNest.Domain.Brands;
-using ProjectNest.Domain.Malls;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Infrastructure.Persistence;
 using ProjectNest.Domain.Identity;
+using ProjectNest.Application.Stores;
 
 namespace ProjectNest.Api.Endpoints;
 
@@ -12,92 +11,41 @@ public static class StoreEndpoints
 {
     public static void MapStoreEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/stores", async (
-            ProjectNestDbContext dbContext,
-            CancellationToken cancellationToken) =>
-                await (
-                    from store in dbContext.Stores.AsNoTracking()
-                    join brand in dbContext.Brands.AsNoTracking()
-                        on store.BrandId equals brand.Id
-                    join mall in dbContext.Malls.AsNoTracking()
-                        on store.MallId equals mall.Id
-                    select new StoreResponse(
-                        store.Id,
-                        store.BrandId,
-                        brand.Name,
-                        store.MallId,
-                        mall.Name,
-                        store.StoreCode,
-                        store.UnitNumber,
-                        store.StoreType,
-                        store.Status,
-                        store.CreatedAt,
-                        store.UpdatedAt))
-                    .ToListAsync(cancellationToken))
+        app.MapGet("/api/stores", (ProjectNestDbContext db, CancellationToken ct) =>
+            Stores(db).ToListAsync(ct))
             .RequireAuthorization(SystemRoleCatalog.Permissions.ViewDirectory)
-            .WithName("GetStores")
-            .WithSummary("Retrieve stores")
-            .WithDescription("Returns all stores with their associated Brand and Mall names.")
-            .Produces<List<StoreResponse>>(StatusCodes.Status200OK);
+            .WithName("GetStores");
 
-        app.MapPost("/api/stores", async Task<Results<Created<Store>, ValidationProblem>> (
-            CreateStoreRequest request,
-            ProjectNestDbContext dbContext,
+        app.MapGet("/api/stores/{id:guid}", async (Guid id, ProjectNestDbContext db, CancellationToken ct) =>
+            await Stores(db, id).SingleOrDefaultAsync(ct) is { } row ? Results.Ok(row) : Results.NotFound())
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ViewDirectory)
+            .WithName("GetStoreById");
+
+        app.MapPost("/api/stores", async Task<Results<Created<CreatedStoreResponse>, ValidationProblem>> (
+            CreateStoreRequest request, StoreCreationService storeCreation, ProjectNestDbContext db,
             CancellationToken cancellationToken) =>
         {
-            Store store;
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             try
             {
-                store = new Store(request.BrandId, request.MallId, request.StoreCode, request.UnitNumber, request.StoreType, request.Status ?? StoreStatus.PreOpening);
+                var store = await storeCreation.CreateAsync(
+                    request.BrandId, request.MallId, request.ShopNumber, request.StoreType,
+                    request.Status ?? StoreStatus.PreOpening, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return TypedResults.Created($"/api/stores/{store.Id}", new CreatedStoreResponse(
+                    store.Id, store.BrandId, store.MallId, store.StoreCode, store.ShopNumber,
+                    store.StoreType!.Value, store.Status, store.CreatedAt, store.UpdatedAt));
             }
-            catch (ArgumentException exception)
+            catch (StoreCreationValidationException exception)
             {
-                return CreateValidationProblem(
-                    exception.ParamName ?? "request",
-                    exception.Message);
+                return TypedResults.ValidationProblem(exception.Errors);
             }
-
-            var validationErrors = new Dictionary<string, string[]>();
-
-            if (!await dbContext.Brands.AnyAsync(
-                    brand => brand.Id == request.BrandId,
-                    cancellationToken))
-            {
-                validationErrors["brandId"] = ["Brand does not exist."];
-            }
-
-            if (!await dbContext.Malls.AnyAsync(
-                    mall => mall.Id == request.MallId,
-                    cancellationToken))
-            {
-                validationErrors["mallId"] = ["Mall does not exist."];
-            }
-
-            if (string.IsNullOrWhiteSpace(request.StoreCode) || string.IsNullOrWhiteSpace(request.UnitNumber))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["store"] = ["Store Code and Unit Number are required."] });
-            }
-            var normalizedStoreCode = request.StoreCode.Trim().ToUpperInvariant();
-            if (await dbContext.Stores.AnyAsync(store => store.StoreCode == normalizedStoreCode, cancellationToken))
-            {
-                validationErrors["storeCode"] = ["Store Code must be globally unique."];
-            }
-
-            if (validationErrors.Count > 0)
-            {
-                return TypedResults.ValidationProblem(validationErrors);
-            }
-
-            dbContext.Stores.Add(store);
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            return TypedResults.Created("/api/stores", store);
         })
             .RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory)
             .WithName("CreateStore")
             .WithSummary("Create a store")
             .WithDescription("Creates a store for an existing brand and mall.")
-            .Produces<Store>(StatusCodes.Status201Created)
+            .Produces<CreatedStoreResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
 
         app.MapPut("/api/stores/{id:guid}", async Task<Results<NoContent, NotFound, ValidationProblem>> (
@@ -106,24 +54,22 @@ public static class StoreEndpoints
             ProjectNestDbContext dbContext,
             CancellationToken cancellationToken) =>
         {
-            var store = await dbContext.Stores.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+            await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var store = await ForWrite(dbContext, id, cancellationToken);
             if (store is null) return TypedResults.NotFound();
-
-            if (string.IsNullOrWhiteSpace(request.StoreCode) || string.IsNullOrWhiteSpace(request.UnitNumber))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["store"] = ["Store Code and Unit Number are required."] });
-            }
-
-            var normalizedStoreCode = request.StoreCode.Trim().ToUpperInvariant();
-            if (await dbContext.Stores.AnyAsync(candidate => candidate.Id != id && candidate.StoreCode == normalizedStoreCode, cancellationToken))
-            {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["storeCode"] = ["Store Code must be globally unique."] });
-            }
 
             try
             {
-                store.UpdateIdentityDetails(request.StoreCode, request.UnitNumber, request.StoreType);
+                var brand = await dbContext.Brands.SingleAsync(b => b.Id == store.BrandId, cancellationToken);
+                var mall = await dbContext.Malls.SingleAsync(m => m.Id == store.MallId, cancellationToken);
+                store.UpdateIdentityDetails(brand, mall, request.ShopNumber, request.StoreType);
                 await dbContext.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+                   { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+            {
+                return TypedResults.ValidationProblem(StoreCreationValidationException.Duplicate().Errors);
             }
             catch (ArgumentException exception)
             {
@@ -138,13 +84,40 @@ public static class StoreEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesValidationProblem();
+
+        app.MapPut("/api/stores/{id:guid}/status", async Task<IResult> (
+            Guid id, StoreStatusRequest input, ProjectNestDbContext db, CancellationToken ct) =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var store = await ForWrite(db, id, ct);
+            if (store is null) return Results.NotFound();
+            try
+            {
+                if (input.Status == StoreStatus.Open) store.MarkAsOpen();
+                else if (input.Status == StoreStatus.Closed) store.MarkAsClosed();
+                else return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Choose Open or Closed."] });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new { message = ex.Message });
+            }
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory);
     }
 
-    private static ValidationProblem CreateValidationProblem(string field, string message) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [field] = [message]
-        });
+    private static Task<Store?> ForWrite(ProjectNestDbContext db, Guid id, CancellationToken ct) =>
+        db.Stores.FromSql($"SELECT * FROM \"Stores\" WHERE \"Id\" = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
+
+    private static IQueryable<StoreResponse> Stores(ProjectNestDbContext db, Guid? id = null) =>
+        from store in db.Stores.AsNoTracking()
+        join brand in db.Brands on store.BrandId equals brand.Id
+        join mall in db.Malls on store.MallId equals mall.Id
+        where id == null || store.Id == id
+        orderby store.StoreCode
+        select new StoreResponse(store.Id, store.BrandId, brand.Name, store.MallId, mall.Name,
+            store.StoreCode, store.ShopNumber, store.StoreType, store.Status, store.CreatedAt, store.UpdatedAt);
 }
 
 /// <summary>Store details and associated Brand and Mall names returned by the API.</summary>
@@ -154,8 +127,8 @@ public sealed record StoreResponse(
     string BrandName,
     Guid MallId,
     string MallName,
-    string? StoreCode,
-    string? UnitNumber,
+    string StoreCode,
+    string ShopNumber,
     StoreType? StoreType,
     StoreStatus Status,
     DateTime CreatedAt,
@@ -165,9 +138,13 @@ public sealed record StoreResponse(
 public sealed record CreateStoreRequest(
     Guid BrandId,
     Guid MallId,
-    string StoreCode,
-    string UnitNumber,
+    string ShopNumber,
     StoreType StoreType,
     StoreStatus? Status = null);
 
-public sealed record UpdateStoreIdentityRequest(string StoreCode, string UnitNumber, StoreType StoreType);
+public sealed record StoreStatusRequest(StoreStatus Status);
+public sealed record UpdateStoreIdentityRequest(string ShopNumber, StoreType StoreType);
+
+public sealed record CreatedStoreResponse(
+    Guid Id, Guid BrandId, Guid MallId, string StoreCode, string ShopNumber,
+    StoreType StoreType, StoreStatus Status, DateTime CreatedAt, DateTime UpdatedAt);

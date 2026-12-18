@@ -1,0 +1,174 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { projectLinks } from '../../components/ProjectTabs'
+import { fetchRegister } from '../../lib/api'
+import type { RegisterProject } from '../../types'
+import { useIdentity } from '../identity/IdentityContext'
+import { can, Load, revisionUrl, stages, stageKeys } from '../workflow/shared'
+
+const fields = [
+  ['approval', 'Design Approval', 'All approvals'],
+  ['stage', 'Drawing Stage', 'All stages'],
+  ['brand', 'Brand', 'All brands'],
+  ['mall', 'Mall', 'All malls'],
+  ['designer', 'Designer', 'All designers'],
+] as const
+const pageSize = 5
+const panel = 'bg-surface-container-lowest border border-outline-variant rounded-xl'
+const input = panel + ' w-full text-body-md text-on-surface focus:ring-1 focus:ring-zinc-800 focus:border-zinc-800'
+const primary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg hover:bg-[#dc2626] hover:text-white'
+const secondary = panel + ' px-3 py-1.5 text-label-md hover:bg-zinc-100 disabled:opacity-40'
+const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '')
+
+export default function DrawingRegister() {
+  return <Load load={signal => fetchRegister(undefined, signal)}>{records => <Register records={records} />}</Load>
+}
+
+function Register({ records }: { records: RegisterProject[] }) {
+  const { user } = useIdentity()
+  const projects = records.map(p => ({
+    id: p.id, number: p.projectNumber, brand: p.brandNameSnapshot, mall: p.mallNameSnapshot,
+    designer: p.responsibleDesignerName || 'Unassigned', approval: p.approval ? 'Approved' : 'Pending',
+    revisions: stageKeys.map(key => p.currentDrawings.find(d => d.stage === key)?.revisionNumber),
+    editable: can(user, p, 'drawings'), created: p.createdAt ?? '',
+  })).sort((a,b) => b.created.localeCompare(a.created))
+  const editable = projects.filter(p => p.editable)
+  const [params, setParams] = useSearchParams()
+  const [expanded, setExpanded] = useState(true)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const navigate = useNavigate()
+  const query = normalize(params.get('q')?.trim() ?? '')
+  const filtered = projects.filter(project =>
+    normalize([project.number, project.brand, project.mall, project.designer].join(' ')).includes(query)
+    && fields.every(([key]) => {
+      const value = params.get(key)
+      if (!value) return true
+      if (key !== 'stage') return project[key] === value
+      return value === 'No revisions' ? !project.revisions.some(Boolean) : Boolean(project.revisions[stages.indexOf(value)])
+    }))
+  const pages = Math.ceil(filtered.length / pageSize)
+  const page = Math.max(1, Math.min(pages, Math.floor(Number(params.get('page'))) || 1))
+  const offset = (page - 1) * pageSize
+  const rows = filtered.slice(offset, offset + pageSize)
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    next.delete('page')
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
+  return <>
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="text-headline-md font-headline-md">Drawings ({filtered.length})</h2>
+      <button disabled={!editable.length} className={primary + ' disabled:opacity-50'} onClick={() => {
+        const modal = dialog.current!
+        const form = modal.querySelector('form')!
+        form.reset()
+        form.querySelector<HTMLSelectElement>('select[name=project]')!.value = filtered.length === 1 && filtered[0].editable ? filtered[0].id : ''
+        modal.showModal()
+      }} aria-haspopup="dialog">
+        <span className="material-symbols-outlined" aria-hidden="true">add</span>Add Revision
+      </button>
+    </div>
+    <section className={panel + ' p-5 space-y-4'} aria-label="Search and filters">
+      <div className="flex gap-3">
+        <div className="relative flex-1">
+          <span aria-hidden="true" className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+          <input type="search" aria-label="Search drawings" className={input + ' pl-10 py-2'}
+            placeholder="Search by project no., brand, mall or designer…" value={params.get('q') ?? ''}
+            onChange={e => update('q', e.target.value)} />
+        </div>
+        <button className={secondary + ' flex items-center gap-2 aria-expanded:bg-zinc-100'} aria-expanded={expanded}
+          aria-controls="drawing-filters" onClick={() => setExpanded(!expanded)}>
+          <span aria-hidden="true" className="material-symbols-outlined">tune</span>Filters
+        </button>
+      </div>
+      <div id="drawing-filters" className={expanded ? 'grid gap-3 grid-cols-2 lg:grid-cols-5' : 'hidden'}>
+        {fields.map(([key, label, all]) =>
+          <label key={key} className="text-label-sm text-on-surface-variant">{label}
+            <select className={input + ' mt-2'} value={params.get(key) ?? ''} onChange={e => update(key, e.target.value)}>
+              <option value="">{all}</option>
+              {(key === 'stage' ? [...stages, 'No revisions'] : [...new Set(projects.map(p => p[key]))].sort())
+                .map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>)}
+      </div>
+      {(query || fields.some(([key]) => params.has(key))) &&
+        <div className="flex items-center flex-wrap gap-2 text-label-md">
+          {fields.map(([key, label]) => params.has(key) &&
+            <button key={key} className="rounded-lg bg-zinc-100 px-2 py-1" onClick={() => update(key, '')}>
+              {label}: {params.get(key)} ×
+            </button>)}
+          <button className="underline" onClick={() => setParams({}, { replace: true })}>Clear all</button>
+        </div>}
+    </section>
+    <section className={panel + ' overflow-hidden'} aria-label="Drawing projects">
+      <div className="overflow-x-auto" tabIndex={0}>
+        <table className="w-full text-left whitespace-nowrap text-body-sm">
+          <thead className="text-label-sm text-on-surface-variant uppercase tracking-wide">
+            <tr>{['Project No.', 'Designer', 'Design Approval', ...stages, ''].map(label =>
+              <th key={label} scope="col" className="first:pl-5 px-2 py-4 font-semibold">{label}</th>)}</tr>
+          </thead>
+          <tbody>{rows.map(project => {
+            const to = projectLinks(project.id).Drawings
+            return <tr key={project.number} className="border-t border-outline-variant hover:bg-surface-container-low cursor-pointer"
+              onClick={event => {
+                if (!(event.target as Element).closest('a') && event.currentTarget.ownerDocument.getSelection()?.isCollapsed !== false) navigate(to)
+              }}>
+              <td className="pl-5 pr-2 py-4">
+                <Link to={to} className="text-body-md font-medium hover:underline">{project.number}</Link>
+                <div className="mt-1 text-label-md text-on-surface-variant">{project.brand} · {project.mall}</div>
+              </td>
+              <td className="px-2">{project.designer}</td>
+              <td className="px-2"><span className={'rounded-lg px-2.5 py-1 text-label-md ' +
+                (project.approval === 'Approved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800')}>{project.approval}</span></td>
+              {stages.map((stage, index) => <td key={stage} className="px-2">
+                {project.revisions[index] ? 'Rev ' + project.revisions[index] : <span className="text-zinc-400">—</span>}
+              </td>)}
+              <td className="pr-5 text-right"><span className="material-symbols-outlined text-zinc-500" aria-hidden="true">chevron_right</span></td>
+            </tr>
+          })}</tbody>
+        </table>
+      </div>
+      {!rows.length ? <p role="status" className="p-8 text-center border-t border-outline-variant">{projects.length ? 'No projects match your filters.' : 'No projects yet.'}</p> :
+        <div className="border-t border-outline-variant px-5 py-3.5 flex flex-wrap gap-3 items-center justify-between">
+          <span role="status" className="text-body-sm text-on-surface-variant">Showing {offset + 1}–{offset + rows.length} of {filtered.length} projects</span>
+          <nav aria-label="Drawing pages" className="flex gap-1.5">
+            <button className={secondary} disabled={page === 1} onClick={() => update('page', String(page - 1))}>Previous</button>
+            {Array.from({ length: pages }, (_, i) => <button key={i} className={page === i + 1
+              ? 'rounded-lg bg-zinc-200 border border-zinc-300 px-3 text-label-md font-semibold' : secondary}
+              aria-current={page === i + 1 ? 'page' : undefined} onClick={() => update('page', String(i + 1))}>{i + 1}</button>)}
+            <button className={secondary} disabled={page === pages} onClick={() => update('page', String(page + 1))}>Next</button>
+          </nav>
+        </div>}
+    </section>
+    <p className="flex gap-2 items-center text-body-sm text-on-surface-variant">
+      <span className="material-symbols-outlined" aria-hidden="true">info</span>
+      Each stage shows its current revision. A dash means no revision has been added.
+    </p>
+    <dialog ref={dialog} className="!m-auto w-[440px] rounded-xl p-6 backdrop:bg-black/30" aria-labelledby="revision-heading">
+      <form className="space-y-5" onSubmit={event => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        navigate(revisionUrl(String(data.get('project')), String(data.get('stage'))))
+      }}>
+        <h2 id="revision-heading" className="text-title-lg">Add Revision</h2>
+        <label className="block text-label-lg">Project
+          <select name="project" required className={input + ' mt-2'}>
+            <option value="">Select project</option>
+            {editable.map(p => <option key={p.id} value={p.id}>{p.number} · {p.brand} · {p.mall}</option>)}
+          </select>
+        </label>
+        <label className="block text-label-lg">Drawing Stage
+          <select name="stage" className={input + ' mt-2'} defaultValue={params.get('stage') ?? stages[0]}>
+            {stages.map(stage => <option key={stage}>{stage}</option>)}
+          </select>
+        </label>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={secondary} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button className={primary}>Continue</button>
+        </div>
+      </form>
+    </dialog>
+  </>
+}

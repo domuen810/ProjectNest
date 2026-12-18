@@ -8,10 +8,13 @@ public sealed class MallConfiguration : IEntityTypeConfiguration<Mall>
 {
     public void Configure(EntityTypeBuilder<Mall> builder)
     {
-        builder.ToTable("Malls");
+        builder.ToTable("Malls", table => table.HasCheckConstraint(
+            "CK_Malls_Code", "\"Code\" ~ '^[A-Z0-9]+$'"));
+        builder.HasIndex(entity => entity.Code).IsUnique();
         builder.HasKey(mall => mall.Id);
 
         builder.Property(mall => mall.Name).IsRequired();
+        builder.Property(mall => mall.Code).IsRequired();
         builder.Property(mall => mall.City).IsRequired();
         builder.Property(mall => mall.Address).IsRequired();
         builder.Property(mall => mall.IsActive).IsRequired();

@@ -15,7 +15,7 @@ vi.mock('../../lib/api', () => mocks)
 const projects: Project[] = [
   {
     id: 'project-1',
-    projectNumber: 'PRJ-2026-001',
+    projectNumber: 'LB-CM-2026-001',
     storeId: 'store-1',
     projectNature: 0,
     projectCategory: 0,
@@ -30,7 +30,7 @@ const projects: Project[] = [
   },
   {
     id: 'project-2',
-    projectNumber: 'PRJ-2026-002',
+    projectNumber: 'LB-CM-2026-002',
     storeId: 'store-1',
     projectNature: 1,
     projectCategory: 1,
@@ -51,7 +51,7 @@ const stores: Store[] = [
     mallId: 'mall-1',
     mallName: 'Central Mall',
     storeCode: 'LUM-01',
-    unitNumber: '02-101',
+    shopNumber: '02-101',
     storeType: 0,
     status: 1,
   },
@@ -71,7 +71,7 @@ describe('ProjectsPage', () => {
   it('shows workspace project data instead of static sample rows', async () => {
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>)
 
-    const row = await screen.findByRole('row', { name: /PRJ-2026-001/ })
+    const row = await screen.findByRole('row', { name: /LB-CM-2026-001/ })
     expect(row.textContent).toContain('Lumen Beauty')
     expect(row.textContent).toContain('Central Mall')
     expect(row.textContent).toContain('Assigned')
@@ -79,7 +79,7 @@ describe('ProjectsPage', () => {
     expect(screen.getByRole('heading', { name: 'Projects (2)' })).toBeTruthy()
     expect(within(screen.getByRole('table')).queryByText('[Store A]')).toBeNull()
     expect(screen.queryByText(/Illustrative Placeholder Data/)).toBeNull()
-    expect(screen.getByText('Showing 1–1 of 1 projects')).toBeTruthy()
+    expect(screen.getByText('Showing 1–2 of 2 projects')).toBeTruthy()
   })
 
   it('shows an honest empty state when the workspace has no projects', async () => {
@@ -87,6 +87,6 @@ describe('ProjectsPage', () => {
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>)
 
     expect(await screen.findByText('No Projects recorded')).toBeTruthy()
-    expect(screen.queryByText('PRJ-2026-001')).toBeNull()
+    expect(screen.queryByText('LB-CM-2026-001')).toBeNull()
   })
 })

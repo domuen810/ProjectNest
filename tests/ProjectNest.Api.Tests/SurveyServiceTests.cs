@@ -9,6 +9,23 @@ namespace ProjectNest.Api.Tests;
 public sealed class SurveyServiceTests
 {
     [Fact]
+    public async Task Delete_checks_project_access_and_persists_removal()
+    {
+        var repository = new FakeSurveyRepository();
+        var order = new SurveyWorkOrder(repository.ProjectId, 1, SurveyType.InitialSurvey, null, repository.UserId);
+        repository.Add(order);
+        var service = new SurveyService(repository, new FakeStoredFileStorage());
+        await Assert.ThrowsAsync<SurveyForbiddenException>(() =>
+            service.DeleteWorkOrderAsync(order.Id, repository.UserId, false, CancellationToken.None));
+        Assert.Equal(0, repository.SaveCount);
+        await service.DeleteWorkOrderAsync(order.Id, repository.UserId, true, CancellationToken.None);
+        Assert.Null(repository.WorkOrder);
+        Assert.Equal(1, repository.SaveCount);
+        await Assert.ThrowsAsync<SurveyNotFoundException>(() =>
+            service.DeleteWorkOrderAsync(order.Id, repository.UserId, true, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Staff_cannot_create_a_work_order_for_an_unassigned_project()
     {
         var repository = new FakeSurveyRepository { HasProjectAssignment = false };
@@ -30,15 +47,18 @@ public sealed class SurveyServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
-    [Fact]
-    public async Task Assigned_staff_can_create_a_work_order()
+    [Theory]
+    [InlineData(nameof(SurveyType.InitialSurvey))]
+    [InlineData(nameof(SurveyType.ReMeasurement))]
+    [InlineData(nameof(SurveyType.FollowUpSurvey))]
+    public async Task Assigned_staff_can_create_a_work_order(string visitType)
     {
         var repository = new FakeSurveyRepository { HasProjectAssignment = true };
         var service = new SurveyService(repository, new FakeStoredFileStorage());
 
         var result = await service.CreateWorkOrderAsync(
             repository.ProjectId,
-            nameof(SurveyType.InitialSurvey),
+            visitType,
             new DateOnly(2026, 12, 10),
             "Measure the current counter",
             new DateOnly(2026, 12, 12),
@@ -52,6 +72,8 @@ public sealed class SurveyServiceTests
         Assert.Equal(SurveyWorkOrderStatus.Planned, repository.AddedWorkOrder.Status);
         Assert.Equal("Measure the current counter", result.WorkOrder.Notes);
         var firstVisit = Assert.Single(result.WorkOrder.Visits);
+        Assert.Equal(visitType, result.WorkOrder.SurveyType);
+        Assert.Equal(visitType, firstVisit.SurveyType);
         Assert.Equal(new DateOnly(2026, 12, 12), firstVisit.PlannedDate);
         var person = Assert.Single(firstVisit.Personnel);
         Assert.Equal("Alex Surveyor", person.Name);
@@ -299,12 +321,16 @@ public sealed class SurveyServiceTests
 
         var secondResult = await service.CreateVisitAsync(
             repository.WorkOrder!.Id,
+            nameof(SurveyType.FollowUpSurvey),
             new DateOnly(2026, 12, 12),
             [new SurveyPersonnelInput("Second Surveyor", "555-0101")],
             repository.UserId,
             canManageAllProjects: false,
             CancellationToken.None);
         var secondVisit = Assert.Single(secondResult.WorkOrder.Visits.Skip(1));
+        Assert.Equal("InitialSurvey", secondResult.WorkOrder.Visits[0].SurveyType);
+        Assert.Equal("FollowUpSurvey", secondVisit.SurveyType);
+        Assert.Equal(secondVisit.SurveyType, secondResult.WorkOrder.SurveyType);
 
         await service.ConfirmVisitAsync(
             repository.WorkOrder.Id,
@@ -328,23 +354,31 @@ public sealed class SurveyServiceTests
     }
 
     [Fact]
-    public async Task Cannot_create_an_additional_visit_while_a_visit_is_open()
+    public async Task Later_visits_can_be_planned_but_cannot_start_or_confirm_out_of_sequence()
     {
-        var repository = new FakeSurveyRepository { HasProjectAssignment = true };
+        var repository = new FakeSurveyRepository { HasProjectAssignment = true, JobPositionCode = "DESIGNER" };
         repository.SetWorkOrderWithVisit();
         var service = new SurveyService(repository, new FakeStoredFileStorage());
+        var order = repository.WorkOrder!;
+        var first = order.Visits.Single();
+        var user = repository.UserId;
+        var token = CancellationToken.None;
+        await service.CreateVisitAsync(
+            order.Id, nameof(SurveyType.ReMeasurement), new DateOnly(2026, 12, 8),
+            [new SurveyPersonnelInput("Second Surveyor", "555-0101")], user, false, token);
+        var second = order.Visits[1];
+        Assert.Equal(SurveyType.ReMeasurement, order.SurveyType);
+        Assert.Equal(SurveyVisitStatus.Planned, second.Status);
 
         await Assert.ThrowsAsync<SurveyConflictException>(() =>
-            service.CreateVisitAsync(
-                repository.WorkOrder!.Id,
-                new DateOnly(2026, 12, 12),
-                [new SurveyPersonnelInput("Second Surveyor", "555-0101")],
-                repository.UserId,
-                canManageAllProjects: false,
-                CancellationToken.None));
-
-        Assert.Single(repository.WorkOrder!.Visits);
-        Assert.Equal(0, repository.SaveCount);
+            service.StartVisitAsync(order.Id, second.Id, user, false, token));
+        await service.StartVisitAsync(order.Id, first.Id, user, false, token);
+        await Assert.ThrowsAsync<SurveyConflictException>(() =>
+            service.ConfirmVisitAsync(order.Id, second.Id, false, "No access", user, false, token));
+        Assert.Equal(2, repository.SaveCount);
+        await service.CancelVisitAsync(order.Id, first.Id, user, false, token);
+        await service.StartVisitAsync(order.Id, second.Id, user, false, token);
+        Assert.Equal(SurveyVisitStatus.InProgress, second.Status);
     }
 
     [Fact]
@@ -454,6 +488,9 @@ public sealed class SurveyServiceTests
         public int SaveCount { get; private set; }
         private int nextSurveyNumber;
 
+        public Task<IReadOnlyList<string>> GetPersonnelNamesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+
         public Task<IReadOnlyList<SurveyProjectOption>> GetProjectOptionsAsync(
             Guid userId,
             bool canManageAllProjects,
@@ -515,6 +552,12 @@ public sealed class SurveyServiceTests
             Guid storedFileId,
             CancellationToken cancellationToken) =>
             Task.FromResult(FileAssociations);
+
+        public void Remove(SurveyWorkOrder workOrder)
+        {
+            Assert.Same(WorkOrder, workOrder);
+            WorkOrder = null;
+        }
 
         public void Add(SurveyWorkOrder workOrder) => AddedWorkOrder = WorkOrder = workOrder;
 

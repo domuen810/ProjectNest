@@ -17,7 +17,7 @@ public static class OperationalReadEndpoints
             .WithSummary("List Project Drawing Revisions");
         drawings.MapGet("/{revisionId:guid}", async (Guid revisionId, ProjectNestDbContext db, CancellationToken ct) =>
         {
-            var row = (await GetDrawingRows(db, null, ct)).SingleOrDefault(item => item.Id == revisionId);
+            var row = (await GetDrawingRows(db, null, ct, revisionId)).SingleOrDefault();
             return row is null ? Results.NotFound() : Results.Ok(row);
         })
             .WithName("GetDrawingRevision")
@@ -64,11 +64,12 @@ public static class OperationalReadEndpoints
             .WithSummary("Retrieve a Production Order");
     }
 
-    private static async Task<List<DrawingRevisionReadModel>> GetDrawingRows(
-        ProjectNestDbContext db, Guid? projectId, CancellationToken ct)
+    internal static async Task<List<DrawingRevisionReadModel>> GetDrawingRows(
+        ProjectNestDbContext db, Guid? projectId, CancellationToken ct, Guid? revisionId = null)
     {
         var revisions = await db.DrawingRevisions.AsNoTracking()
             .Where(item => !projectId.HasValue || item.ProjectId == projectId.Value)
+            .Where(item => !revisionId.HasValue || item.Id == revisionId.Value)
             .OrderBy(item => item.ProjectId).ThenBy(item => item.DrawingStage).ThenBy(item => item.CreatedAt)
             .Include(item => item.FileAssociations).ThenInclude(file => file.StoredFile)
             .ToListAsync(ct);
@@ -79,6 +80,8 @@ public static class OperationalReadEndpoints
             .Select(item => new { item.Id, item.ProjectNumber, item.BrandNameSnapshot, item.MallNameSnapshot })
             .ToDictionaryAsync(item => item.Id, ct);
 
+        var authors = revisions.Select(r => r.CreatedByUserId).Distinct().ToArray();
+        var names = await db.ProjectUsers.Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, ct);
         return revisions.Select(item =>
         {
             var project = projects[item.ProjectId];
@@ -86,7 +89,7 @@ public static class OperationalReadEndpoints
                 item.Id, item.ProjectId, project.ProjectNumber, project.BrandNameSnapshot, project.MallNameSnapshot,
                 item.DrawingStage.ToString(), item.RevisionNumber, item.ChangeScope.ToString(),
                 item.ChangeReason.ToString(), item.ChangeSummary, item.FeedbackOrChangeRequest,
-                item.AffectedPagesOrAreas, item.IsCurrent, item.CreatedByUserId, item.CreatedAt,
+                item.AffectedPagesOrAreas, item.IsCurrent, item.CreatedByUserId, names[item.CreatedByUserId], item.CreatedAt,
                 item.FileAssociations.Select(file => new DrawingFileReadModel(
                     file.StoredFileId, file.StoredFile.OriginalFileName, file.StoredFile.ContentType,
                     file.StoredFile.FileSize, file.FileRole.ToString())).ToArray());
@@ -117,7 +120,7 @@ public static class OperationalReadEndpoints
             where orderIds.Contains(progress.ProductionOrderId)
             orderby workshop.Name
             select new WorkshopProgressReadModel(
-                progress.Id, progress.ProductionOrderId, workshop.Name, progress.Status.ToString(), Array.Empty<ReworkReadModel>()))
+                progress.Id, progress.ProductionOrderId, workshop.Name, progress.Status.ToString(), Array.Empty<ReworkReadModel>(), Array.Empty<ProgressChange>()))
             .ToListAsync(ct);
         var progressIds = workshops.Select(item => item.ProgressId).ToArray();
         var reworks = await db.ReworkRecords.AsNoTracking()
@@ -126,6 +129,15 @@ public static class OperationalReadEndpoints
             .Select(item => new ReworkReadModel(item.ProductionStageProgressId, item.ReasonType.ToString(), item.Note, item.RecordedByUserId, item.RecordedAt))
             .ToListAsync(ct);
 
+        var changes = await (
+            from change in db.ProductionProgressHistories.AsNoTracking()
+            join user in db.ProjectUsers on change.ChangedByUserId equals user.Id
+            where progressIds.Contains(change.ProductionStageProgressId)
+            orderby change.ChangedAt descending
+            select new ProgressChange(change.ProductionStageProgressId, change.PreviousStatus.ToString(),
+                change.NewStatus.ToString(), change.ChangedAt, user.Name)).ToListAsync(ct);
+        var actorIds = orders.SelectMany(o => new[] { o.CreatedByUserId, o.UpdatedByUserId }).Distinct().ToArray();
+        var actors = await db.ProjectUsers.Where(u => actorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, ct);
         return orders.Select(order =>
         {
             var project = projectMap[order.ProjectId];
@@ -135,9 +147,10 @@ public static class OperationalReadEndpoints
                 order.Id, order.ProjectId, project.ProjectNumber, project.BrandNameSnapshot, project.MallNameSnapshot,
                 order.OrderNumber, order.Scope, order.Status.ToString(),
                 initial.RevisionNumber, initial.Stage, current.RevisionNumber, current.Stage,
-                order.CreatedAt, order.UpdatedAt,
+                order.InitialDrawingRevisionId, order.CurrentDrawingRevisionId,
+                actors[order.CreatedByUserId], actors[order.UpdatedByUserId], order.CreatedAt, order.UpdatedAt,
                 workshops.Where(item => item.ProductionOrderId == order.Id)
-                    .Select(item => item with { ReworkHistory = reworks.Where(rework => rework.ProgressId == item.ProgressId).ToArray() })
+                    .Select(item => item with { History = changes.Where(c => c.ProgressId == item.ProgressId).ToArray(), ReworkHistory = reworks.Where(rework => rework.ProgressId == item.ProgressId).ToArray() })
                     .ToArray());
         }).ToList();
     }
@@ -148,12 +161,14 @@ public sealed record DrawingRevisionReadModel(
     Guid Id, Guid ProjectId, string ProjectNumber, string BrandName, string MallName,
     string Stage, string RevisionNumber, string ChangeScope, string ChangeReason,
     string? ChangeSummary, string? FeedbackOrChangeRequest, string? AffectedPagesOrAreas,
-    bool IsCurrent, Guid CreatedByUserId, DateTime CreatedAt, IReadOnlyList<DrawingFileReadModel> Files);
+    bool IsCurrent, Guid CreatedByUserId, string CreatedByName, DateTime CreatedAt, IReadOnlyList<DrawingFileReadModel> Files);
 public sealed record ReworkReadModel(Guid ProgressId, string Reason, string? Note, Guid RecordedByUserId, DateTime RecordedAt);
-public sealed record WorkshopProgressReadModel(Guid ProgressId, Guid ProductionOrderId, string WorkshopName, string Status, IReadOnlyList<ReworkReadModel> ReworkHistory);
+public sealed record ProgressChange(Guid ProgressId, string PreviousStatus, string NewStatus, DateTime ChangedAt, string ChangedBy);
+public sealed record WorkshopProgressReadModel(Guid ProgressId, Guid ProductionOrderId, string WorkshopName, string Status, IReadOnlyList<ReworkReadModel> ReworkHistory, IReadOnlyList<ProgressChange> History);
 public sealed record ProductionOrderReadModel(
     Guid Id, Guid ProjectId, string ProjectNumber, string BrandName, string MallName,
     string OrderNumber, string Scope, string Status,
     string InitialDrawingRevisionNumber, string InitialDrawingStage,
     string CurrentDrawingRevisionNumber, string CurrentDrawingStage,
+    Guid InitialDrawingRevisionId, Guid CurrentDrawingRevisionId, string CreatedByName, string UpdatedByName,
     DateTime CreatedAt, DateTime UpdatedAt, IReadOnlyList<WorkshopProgressReadModel> Workshops);

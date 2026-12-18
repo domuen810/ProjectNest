@@ -210,7 +210,7 @@
 <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant flex-1">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">info</span>
 <p class="text-body-sm font-body-sm text-on-surface-variant">
-            Static design preview; sample content is not connected to the workspace API.
+            Saved Contacts are loaded from the workspace.
           </p>
 </div>
 <div class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-high border border-outline-variant shrink-0">
@@ -220,7 +220,7 @@
 </div>
 <section class="flex flex-wrap items-start justify-between gap-4">
 <div class="flex flex-col gap-1.5">
-<h2 class="text-headline-md font-headline-md text-on-surface">Saved Contacts (42)</h2>
+<h2 id="contacts-heading" class="text-headline-md font-headline-md text-on-surface">Saved Contacts (—)</h2>
 <p class="text-body-md font-body-md text-on-surface-variant max-w-3xl">
             Reusable directory of Mall Operations, Brand, Survey, and Contractor contacts referenced across Projects and Visits.
           </p>
@@ -234,27 +234,21 @@
 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
 <div class="md:col-span-5 relative">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
-<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by Name, Phone, Email, Mall, or Brand..." type="text">
+<input id="contacts-search" class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by Name, Phone, Email, Mall, or Brand..." type="text">
 </div>
 <div class="md:col-span-3">
 <select aria-label="Filter by Role" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Roles</option>
-<option>Mall Operations</option>
-<option>Brand Contact</option>
-<option>Survey Partner</option>
-<option>Construction Contractor</option>
+<option value="">All Roles</option>
 </select>
 </div>
 <div class="md:col-span-2">
 <select aria-label="Filter by Mall or Brand" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Associations</option>
-<option>Plaza 66</option>
-<option>L&#39;Oréal Paris</option>
+<option value="">All Associations</option>
 </select>
 </div>
 <div class="md:col-span-2">
 <select aria-label="Filter by Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Statuses</option>
+<option value="">All Statuses</option>
 <option>Active</option>
 <option>Archived</option>
 </select>
@@ -279,80 +273,28 @@
 <th class="py-3 px-3 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
-<tr class="bg-surface-container-low/60 hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-3 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Helen Tang</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">Mall Operations</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">[+86 138-0000-0001]</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">helen.tang@plaza66.cn</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">Plaza 66</td>
-<td class="py-3.5 px-3 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-3 text-right whitespace-nowrap">
-<a class="text-label-md font-label-md text-on-surface font-medium hover:underline" href="#">Edit</a>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-3 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Victor Li</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">Brand Contact</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">[+86 138-0000-0002]</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">victor.li@loreal.com</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">L&#39;Oréal Paris</td>
-<td class="py-3.5 px-3 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-3 text-right whitespace-nowrap">
-<a class="text-label-md font-label-md text-on-surface font-medium hover:underline" href="#">Edit</a>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-3 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap">Grace Xu</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">Survey Partner</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">[+86 138-0000-0003]</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">grace.xu@geo-survey.cn</td>
-<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap">Shanghai</td>
-<td class="py-3.5 px-3 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-3 text-right whitespace-nowrap">
-<a class="text-label-md font-label-md text-on-surface font-medium hover:underline" href="#">Edit</a>
-</td>
-</tr>
-<tr class="bg-surface-container-low/40 text-on-surface-variant">
-<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap">Raymond Gao</td>
-<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap">Contractor</td>
-<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap">[+86 138-0000-0004]</td>
-<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap">raymond.gao@apexfitout.cn</td>
-<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap">SKP Beijing</td>
-<td class="py-3.5 px-3 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant">Archived</span>
-</td>
-<td class="py-3.5 px-3 text-right whitespace-nowrap">
-<a class="text-label-md font-label-md text-on-surface-variant hover:underline" href="#">View</a>
-</td>
-</tr>
+<tbody id="contacts-body" class="divide-y divide-outline-variant">
 </tbody>
 </table>
 </div>
 <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border-t border-outline-variant">
-<div class="text-body-sm font-body-sm text-on-surface-variant">
-            Showing 1–5 of 42 Saved Contacts
-          </div>
-<div class="flex items-center gap-1">
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">Previous</button>
+<div class="text-body-sm font-body-sm text-on-surface-variant" id="contacts-count" role="status">Loading Saved Contacts…</div>
+<nav class="flex items-center gap-1" aria-label="Pagination" id="contacts-pages">
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>Previous</button>
+<template id="contact-page-buttons">
 <button class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">1</button>
 <button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">2</button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">Next</button>
-</div>
+</template>
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>Next</button>
+</nav>
 </div>
 </section>
-<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+<section id="contact-preview" hidden class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
 <div>
-<h3 class="text-title-lg font-title-lg text-on-surface">Contact Detail Preview — Helen Tang</h3>
+<h3 class="text-title-lg font-title-lg text-on-surface">Contact Detail Preview</h3>
 <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-              Contact details, notes, and linked Projects referencing this contact.
+              Saved contact details.
             </p>
 </div>
 <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
@@ -360,19 +302,50 @@
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-body-sm font-body-sm">
 <div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant mb-1">Role &amp; Organization</div>
-<div class="text-on-surface font-medium">Mall Operations · Plaza 66</div>
+<div class="text-on-surface font-medium">—</div>
 </div>
 <div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant mb-1">Phone &amp; Email</div>
-<div class="text-on-surface">[+86 138-0000-0001] · helen.tang@plaza66.cn</div>
+<div class="text-on-surface">—</div>
 </div>
 <div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
 <div class="text-label-sm font-label-sm uppercase text-on-surface-variant mb-1">Notes</div>
-<div class="text-on-surface">Primary contact for night survey permit approval</div>
+<div class="text-on-surface">—</div>
 </div>
 </div>
 </section>
 </main>
 </div>
 
+<template id="contact-active">
+<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
+<td class="py-3.5 px-3 text-body-md font-body-md font-medium text-on-surface whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface-variant whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md text-on-surface whitespace-nowrap"></td>
+<td class="py-3.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
+</td>
+<td class="py-3.5 px-3 text-right whitespace-nowrap">
+<button class="text-label-md font-label-md text-on-surface font-medium hover:underline" type="button">View</button>
+</td>
+</tr>
+</template>
+<template id="contact-archived">
+<tr class="bg-surface-container-low/40 text-on-surface-variant">
+<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap"></td>
+<td class="py-3.5 px-3 text-body-md font-body-md whitespace-nowrap"></td>
+<td class="py-3.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant">Archived</span>
+</td>
+<td class="py-3.5 px-3 text-right whitespace-nowrap">
+<button class="text-label-md font-label-md text-on-surface-variant hover:underline" type="button">View</button>
+</td>
+</tr>
+</template>
+<script src="../contacts-register.js"></script>
 <script src="../preview-notice.js"></script></body></html>

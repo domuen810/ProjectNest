@@ -5,6 +5,7 @@
   const mall = byId('mall-select');
   const store = byId('store-select');
   const designer = byId('responsible-designer');
+  const openingDateInput = byId('opening-date');
   const error = byId('project-form-error');
   const success = byId('project-form-success');
   const save = document.querySelector('button[form="create-project-form"]');
@@ -12,12 +13,18 @@
   const storeDialog = byId('new-store-dialog');
   const contactDialog = byId('contact-dialog');
   const createStoreButton = byId('create-new-store-open');
+  const editId = new URLSearchParams(window.location?.search).get('edit');
+  const editing = editId !== null;
+  const counterTypes = ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter'];
+  let originalProject = null;
   let stores = [];
   let ready = false;
   let dirty = false;
   let saved = false;
   let projectSubmissionPending = false;
   let storeSubmissionPending = false;
+  const brandCodes = new Map();
+  const mallCodes = new Map();
 
   async function request(url, options) {
     const response = await fetch(url, options);
@@ -26,7 +33,7 @@
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('json')) {
         const body = await response.json();
-        message = Object.values(body.errors || {}).flat().join(' ') || body.detail || body.title || message;
+        message = Object.values(body.errors || {}).flat().join(' ') || body.message || body.detail || body.title || message;
       }
       const error = new Error(message);
       error.status = response.status;
@@ -43,12 +50,12 @@
 
   function syncStores(selectedId) {
     const matched = stores.filter((item) => item.brandId === brand.value && item.mallId === mall.value);
-    setOptions(store, 'Select a matching Store', matched, (item) =>
-      [item.storeCode || 'Incomplete Store Code', item.unitNumber || 'Incomplete Unit Number'].join(' — '));
+    setOptions(store, 'Select a matching Store', matched, item => item.storeCode);
     const canChoose = ready && Boolean(brand.value && mall.value);
     store.disabled = !canChoose;
-    createStoreButton.disabled = !canChoose;
+    createStoreButton.disabled = !canChoose || !brandCodes.has(brand.value) || !mallCodes.has(mall.value);
     if (selectedId) store.value = selectedId;
+    syncShopNumber();
     byId('store-match-message').textContent = !canChoose
       ? 'Choose a Brand and Mall to see matching Stores.'
       : matched.length ? 'Showing Stores that match the selected Brand and Mall.'
@@ -56,19 +63,84 @@
     byId('new-store-success').classList.add('hidden');
   }
 
+  function syncShopNumber() {
+    const selected = stores.find((item) => item.id === store.value);
+    byId('shop-number').value = originalProject && selected?.id === originalProject.storeId
+      ? originalProject.shopNumber ?? '' : selected?.shopNumber ?? '';
+  }
+
+  function populateProject(project) {
+    if (!project || project.id !== editId || !project.updatedAt) {
+      throw new Error('The requested project could not be loaded.');
+    }
+    originalProject = project;
+    const linkedStore = stores.find((item) => item.id === project.storeId);
+    if (!linkedStore) throw new Error('The linked Store could not be loaded.');
+    for (const [select, id, name] of [
+      [brand, linkedStore.brandId, project.brandNameSnapshot],
+      [mall, linkedStore.mallId, project.mallNameSnapshot]
+    ]) {
+      if (![...select.options].some(option => option.value === id)) select.add(new Option(name, id));
+      select.value = id;
+    }
+    byId('project-number-display').textContent = project.projectNumber;
+    byId('project-status-display').textContent = ['Active', 'Paused', 'Cancelled', 'Completed'][project.status] ?? '—';
+    form.elements.project_nature.value = ['New', 'Renovation'][project.projectNature];
+    form.elements.project_category.value = ['Permanent Counter', 'Independent Beauty Room'][project.projectCategory];
+    form.elements.has_existing_counter.value = project.hasExistingCounter ? 'Yes' : 'No';
+    byId('counter-type').value = counterTypes[project.counterType] ?? '';
+    byId('integrated-beauty-room').checked = Boolean(project.hasIntegratedBeautyRoom);
+    byId('temp-counter-required').checked = project.requiresTemporaryCounter;
+    byId('requires-removal').checked = project.requiresExistingCounterRemoval;
+    openingDateInput.value = project.openingDate;
+    byId('conditional-notes').value = project.temporaryCounterNotes ?? '';
+    byId('existing-counter-relation').value = project.existingCounterLocationRelation ?? '';
+    byId('existing-counter-note').value = project.existingCounterRemovalReason ?? '';
+    byId('initial-area').value = project.initialArea ?? '';
+    byId('measured-area').value = project.measuredArea ?? '';
+    byId('floor-input').value = project.floor ?? '';
+    byId('initial-requirements').value = project.initialRequirements ?? '';
+    byId('brand-pct').value = project.brandPaymentPercentage;
+    byId('mall-pct').value = project.mallPaymentPercentage;
+    for (const owner of ['brand', 'mall']) {
+      for (const field of ['Name', 'Position', 'Phone', 'Email']) {
+        byId(`${owner}-contact-${field.toLowerCase()}`).value = project[`${owner}Contact${field}`] ?? '';
+      }
+    }
+    if (project.responsibleDesignerId) {
+      designer.options[0].disabled = true;
+      if (![...designer.options].some((option) => option.value === project.responsibleDesignerId)) {
+        designer.add(new Option('Current designer (inactive or unavailable)', project.responsibleDesignerId));
+      }
+      designer.value = project.responsibleDesignerId;
+    }
+    updateConditions();
+    updateAllocation();
+  }
+
   function updateConditions() {
+    const areaChanged = originalProject !== null &&
+      optionalNumber('measured-area') !== (originalProject.measuredArea ?? null);
+    byId('area-change-field').hidden = !areaChanged;
+    byId('area-change-reason').disabled = !areaChanged;
+    byId('area-change-reason').required = areaChanged;
     const permanent = form.elements.project_category.value === 'Permanent Counter';
     const wall = byId('counter-type').value === 'Wall Counter';
     const existing = form.elements.has_existing_counter.value === 'Yes';
+    const temporaryCounter = permanent && byId('temp-counter-required').checked;
+    const requiresRemoval = existing && byId('requires-removal').checked;
     byId('category-dependent-section').style.display = permanent ? '' : 'none';
+    byId('integrated-beauty-room-field').style.display = permanent && wall ? '' : 'none';
     byId('integrated-beauty-room').disabled = !permanent || !wall;
-    byId('conditional-notes').disabled = !permanent || !byId('temp-counter-required').checked;
-    for (const id of ['existing-counter-relation-field', 'existing-counter-removal-field', 'existing-counter-note-field']) {
+    byId('conditional-notes-field').style.display = temporaryCounter ? '' : 'none';
+    byId('conditional-notes').disabled = !temporaryCounter;
+    for (const id of ['existing-counter-relation-field', 'existing-counter-removal-field']) {
       byId(id).style.display = existing ? '' : 'none';
     }
+    byId('existing-counter-note-field').style.display = requiresRemoval ? '' : 'none';
     byId('existing-counter-relation').disabled = !existing;
     byId('requires-removal').disabled = !existing;
-    byId('existing-counter-note').disabled = !existing || !byId('requires-removal').checked;
+    byId('existing-counter-note').disabled = !requiresRemoval;
   }
 
   function updateAllocation() {
@@ -96,15 +168,17 @@
   function projectPayload() {
     const permanent = form.elements.project_category.value === 'Permanent Counter';
     const existing = form.elements.has_existing_counter.value === 'Yes';
-    const types = ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter'];
-    const counterType = types.indexOf(byId('counter-type').value);
+    const counterType = counterTypes.indexOf(byId('counter-type').value);
     const openingDate = text('opening-date');
     const parsedDate = openingDate && /^\d{4}-\d{2}-\d{2}$/.test(openingDate)
       ? new Date(`${openingDate}T00:00:00Z`) : null;
     if (!brand.value || !mall.value || !store.value) throw new Error('Select a Brand, Mall and Store.');
     const selectedStore = stores.find((item) => item.id === store.value);
-    if (!selectedStore || !selectedStore.storeCode || !selectedStore.unitNumber || selectedStore.storeType == null) {
-      throw new Error('Complete the Store Code, Unit Number and Store Type before creating a Project.');
+    if (!selectedStore || selectedStore.brandId !== brand.value || selectedStore.mallId !== mall.value) {
+      throw new Error('Select a Store matching the Brand and Mall.');
+    }
+    if (store.value !== originalProject?.storeId && (!selectedStore.storeCode || !selectedStore.shopNumber || selectedStore.storeType == null)) {
+      throw new Error('Complete the Store Code, Shop Number and Store Type before saving the Project.');
     }
     if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== openingDate) {
       throw new Error('Enter a valid opening date in YYYY-MM-DD format.');
@@ -115,7 +189,7 @@
       throw new Error('Select the existing counter location relation.');
     }
     return {
-      storeId: store.value,
+      brandId: brand.value, mallId: mall.value, storeId: store.value,
       projectNature: form.elements.project_nature.value === 'New' ? 0 : 1,
       projectCategory: permanent ? 0 : 1,
       openingDate,
@@ -132,7 +206,6 @@
       initialArea: optionalNumber('initial-area'),
       measuredArea: optionalNumber('measured-area'),
       floor: text('floor-input'),
-      shopNumber: text('shop-number'),
       initialRequirements: text('initial-requirements'),
       responsibleDesignerId: designer.value || null,
       brandContactName: text('brand-contact-name'),
@@ -146,13 +219,42 @@
     };
   }
 
-  brand.addEventListener('change', () => syncStores());
-  mall.addEventListener('change', () => syncStores());
+  function bindOwner(owner, select) {
+    const fields = ['name', 'position', 'phone', 'email'].map(field => byId(`${owner}-contact-${field}`));
+    const drafts = new Map();
+    let previousId = select.value;
+    select.addEventListener('change', () => {
+      if (previousId) drafts.set(previousId, fields.map(field => field.value));
+      const draft = drafts.get(select.value);
+      fields.forEach((field, i) => { field.value = draft?.[i] ?? ''; });
+      previousId = select.value;
+      syncStores();
+    });
+  }
+  store.addEventListener('change', syncShopNumber);
+  openingDateInput.addEventListener('click', () => {
+    if (typeof openingDateInput.showPicker === 'function') openingDateInput.showPicker();
+  });
+  openingDateInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' || event.key === 'Escape') return;
+    event.preventDefault();
+    if ((event.key === 'Enter' || event.key === ' ') && typeof openingDateInput.showPicker === 'function') {
+      openingDateInput.showPicker();
+    }
+  });
+  openingDateInput.addEventListener('paste', (event) => event.preventDefault());
+  openingDateInput.addEventListener('drop', (event) => event.preventDefault());
   form.addEventListener('input', () => { dirty = true; updateConditions(); updateAllocation(); });
   form.addEventListener('change', () => { dirty = true; updateConditions(); });
   byId('cancel-project').addEventListener('click', () => {
     if (!dirty || saved || window.confirm('Discard unsaved changes?')) window.top.location.assign('/projects');
   });
+  function previewStoreCode() {
+    const shop = text('new-store-shop');
+    byId('new-store-code').value = shop
+      ? [brandCodes.get(brand.value), mallCodes.get(mall.value), shop.toUpperCase()].join('-') : '';
+  }
+  byId('new-store-shop').addEventListener('input', previewStoreCode);
   createStoreButton.addEventListener('click', () => {
     byId('new-store-brand-context').textContent = brand.selectedOptions[0].textContent;
     byId('new-store-mall-context').textContent = mall.selectedOptions[0].textContent;
@@ -160,8 +262,14 @@
     storeForm.reset();
     storeDialog.showModal();
   });
-  byId('new-store-close').addEventListener('click', () => storeDialog.close());
-  byId('new-store-cancel').addEventListener('click', () => storeDialog.close());
+  function closeStoreDialog() {
+    if (!storeSubmissionPending) storeDialog.close();
+  }
+  byId('new-store-close').addEventListener('click', closeStoreDialog);
+  byId('new-store-cancel').addEventListener('click', closeStoreDialog);
+  storeDialog.addEventListener('cancel', event => {
+    if (storeSubmissionPending) event.preventDefault();
+  });
   storeForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (storeSubmissionPending) return;
@@ -175,8 +283,7 @@
       const created = await request('/api/stores', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          brandId: brand.value, mallId: mall.value, storeCode: text('new-store-code'),
-          unitNumber: text('new-store-unit'),
+          brandId: brand.value, mallId: mall.value, shopNumber: text('new-store-shop'),
           storeType: byId('new-store-type').value === 'Permanent Counter' ? 0 : 1
         })
       });
@@ -189,6 +296,8 @@
     } catch (exception) {
       if (!exception.status || exception.status === 408 || exception.status >= 500) {
         outcomeUnknown = true;
+        storeSubmissionPending = false;
+        createStoreButton.disabled = true;
         byId('new-store-error').textContent = 'Store creation could not be confirmed. Check with an administrator before trying again.';
         return;
       }
@@ -214,7 +323,7 @@
       }
       try {
         const contacts = await request(`/api/project-reference/contacts?${owner}Id=${encodeURIComponent(ownerId)}`);
-        if (!contacts.length) byId('contact-options').textContent = 'No active Saved Contacts.';
+        if (!contacts.length) byId('contact-options').textContent = 'No active Saved Contacts. Enter a name and details on the form to save a new contact with the Project.';
         for (const contact of contacts) {
           const option = document.createElement('button');
           option.type = 'button';
@@ -243,24 +352,35 @@
     success.textContent = '';
     let payload;
     try {
+      updateConditions();
       payload = projectPayload();
+      if (editing) {
+        payload.updatedAt = originalProject.updatedAt;
+        if (!byId('area-change-reason').disabled) payload.measuredAreaChangeReason = text('area-change-reason');
+      }
       if (!form.reportValidity()) return;
     } catch (exception) {
       error.textContent = exception.message;
+      if (editing) error.scrollIntoView?.({ block: 'center' });
       return;
     }
     projectSubmissionPending = true;
     save.disabled = true;
     try {
-      const project = await request('/api/projects', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      const project = await request(editing ? `/api/projects/${encodeURIComponent(editId)}` : '/api/projects', {
+        method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
       saved = true;
       dirty = false;
-      success.textContent = `Project ${project.projectNumber} created. Opening its details…`;
-      window.top.location.assign(`/projects/${encodeURIComponent(project.id)}`);
+      success.textContent = editing ? 'Changes saved.' : `Project ${project.projectNumber} created. Opening its details…`;
+      window.top.location.assign(editing ? '/projects' : `/projects/${encodeURIComponent(project.id)}`);
     } catch (exception) {
-      if (!exception.status || exception.status === 408 || exception.status >= 500) {
+      if (editing) {
+        error.textContent = exception.message;
+        error.scrollIntoView?.({ block: 'center' });
+        projectSubmissionPending = false;
+        save.disabled = false;
+      } else if (!exception.status || exception.status === 408 || exception.status >= 500) {
         error.textContent = 'Project creation could not be confirmed. Check with an administrator before trying again.';
       } else {
         error.textContent = exception.message;
@@ -271,25 +391,52 @@
   });
 
   save.disabled = true;
+  if (editing) {
+    document.title = 'Edit Project — ProjectNest';
+    byId('project-form-heading').textContent = 'Edit Project';
+    byId('project-form-breadcrumb').textContent = 'Edit Project';
+    byId('project-form-notice').textContent = 'Save changes to this Project.';
+    byId('project-number-note').textContent = 'The Project Number stays the same.';
+    byId('project-status-note').hidden = true;
+    byId('project-status-display').textContent = '—';
+    byId('project-number-display').textContent = '—';
+    save.textContent = 'Save Changes';
+    if (!editId) {
+      error.textContent = 'Missing project ID.';
+      return;
+    }
+    form.inert = true;
+  }
   updateConditions();
   updateAllocation();
   Promise.all([
     request('/api/project-reference/brands'),
     request('/api/project-reference/malls'),
     request('/api/stores'),
-    request('/api/project-reference/designers')
-  ]).then(([brands, malls, loadedStores, designers]) => {
-    stores = loadedStores;
-    setOptions(brand, 'Select Brand', brands, (item) => item.name);
-    setOptions(mall, 'Select Mall', malls, (item) => item.name);
+    request('/api/project-reference/designers'),
+    editing ? request(`/api/projects/${encodeURIComponent(editId)}`) : null
+  ]).then(([brands, malls, loadedStores, designers, project]) => {
+    for (const item of brands) brandCodes.set(item.id, item.code);
+    for (const item of malls) mallCodes.set(item.id, item.code);
+    stores = loadedStores.filter(item => item.id === project?.storeId ||
+      (item.status !== 2 && item.storeType != null && brandCodes.has(item.brandId) && mallCodes.has(item.mallId)));
     setOptions(designer, 'Select Designer', designers, (item) => item.name);
     designer.disabled = designers.length === 0;
     byId('designer-options-status').textContent = designers.length ? '' : 'No active users with the Designer job position are available.';
+    setOptions(brand, 'Select Brand', brands, (item) => item.name);
+    setOptions(mall, 'Select Mall', malls, (item) => item.name);
+    if (editing) {
+      populateProject(project);
+      form.inert = false;
+    }
+    bindOwner('brand', brand);
+    bindOwner('mall', mall);
     ready = true;
     save.disabled = false;
-    syncStores();
+    syncStores(originalProject?.storeId);
   }).catch((exception) => {
-    error.textContent = `Unable to load project creation data: ${exception.message}`;
-    byId('designer-options-status').textContent = 'Designer options could not be loaded.';
+    if (editing) form.inert = false;
+    error.textContent = `Unable to load project ${editing ? 'edit' : 'creation'} data: ${exception.message}`;
+    byId('designer-options-status').textContent = '';
   });
 })();

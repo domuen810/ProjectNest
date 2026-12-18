@@ -27,6 +27,12 @@ public interface ISurveyService
         bool canManageAllProjects,
         CancellationToken cancellationToken);
 
+    Task DeleteWorkOrderAsync(
+        Guid workOrderId,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken);
+
     Task<SurveyWorkspaceRecord> UpdateWorkOrderAsync(
         Guid workOrderId,
         DateOnly? plannedSurveyDate,
@@ -62,6 +68,7 @@ public interface ISurveyService
 
     Task<SurveyWorkspaceRecord> CreateVisitAsync(
         Guid workOrderId,
+        string surveyType,
         DateOnly plannedDate,
         IReadOnlyList<SurveyPersonnelInput> personnel,
         Guid userId,

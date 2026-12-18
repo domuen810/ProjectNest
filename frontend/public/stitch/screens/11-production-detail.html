@@ -209,10 +209,10 @@
 <div class="max-w-[1400px] mx-auto px-8 py-6 flex flex-col gap-6">
 <!-- Breadcrumb & Return Links -->
 <div class="flex items-center justify-between text-label-lg font-label-lg">
-<a class="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface transition-colors duration-150" href="#">
+<a class="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface transition-colors duration-150" href="/production" target="_top">
 <span>← Return to Production Register</span>
 </a>
-<a class="inline-flex items-center gap-1.5 text-on-surface hover:text-on-primary-fixed-variant transition-colors duration-150" href="#">
+<a class="inline-flex items-center gap-1.5 text-on-surface hover:text-on-primary-fixed-variant transition-colors duration-150" data-section="Overview" href="/project" target="_top">
 <span>Open Project →</span>
 </a>
 </div>
@@ -221,26 +221,26 @@
 <div class="flex flex-wrap items-start justify-between gap-4 pb-5">
 <div class="flex flex-col gap-1.5">
 <div class="flex items-center gap-3 flex-wrap">
-<span class="text-label-md font-label-md text-on-surface-variant bg-surface-container px-2.5 py-1 rounded-lg border border-outline-variant">PRJ-2026-041</span>
-<h2 class="text-headline-md font-headline-md text-on-surface">PO-2026-018</h2>
+<span class="text-label-md font-label-md text-on-surface-variant bg-surface-container px-2.5 py-1 rounded-lg border border-outline-variant" id="project-number">AF-ODC-2026-041</span>
+<h2 class="text-headline-md font-headline-md text-on-surface" id="order-number">PO-2026-018</h2>
 </div>
 <p class="text-body-md font-body-md text-on-surface-variant">Scope: <span class="text-on-surface font-medium">Flagship Counter · 48 m²</span></p>
 </div>
 <div class="flex flex-col items-end gap-1">
 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant">
 <span class="text-label-md font-label-md text-on-surface-variant">Production Order Status:</span>
-<span class="text-label-lg font-label-lg text-on-surface font-semibold">In Production</span>
+<span class="text-label-lg font-label-lg text-on-surface font-semibold" data-order-status>In Production</span>
 </div>
 <span class="text-label-sm font-label-sm text-on-surface-variant">Status transitions: Standard 14-day factory lead time</span>
 </div>
 </div>
 <!-- Persistent Project Tabs -->
 <nav aria-label="Project Sections" class="flex items-center gap-2 border-t border-outline-variant py-3">
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">Overview</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">Surveys</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">Drawings</a>
-<a aria-current="page" class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg bg-[#fff5f5] text-[#dc2626] font-semibold" href="#">Production</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">History</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" data-section="Overview" href="/project" target="_top">Overview</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" data-section="Surveys" href="/surveys" target="_top">Surveys</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" data-section="Drawings" href="/drawings" target="_top">Drawings</a>
+<a aria-current="page" class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg bg-[#fff5f5] text-[#dc2626] font-semibold" data-section="Production" href="/production/PO-2026-018" target="_top">Production</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" data-section="History" href="/project#timeline" target="_top">History</a>
 </nav>
 </section>
 <!-- Top Bento Row: Order Summary & Drawing Basis -->
@@ -255,7 +255,7 @@
 <div class="flex flex-col gap-1">
 <span class="text-label-sm font-label-sm text-on-surface-variant uppercase">Production Order Status</span>
 <div class="flex items-center gap-2">
-<span class="text-body-md font-body-md text-on-surface font-medium">In Production</span>
+<span class="text-body-md font-body-md text-on-surface font-medium" data-order-status>In Production</span>
 <span class="text-label-sm font-label-sm text-on-surface-variant">(Standard 14-day factory lead time)</span>
 </div>
 </div>
@@ -289,11 +289,11 @@
 <div class="flex flex-col gap-4">
 <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-outline-variant">
 <span class="text-body-sm font-body-sm text-on-surface-variant">Initial Production Drawing Revision</span>
-<a class="text-label-lg font-label-lg text-on-surface hover:underline" href="#">Rev 1.0</a>
+<a class="text-label-lg font-label-lg text-on-surface hover:underline" data-section="Drawings" href="/drawings" target="_top">Rev 1.0</a>
 </div>
 <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-outline-variant">
 <span class="text-body-sm font-body-sm text-on-surface-variant">Current Production Drawing Revision</span>
-<a class="text-label-lg font-label-lg text-on-surface hover:underline" href="#">Rev 2.1</a>
+<a class="text-label-lg font-label-lg text-on-surface hover:underline" data-section="Drawings" href="/drawings" target="_top">Rev 2.1</a>
 </div>
 </div>
 </div>
@@ -534,4 +534,21 @@
 </div>
 </main>
 </div>
+<script>
+  const order = new URLSearchParams(location.search).get('order');
+  const sample = new Map([
+    ['PO-2026-018', ['AF-ODC-2026-041', 'Planned']],
+    ['PO-2026-015', ['KIEHLS-P66-2026-038', 'In Production']],
+    ['PO-2026-012', ['LOREAL-P66-2026-035', 'Completed']],
+    ['PO-2026-009', ['YSL-IFS-2026-032', 'Cancelled']],
+    ['PO-2026-007', ['LANCOME-SKP-2026-029', 'In Production']],
+    ['PO-2026-021', ['AF-ODC-2026-041', 'Planned']],
+  ]).get(order);
+  if (sample) {
+    document.getElementById('order-number').textContent = order;
+    document.getElementById('project-number').textContent = sample[0];
+    document.querySelectorAll('[data-order-status]').forEach(label => label.textContent = sample[1]);
+    document.querySelector('[data-section="Production"]').href = '/production/' + order;
+  }
+</script>
 <script src="../preview-notice.js"></script></body></html>

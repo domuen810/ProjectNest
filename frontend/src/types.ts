@@ -5,7 +5,7 @@ export type Store = {
   mallId: string
   mallName: string
   storeCode: string | null
-  unitNumber: string | null
+  shopNumber: string | null
   storeType: 0 | 1 | null
   status: number
   createdAt?: string
@@ -137,6 +137,7 @@ export type SurveyWorkspaceRecord = {
 }
 
 export type SurveyWorkspace = {
+  personnelNames?: string[]
   projects: SurveyProjectOption[]
   workOrders: SurveyWorkspaceRecord[]
   canOverrideResponsibleDesigner: boolean
@@ -193,34 +194,36 @@ export type ProjectLifecycleTimeline = {
 export type CreateStoreRequest = {
   brandId: string
   mallId: string
-  storeCode: string
-  unitNumber: string
+  shopNumber: string
   storeType: 0 | 1
   status: 0 | 1
 }
-export type UpdateStoreIdentityRequest = Pick<CreateStoreRequest, 'storeCode' | 'unitNumber' | 'storeType'>
+export type UpdateStoreIdentityRequest = Pick<CreateStoreRequest, 'shopNumber' | 'storeType'>
 
 export type ProjectBrandOption = { id: string; name: string; code: string }
-export type ProjectMallOption = { id: string; name: string; city: string }
+export type ProjectMallOption = { id: string; name: string; code: string; city: string }
 
 export type DrawingFileRecord = { id: string; fileName: string; contentType: string; fileSize: number; role: string }
 export type DrawingRevisionRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   stage: string; revisionNumber: string; changeScope: string; changeReason: string
   changeSummary: string | null; feedbackOrChangeRequest: string | null; affectedPagesOrAreas: string | null
-  isCurrent: boolean; createdByUserId: string; createdAt: string; files: DrawingFileRecord[]
+  isCurrent: boolean; createdByUserId: string; createdByName: string; createdAt: string; files: DrawingFileRecord[]
 }
 export type ReworkRecordView = { progressId: string; reason: string; note: string | null; recordedByUserId: string; recordedAt: string }
-export type WorkshopProgressRecord = { progressId: string; productionOrderId: string; workshopName: string; status: string; reworkHistory: ReworkRecordView[] }
+export type WorkshopProgressRecord = { progressId: string; productionOrderId: string; workshopName: string; status: string; reworkHistory: ReworkRecordView[]; history: { previousStatus: string; newStatus: string; changedAt: string; changedBy: string }[] }
 export type ProductionOrderRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   orderNumber: string; scope: string; status: string
+  initialDrawingRevisionId: string; currentDrawingRevisionId: string; createdByName: string; updatedByName: string
   initialDrawingRevisionNumber: string; initialDrawingStage: string
   currentDrawingRevisionNumber: string; currentDrawingStage: string
   createdAt: string; updatedAt: string; workshops: WorkshopProgressRecord[]
 }
 
 export type CreateProjectRequest = {
+  brandId: string
+  mallId: string
   storeId: string
   projectNature: 0 | 1
   projectCategory: 0 | 1
@@ -240,7 +243,6 @@ export type CreateProjectRequest = {
   initialArea?: number
   measuredArea?: number
   floor?: string
-  shopNumber?: string
   initialRequirements?: string
   responsibleDesignerId?: string
   brandContactName?: string
@@ -289,4 +291,11 @@ export type UpdateIdentityUserRequest = {
   jobPositionCode: string
   isActive: boolean
   systemRoleCodes: string[]
+}
+
+export type RegisterProject = Pick<Project, 'id' | 'projectNumber' | 'brandNameSnapshot' | 'mallNameSnapshot' |
+  'responsibleDesignerId' | 'status' | 'openingDate' | 'shopNumber' | 'createdAt'> & {
+  responsibleDesignerName: string | null
+  approval: { approvedBy: string; approvedAt: string; drawingRevisionId: string; revisionNumber: string } | null
+  currentDrawings: { id: string; stage: string; revisionNumber: string }[]
 }

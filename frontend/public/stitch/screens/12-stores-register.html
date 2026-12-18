@@ -122,8 +122,9 @@
 .data-table-scroll:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
-</style></head>
-<body class="bg-surface text-on-surface antialiased min-h-screen flex">
+</style><link href="../directory.css" rel="stylesheet">
+</head>
+<body data-directory="store" class="bg-surface text-on-surface antialiased min-h-screen flex">
 <aside class="bg-surface-container dark:bg-surface-container-high border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 w-60 py-6 px-4 shrink-0">
 <div class="flex flex-col gap-6 overflow-y-auto">
 <div class="flex items-center gap-2.5 px-2">
@@ -211,19 +212,16 @@
 <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant flex-1">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">info</span>
 <p class="text-body-sm font-body-sm text-on-surface-variant">
-            Static design preview; sample content is not connected to the workspace API.
+            Stores and linked projects use live workspace data.
           </p>
 </div>
-<div class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-high border border-outline-variant shrink-0">
-<span class="material-symbols-outlined text-[16px] text-on-surface-variant">lock_clock</span>
-<span class="text-label-md font-label-md text-on-surface-variant">Write access rules pending</span>
-</div>
+<button id="directory-create" type="button" class="directory-primary" hidden>+ Create Store</button>
 </div>
 <section class="flex flex-col gap-2">
 <div class="flex flex-wrap items-baseline justify-between gap-4">
-<h2 class="text-headline-md font-headline-md text-on-surface">Stores (42)</h2>
+<h2 class="text-headline-md font-headline-md text-on-surface">Stores (—)</h2>
 <span class="text-label-md font-label-md text-on-surface-variant bg-surface-container-low px-3 py-1 rounded-lg border border-outline-variant">
-            Lifecycle: Pre-Opening → Open → Closed (Closed is terminal; no reopen action).
+            Pre-Opening → Open ↔ Closed
           </span>
 </div>
 <p class="text-body-md font-body-md text-on-surface-variant max-w-3xl">
@@ -234,140 +232,65 @@
 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
 <div class="md:col-span-4 relative">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
-<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by Brand, Mall, City, or linked Project..." type="text">
+<input id="store-search" class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" placeholder="Search by code, shop, Brand, Mall, city or Project…" type="text">
 </div>
 <div class="md:col-span-2">
-<select aria-label="Filter by Brand" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Brands</option>
-<option>L&#39;Oréal Paris</option>
-<option>Lancôme</option>
-<option>Kiehl&#39;s</option>
+<select aria-label="Filter by Brand" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="store-brand">
+<option value="">All Brands</option>
 </select>
 </div>
 <div class="md:col-span-2">
-<select aria-label="Filter by Mall or City" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Malls / Cities</option>
-<option>Plaza 66 · Shanghai</option>
-<option>SKP Beijing · Beijing</option>
+<select aria-label="Filter by Mall or City" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="store-mall">
+<option value="">All Malls / Cities</option>
 </select>
 </div>
 <div class="md:col-span-2">
-<select aria-label="Filter by Store Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Store Statuses</option>
-<option>Pre-Opening</option>
-<option>Open</option>
-<option>Closed</option>
-<option>Inactive / Historical</option>
+<select aria-label="Filter by Store Status" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="store-status">
+<option value="">All Store Statuses</option>
 </select>
 </div>
 <div class="md:col-span-2">
-<select aria-label="Filter by Linked Project" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary">
-<option>All Linked Projects</option>
-<option>PRJ-2026-041</option>
-<option>PRJ-2026-038</option>
-<option>PRJ-2026-035</option>
+<select aria-label="Filter by Linked Project" class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-1 focus:ring-primary" id="store-project">
+<option value="">All Linked Projects</option>
 </select>
 </div>
 </div>
 <div class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant pt-1">
 <span class="material-symbols-outlined text-[16px]">history</span>
-<span>Inactive/stale references shown as historical read context only; no new selection behavior.</span>
+<span>Select a store to see its linked projects.</span>
 </div>
 </section>
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
 <div class="overflow-x-auto data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
 <thead>
 <tr class="bg-surface-container-low border-b border-outline-variant">
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[300px] whitespace-nowrap">Store (Generated Brand – Mall)</th>
+<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[300px] whitespace-nowrap">Store Code</th>
 <th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[180px] whitespace-nowrap">Brand</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[230px] whitespace-nowrap">Mall + City</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[160px] whitespace-nowrap">Store Status</th>
-<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[280px] whitespace-nowrap">Linked Projects</th>
+<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[230px] whitespace-nowrap">Mall</th>
+<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[160px] whitespace-nowrap">Shop Number</th>
+<th class="py-3 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Status</th>
+<th class="py-3 px-4 text-right text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider">Actions</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
-<tr class="bg-surface-container-low/60 hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap">L&#39;Oréal Paris – Plaza 66</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap">L&#39;Oréal Paris</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap">Plaza 66 · Shanghai</td>
-<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                    Open
-                  </span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[280px] whitespace-nowrap">42 projects</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap">Lancôme – SKP Beijing</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap">Lancôme</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap">SKP Beijing · Beijing</td>
-<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-amber-50 text-amber-700 border border-amber-200/80">
-                    Pre-Opening
-                  </span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[280px] whitespace-nowrap">42 projects</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap">Kiehl&#39;s – Harbour City</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap">Kiehl&#39;s</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap">Harbour City · Hong Kong</td>
-<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                    Open
-                  </span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[280px] whitespace-nowrap">42 projects</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
-<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap">YSL Beauty – IFS Chengdu</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap">YSL Beauty</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap">IFS Chengdu · Chengdu</td>
-<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-container-high text-on-surface-variant">
-                    Closed
-                  </span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[280px] whitespace-nowrap">42 projects</td>
-</tr>
-<tr class="bg-surface-container-low/40 text-on-surface-variant">
-<td class="py-3.5 px-4 text-body-md font-body-md min-w-[300px] whitespace-nowrap">Guerlain – MixC Shenzhen</td>
-<td class="py-3.5 px-4 text-body-md font-body-md min-w-[180px] whitespace-nowrap">Guerlain</td>
-<td class="py-3.5 px-4 text-body-md font-body-md min-w-[230px] whitespace-nowrap">MixC Shenzhen · Shenzhen</td>
-<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-variant text-on-surface-variant border border-outline-variant">
-                    Inactive / Historical
-                  </span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md min-w-[280px] whitespace-nowrap">42 projects</td>
-</tr>
-</tbody>
+<tbody id="stores-body" class="divide-y divide-outline-variant"></tbody>
 </table>
 </div>
 <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border-t border-outline-variant">
-<div class="text-body-sm font-body-sm text-on-surface-variant">
-            Showing 1–5 of 42 Stores
-          </div>
-<div class="flex items-center gap-1">
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<div id="stores-count" class="text-body-sm font-body-sm text-on-surface-variant" role="status">Loading stores…</div>
+<nav id="stores-pages" aria-label="Pagination" class="flex items-center gap-1">
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>
               Previous
             </button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">
-              1
-            </button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">
-              2
-            </button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>
               Next
             </button>
-</div>
+</nav>
 </div>
 </section>
-<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
+<section hidden id="store-details" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
 <div>
-<h3 class="text-title-lg font-title-lg text-on-surface">Store Detail Preview — L&#39;Oréal Paris – Plaza 66</h3>
+<h3 class="text-title-lg font-title-lg text-on-surface">Store Details</h3>
 <p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
               Read-only relationship summary and linked project history.
             </p>
@@ -375,22 +298,20 @@
 <div class="flex flex-wrap items-center gap-4 text-body-md font-body-md">
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Brand:</span>
-<span class="font-medium text-on-surface">L&#39;Oréal Paris</span>
+<span class="font-medium text-on-surface" id="detail-brand"></span>
 </div>
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Mall:</span>
-<span class="font-medium text-on-surface">Plaza 66 · Shanghai</span>
+<span class="font-medium text-on-surface" id="detail-mall"></span>
 </div>
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Store Status:</span>
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                Open
-              </span>
+<span id="detail-status"></span>
 </div>
 </div>
 </div>
 <div class="space-y-3">
-<h4 class="text-title-md font-title-md text-on-surface">Linked Projects (42)</h4>
+<h4 class="text-title-md font-title-md text-on-surface">Linked Projects</h4>
 <div class="overflow-x-auto border border-outline-variant rounded-xl data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
 <thead>
 <tr class="bg-surface-container-low border-b border-outline-variant">
@@ -401,34 +322,44 @@
 <th class="py-2.5 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[180px] whitespace-nowrap">Project Status</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant">
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[150px] whitespace-nowrap">PRJ-2026-041</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap">New</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[220px] whitespace-nowrap">Permanent Counter</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[160px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-container-high text-on-surface-variant">
-                      Completed
-                    </span>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[150px] whitespace-nowrap">PRJ-2026-038</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap">Renovation</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[220px] whitespace-nowrap">Independent Beauty Room</td>
-<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[160px] whitespace-nowrap">2026-04-18</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                      Active
-                    </span>
-</td>
-</tr>
-</tbody>
+<tbody id="linked-projects-body" class="divide-y divide-outline-variant"></tbody>
 </table>
 </div>
 </div>
 </section>
 </main>
 </div>
+<template id="stores-row">
+<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
+<td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap"></td>
+<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap"></td>
+<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap"></td>
+<td class="py-3.5 px-4 min-w-[160px] whitespace-nowrap">
+
+</td>
+<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap"></td>
+<td class="py-3.5 px-4 text-right"></td>
+</tr>
+</template>
+<template id="badge-open"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80"></span></template>
+<template id="badge-pre-opening"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-amber-50 text-amber-700 border border-amber-200/80"></span></template>
+<template id="badge-closed"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-surface-container-high text-on-surface-variant"></span></template>
+<template id="linked-projects-row">
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-3 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[150px] whitespace-nowrap"></td>
+<td class="py-3 px-4 text-body-md font-body-md text-on-surface min-w-[160px] whitespace-nowrap"></td>
+<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[220px] whitespace-nowrap"></td>
+<td class="py-3 px-4 text-body-md font-body-md text-on-surface-variant min-w-[160px] whitespace-nowrap"></td>
+<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">
+
+</td>
+</tr>
+</template>
+<template id="store-page-buttons"><button class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">
+              1
+            </button><button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button">
+              2
+            </button></template>
+<script src="../directory.js"></script>
+<script src="../stores-register.js"></script>
 <script src="../preview-notice.js"></script></body></html>

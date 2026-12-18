@@ -16,16 +16,17 @@ public class Brand
             throw new ArgumentException("Brand name is required.", nameof(name));
         }
 
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            throw new ArgumentException("Brand code is required.", nameof(code));
-        }
-
         Id = Guid.NewGuid();
         Name = name.Trim();
-        Code = code.Trim().ToUpperInvariant();
+        Code = DirectoryCode.Normalize(code);
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void ChangeCode(string code, bool referenced)
+    {
+        Code = DirectoryCode.Change(Code, code, referenced);
         UpdatedAt = DateTime.UtcNow;
     }
 

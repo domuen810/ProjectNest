@@ -32,7 +32,9 @@ import type {
   SurveyVisit,
 } from '../../types'
 
-const surveyTypes = ['InitialSurvey', 'ReMeasurement']
+import { visitTypes, visitTypeLabel } from './surveyTypes'
+
+const surveyTypes = Object.keys(visitTypes)
 const workOrderStatuses = ['Planned', 'InProgress', 'Paused', 'Completed', 'Cancelled']
 type SurveyVisitAction = 'edit' | 'source-file' | 'report' | 'confirm'
 type SurveyWorkOrderAction = 'edit' | 'add-visit' | 'final-report' | 'complete' | 'cancel'
@@ -66,10 +68,6 @@ function readExpandedWorkOrders(userId: string | undefined): Set<string> {
 
 function displayValue(value: string) {
   return value.replace(/([a-z])([A-Z])/g, '$1 $2')
-}
-
-function displaySurveyOccasion(value: string) {
-  return value === 'ReMeasurement' ? 'Re-survey' : displayValue(value)
 }
 
 function currentSurveyNode(workOrder: SurveyWorkOrder) {
@@ -683,6 +681,7 @@ function SurveyWorkOrderCard({
   const { error, isSaving, run } = useSurveyAction(onRefresh)
   const [activeAction, setActiveAction] = useState<SurveyWorkOrderAction | null>(null)
   const [notes, setNotes] = useState(workOrder.notes ?? '')
+  const [newVisitType, setNewVisitType] = useState('')
   const [newVisitDate, setNewVisitDate] = useState('')
   const [nextStepOpen, setNextStepOpen] = useState(false)
   const [newVisitPersonnel, setNewVisitPersonnel] = useState<SurveyPersonnel[]>([
@@ -715,7 +714,7 @@ function SurveyWorkOrderCard({
       >
         <span className="survey-work-order-summary">
           <strong title={surveyName}>{surveyName}</strong>
-          <span>{displaySurveyOccasion(workOrder.surveyType)}</span>
+          <span>{visitTypeLabel(workOrder.surveyType)}</span>
           <span
             className="survey-work-order-summary-created"
             title={`Created: ${formatDateTime(workOrder.createdAt)}`}
@@ -746,7 +745,7 @@ function SurveyWorkOrderCard({
             <div>
               <div className="stitch-header-chips">
                 <span>{record.projectNumber}</span>
-                <span>Type: {displaySurveyOccasion(workOrder.surveyType)}</span>
+                <span>Type: {visitTypeLabel(workOrder.surveyType)}</span>
               </div>
               <h2>Survey Work Order: SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</h2>
               <p>Created {formatDateTime(workOrder.createdAt)} · Current Responsible Designer: {designerName}</p>
@@ -1020,9 +1019,11 @@ function SurveyWorkOrderCard({
                       void run(async () => {
                         const result = await createSurveyVisit(
                           workOrder.id,
+                          newVisitType,
                           newVisitDate,
                           newVisitPersonnel,
                         )
+                        setNewVisitType('')
                         setNewVisitDate('')
                         setNewVisitPersonnel([{ name: '', phone: '' }])
                         setActiveAction(null)
@@ -1030,6 +1031,13 @@ function SurveyWorkOrderCard({
                       })
                     }}
                   >
+                    <label className="field">
+                      Visit type
+                      <select required disabled={isSaving} value={newVisitType} onChange={event => setNewVisitType(event.target.value)}>
+                        <option value="">Select visit type</option>
+                        {Object.entries(visitTypes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                      </select>
+                    </label>
                     <label className="field">
                       Planned measurement date
                       <input
@@ -1091,7 +1099,7 @@ function CreateWorkOrderForm({
     { name: '', phone: '' },
   ])
   const [notes, setNotes] = useState('')
-  const [surveyType, setSurveyType] = useState('InitialSurvey')
+  const [surveyType, setSurveyType] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -1199,14 +1207,16 @@ function CreateWorkOrderForm({
             </label>
             {selectedProject && <ProjectSummaryCard project={selectedProject} />}
             <label className="field">
-              Measurement occasion
+              Visit type
               <select
                 disabled={isSaving}
                 onChange={(event) => setSurveyType(event.target.value)}
                 value={surveyType}
+                required
               >
+                <option value="">Select visit type</option>
                 {surveyTypes.map((type) => (
-                  <option key={type} value={type}>{displaySurveyOccasion(type)}</option>
+                  <option key={type} value={type}>{visitTypeLabel(type)}</option>
                 ))}
               </select>
             </label>
@@ -1480,10 +1490,10 @@ export default function SurveyWorkspacePage() {
             </select>
           </label>
           <label className="field">
-            <span>Measurement Occasion</span>
+            <span>Visit Type</span>
             <select onChange={(event) => updateFilter('surveyType', event.target.value)} value={surveyType}>
-              <option value="">All Measurement Occasions</option>
-              {surveyTypes.map((type) => <option key={type} value={type}>{displaySurveyOccasion(type)}</option>)}
+              <option value="">All Visit Types</option>
+              {surveyTypes.map((type) => <option key={type} value={type}>{visitTypeLabel(type)}</option>)}
             </select>
           </label>
           <label className="field">
@@ -1554,7 +1564,7 @@ export default function SurveyWorkspacePage() {
                         SWO-{String(record.workOrder.surveyNumber).padStart(3, '0')}
                         <span className="visually-hidden survey-work-order-summary">
                           <strong>{record.projectNumber}_{String(record.workOrder.surveyNumber).padStart(3, '0')}_site_survey</strong>
-                          <span>{displaySurveyOccasion(record.workOrder.surveyType)}</span>
+                          <span>{visitTypeLabel(record.workOrder.surveyType)}</span>
                           <span className="survey-work-order-summary-created">Created: {formatDateTime(record.workOrder.createdAt)}</span>
                           <span className="survey-work-order-summary-designer">Designer: {workspace!.projects.find((project) => project.id === record.projectId)?.responsibleDesignerName ?? 'Not assigned'}</span>
                           <span className="survey-work-order-summary-progress">Progress: {currentSurveyNode(record.workOrder).label}</span>

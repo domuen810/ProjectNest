@@ -156,7 +156,8 @@ public sealed class EfProjectLifecycleTimelineRepository(
             .Select(workOrder => new SurveyWorkOrderTimelineView(
                 workOrder.Id,
                 workOrder.SurveyNumber,
-                workOrder.SurveyType.ToString(),
+                (workOrder.Visits.OrderBy(visit => visit.CreatedAt).ThenBy(visit => visit.Id)
+                    .LastOrDefault()?.SurveyType ?? workOrder.SurveyType).ToString(),
                 workOrder.Status.ToString(),
                 workOrder.PlannedSurveyDate,
                 workOrder.CreatedAt,

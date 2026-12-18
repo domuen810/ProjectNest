@@ -15,6 +15,14 @@ namespace ProjectNest.Infrastructure.Surveys;
 
 public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurveyRepository
 {
+    public async Task<IReadOnlyList<string>> GetPersonnelNamesAsync(CancellationToken cancellationToken) =>
+        await dbContext.ProjectUsers.AsNoTracking()
+            .Where(user => user.IsActive)
+            .Select(user => user.Name)
+            .Distinct()
+            .OrderBy(name => name)
+            .ToArrayAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SurveyProjectOption>> GetProjectOptionsAsync(
         Guid userId,
         bool canManageAllProjects,
@@ -85,7 +93,9 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
 
         if (surveyType.HasValue)
         {
-            query = query.Where(workOrder => workOrder.SurveyType == surveyType.Value);
+            query = query.Where(order =>
+                (order.Visits.OrderByDescending(visit => visit.CreatedAt).ThenByDescending(visit => visit.Id)
+                    .Select(visit => (SurveyType?)visit.SurveyType).FirstOrDefault() ?? order.SurveyType) == surveyType.Value);
         }
 
         if (status.HasValue)
@@ -279,6 +289,13 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
             .ToArray();
     }
 
+    public void Remove(SurveyWorkOrder workOrder)
+    {
+        dbContext.SurveyVisitFiles.RemoveRange(workOrder.Visits.SelectMany(visit => visit.Files));
+        dbContext.SurveyVisits.RemoveRange(workOrder.Visits);
+        dbContext.SurveyWorkOrders.Remove(workOrder);
+    }
+
     public void Add(SurveyWorkOrder workOrder) => dbContext.SurveyWorkOrders.Add(workOrder);
 
     public void Add(StoredFile file) => dbContext.StoredFiles.Add(file);
@@ -452,7 +469,7 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
             var timelineWorkOrder = new SurveyWorkOrderTimelineView(
                 workOrder.Id,
                 workOrder.SurveyNumber,
-                workOrder.SurveyType.ToString(),
+                visitViews.LastOrDefault()?.SurveyType ?? workOrder.SurveyType.ToString(),
                 workOrder.Status.ToString(),
                 workOrder.PlannedSurveyDate,
                 workOrder.CreatedAt,

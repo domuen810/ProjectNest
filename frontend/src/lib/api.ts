@@ -5,6 +5,7 @@ import type {
   IdentityUser,
   DrawingRevisionRecord,
   ProductionOrderRecord,
+  RegisterProject,
   JobPosition,
   ProjectLifecycleTimeline,
   Project,
@@ -259,7 +260,7 @@ function isStore(value: unknown): value is Store {
     typeof value.mallId === 'string' &&
     typeof value.mallName === 'string' &&
     (value.storeCode === null || typeof value.storeCode === 'string') &&
-    (value.unitNumber === null || typeof value.unitNumber === 'string') &&
+    (value.shopNumber === null || typeof value.shopNumber === 'string') &&
     (value.storeType === null || value.storeType === 0 || value.storeType === 1) &&
     typeof value.status === 'number'
   )
@@ -335,6 +336,9 @@ export async function fetchSurveyWorkspace(
   return {
     projects: value.projects,
     workOrders: value.workOrders,
+    personnelNames: Array.isArray(value.personnelNames)
+      ? value.personnelNames.filter((name): name is string => typeof name === 'string')
+      : [],
     canOverrideResponsibleDesigner: value.canOverrideResponsibleDesigner,
   }
 }
@@ -387,6 +391,16 @@ export async function createSurveyWorkOrder(request: {
   return record
 }
 
+export async function deleteSurveyWorkOrder(workOrderId: string): Promise<void> {
+  const token = await fetchRequestAntiforgeryToken()
+  const response = await fetch(`${API_BASE_URL}/surveys/work-orders/${encodeURIComponent(workOrderId)}`, {
+    method: 'DELETE',
+    headers: { RequestVerificationToken: token },
+  })
+  if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+  window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+}
+
 export async function updateSurveyWorkOrder(
   workOrderId: string,
   request: { plannedSurveyDate: string | null; notes: string | null },
@@ -396,10 +410,12 @@ export async function updateSurveyWorkOrder(
 
 export async function createSurveyVisit(
   workOrderId: string,
+  surveyType: string,
   plannedDate: string,
   personnel: SurveyPersonnel[],
 ): Promise<SurveyWorkspaceRecord> {
   return surveyJsonRequest(`/surveys/work-orders/${workOrderId}/visits`, 'POST', {
+    surveyType,
     plannedDate,
     personnel,
   })
@@ -528,6 +544,18 @@ export async function fetchStores(signal?: AbortSignal): Promise<Store[]> {
   return parseStores(await getJson('/stores', signal))
 }
 
+export async function fetchDirectory(kind: 'brands' | 'malls', signal?: AbortSignal) {
+  const values = await getJson(`/${kind}`, signal)
+  if (!Array.isArray(values)) throw new Error('Invalid directory response.')
+  return values.map(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string' ||
+        typeof item.code !== 'string' || typeof item.isActive !== 'boolean') {
+      throw new Error('Invalid directory record.')
+    }
+    return { id: item.id, name: item.name, code: item.code, isActive: item.isActive }
+  })
+}
+
 export async function fetchProjectBrands(signal?: AbortSignal): Promise<ProjectBrandOption[]> {
   const value = await getJson('/project-reference/brands', signal)
   if (!Array.isArray(value)) throw new Error('The Brand options API returned an invalid response.')
@@ -540,7 +568,7 @@ export async function fetchProjectBrands(signal?: AbortSignal): Promise<ProjectB
 export async function fetchProjectMalls(signal?: AbortSignal): Promise<ProjectMallOption[]> {
   const value = await getJson('/project-reference/malls', signal)
   if (!Array.isArray(value)) throw new Error('The Mall options API returned an invalid response.')
-  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.city === 'string')) {
+  if (!value.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.code === 'string' && typeof item.city === 'string')) {
     throw new Error('The Mall options API returned an invalid Mall.')
   }
   return value as ProjectMallOption[]
@@ -824,4 +852,24 @@ function humanizeFieldName(field: string): string {
   const normalized = `${field.charAt(0).toLowerCase()}${field.slice(1)}`
 
   return labels[normalized] ?? normalized.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
+}
+
+export async function fetchRegister(projectId?: string, signal?: AbortSignal): Promise<RegisterProject[]> {
+  const data = await getJson('/projects/register' + (projectId ? '?projectId=' + encodeURIComponent(projectId) : ''), signal)
+  if (!Array.isArray(data) || !data.every(item => isRecord(item) && typeof item.id === 'string' &&
+    typeof item.projectNumber === 'string' && Array.isArray(item.currentDrawings)))
+    throw new Error('Could not load project and drawing information.')
+  return data as RegisterProject[]
+}
+
+export async function postRecord(path: string, data: object): Promise<{ id: string }> {
+  const response = await fetch(API_BASE_URL + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', RequestVerificationToken: await fetchRequestAntiforgeryToken() },
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+  const record = await response.json()
+  window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+  return record
 }

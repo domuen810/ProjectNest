@@ -46,32 +46,39 @@ The following areas are outside the initial MVP:
 * Pausing or cancelling a Project requires a reason; other status changes do not require one.
 * An Active Project may be paused, cancelled, or completed; a Paused Project may be resumed or cancelled. Cancelled and Completed Projects do not transition further.
 * Store remains a separate Brand-in-Mall location with lifecycle `PreOpening`, `Open`, `Closed` and a one-to-many relationship to Project; counter classification belongs to Project.
-* New Projects require a Store associated with an active Brand and an active Mall.
-* Store creation and identity updates are restricted to `ADMIN` and `MANAGER`.
+* Brand and Mall each require a full Name and a manually entered Code. Codes use ASCII letters and digits, are stored uppercase and are globally unique within each entity type. Any Store or Saved Contact locks its owner's Code, including inactive records.
+* Mall City, Address and site access instructions can be updated. Brand and Mall creation supports saved contacts and private reference files. Each file may be up to 50 MB. Both forms accept PDF, DWG and XLSX, and Brands also accept ZIP.
+* Staff can view directory records and download linked files. Administrators and managers can also create, edit, activate and deactivate records. Deactivation preserves history and prevents selection for new work.
+* A Store requires a Brand, Mall, Shop Number and Store Type. The server generates `BrandCode-MallCode-ShopNumber`. Trim surrounding whitespace, preserve internal characters and leading zeroes, and uppercase the generated code. Both Store Code and the case-insensitive Brand, Mall and Shop Number combination must be unique across all statuses.
+* Correcting a Shop Number regenerates the Store Code. A change of Brand or Mall requires a new Store. Reopen a Closed Store to reuse its combination.
+* Select Brand and Mall before choosing a matching Store by its code. A new Project requires an active Brand, active Mall and a complete PreOpening or Open Store. The server checks all three IDs and copies the current Shop Number to an independent snapshot. A deliberate Project reassignment takes a fresh snapshot. Editing the same Project or correcting its Store does not change the snapshot.
+* Project Number uses `BrandCode-MallCode-YYYY-NNN`. Creation time in Pacific/Auckland determines the year. Each Brand and Mall pair starts at 001 each year. The sequence continues through 1000 and beyond. Deleting a Project never makes its number available again. Reassignment and directory changes preserve the number.
+* Directory registers use a shared vertical Actions menu. Brand and Mall actions include View Details, Edit and Activate or Deactivate. Store actions include View Details, Edit and the applicable Open, Close or Reopen transition.
 * SavedContact is an MVP reusable contact directory associated with either a Brand or a Mall.
 
 ### Site Survey
 
 * A Project can have multiple Site Survey Work Orders throughout its lifecycle.
-* Each independent measurement occasion has its own Survey Work Order. Initial Survey and a subsequent Re-survey are separate Work Orders, not different Visit types within one Work Order.
+* The user selects a Visit Type for every Visit, including Visit 1. The choices are Initial Survey (`InitialSurvey`), Re-measurement (`ReMeasurement`), and Follow-up Survey (`FollowUpSurvey`).
+* The Work Order displays the type of the most recently created Visit, independent of its planned date and status. Adding a Visit preserves all previous Visit types.
 * Each Survey Work Order can contain multiple sequential Survey Visits.
 * SurveyWorkOrder statuses are `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancelled`; SurveyVisit statuses are `Planned`, `InProgress`, `Completed`, and `Cancelled`.
 * Each SurveyWorkOrder has an automatically assigned number that is unique within its Project; together with the Project number it identifies the survey.
 * A Project can have multiple Survey Work Orders but only one unfinished Work Order (`Planned`, `InProgress`, or `Paused`) at a time.
 * A SurveyWorkOrder contains one or more SurveyVisits; its first visit is created with the work order, and each visit requires a planned measurement date and at least one survey person.
-* Visits within a Work Order are sequential. Only one unfinished (`Planned` or `InProgress`) Visit may exist at a time.
-* A new Visit can be started only after the previous Visit is completed or cancelled. Completing a Visit does not complete its parent Work Order.
+* A Work Order may have multiple `Planned` Visits and at most one `InProgress` Visit. Visits follow creation order.
+* A Visit can be started or confirmed only after all earlier Visits are completed or cancelled. Completing a Visit does not complete its parent Work Order.
 * SurveyWorkOrder creation time is system-generated; the planned measurement date is recorded on its SurveyVisit.
 * Each visit may link multiple StoredFiles, while the work order may link at most one final report StoredFile.
 * Survey personnel are recorded per SurveyVisit using name and phone; they are not Users and may differ between visits.
 * Only the project's currently assigned responsible Designer can confirm a SurveyVisit and submit the final survey report.
 * After uploading the measurement report, the responsible Designer must explicitly select `Complete Work Order`. Uploading the report or completing all Visits never automatically completes the Work Order.
 * The Work Order remains unfinished until the responsible Designer manually confirms completion, subject to the existing requirement that it has a report and no unfinished Visits.
-* If further measurement is required after a Work Order is completed, a new Re-survey Work Order must be created. A completed Work Order is never reopened for subsequent measurement, and the new Work Order follows the same Visit and manual-completion rules.
+* If further measurement is required after a Work Order is completed, a new Work Order must be created. A completed Work Order is never reopened for subsequent measurement, and the new Work Order follows the same Visit and manual-completion rules.
 * A paused work order resumes to its previous status. Cancelling a work order also cancels its unfinished visits; records are retained.
 * The signed survey pack and related survey documents can be stored with the project.
 
-The earlier assumption that one Work Order could contain Initial Survey and later Re-measurement occasions as different Visit types is superseded. Existing historical enum and persistence fields must not be used to reinterpret a Re-survey as a Visit of an Initial Survey Work Order.
+The Surveys register opens a creation dialog. Saving creates the numbered order with Visit 1. Requirement files are attached to that Visit. The editable preview opens at `/surveys/work-orders/preview?workOrderId=<id>`.
 
 ### Drawing Management
 
@@ -101,7 +108,7 @@ The earlier assumption that one Work Order could contain Initial Survey and late
 * A project may initially have no responsible Designer and can be assigned one later.
 * Responsible Designer assignment changes are retained as history.
 * A Site Survey Work Order belongs to one project.
-* Each independent survey measurement occasion is represented by its own SurveyWorkOrder; Re-survey creates a new Work Order rather than a new type of Visit under a completed Work Order.
+* A SurveyWorkOrder can contain Visits of different types. A completed Work Order cannot accept additional Visits.
 * SurveyWorkOrder additionally supports the `Paused` status.
 * SurveyPersonnel belongs to a SurveyVisit and records only name and phone; it has no User relationship.
 * The signed survey pack is retained as part of the project record.

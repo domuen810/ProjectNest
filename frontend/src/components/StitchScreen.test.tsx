@@ -6,11 +6,22 @@ import { describe, expect, it, vi } from 'vitest'
 import StitchScreen from './StitchScreen'
 
 describe('StitchScreen', () => {
-  it('identifies static screens as previews and loads the requested screen', () => {
+  it('forwards the overview brand to the project register', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/projects?brand=Aster+%26+Finch']}>
+        <StitchScreen screen="03-projects-register" title="Filtered projects" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTitle('Filtered projects').getAttribute('src'))
+      .toBe('/stitch/screens/03-projects-register.html?brand=Aster+%26+Finch')
+    unmount()
+  })
+
+  it('identifies directory screens as live data', () => {
     render(
       <MemoryRouter><StitchScreen screen="13-brands-register" title="Brands Register" /></MemoryRouter>,
     )
-    expect(screen.getByRole('note').textContent).toContain('not connected to the workspace API')
+    expect(screen.getByRole('note').textContent).toContain('live workspace data')
     expect(screen.getByTitle('Brands Register').getAttribute('src'))
       .toBe('/stitch/screens/13-brands-register.html')
   })
@@ -99,14 +110,11 @@ describe('StitchScreen', () => {
     expect(link?.getAttribute('target')).toBe('_top')
   })
 
-  it('links Create Work Order from the survey register to the work order preview', () => {
+  it('provides a dialog trigger rather than navigating to an empty preview', () => {
     const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
-    const link = Array.from(document.querySelectorAll('a'))
-      .find((element) => element.textContent?.includes('Create Work Order'))
-
-    expect(link?.getAttribute('href')).toBe('/surveys/work-orders/preview')
-    expect(link?.getAttribute('target')).toBe('_top')
+    expect(document.getElementById('create-survey')?.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(document.querySelector('a[href="/surveys/work-orders/preview"]')).toBeNull()
   })
 
   it('links Create Order from the production register to the creation preview', () => {
@@ -129,17 +137,14 @@ describe('StitchScreen', () => {
     expect(link?.getAttribute('target')).toBe('_top')
   })
 
-  it.each(['03-projects-register', '10-production-register'])(
-    'links every project number in %s to the project preview',
-    (screenName) => {
-      const html = readFileSync(`public/stitch/screens/${screenName}.html`, 'utf8')
-      const document = new DOMParser().parseFromString(html, 'text/html')
-      const links = Array.from(document.querySelectorAll('a'))
-        .filter((element) => /^PRJ-\d{4}-\d+$/.test(element.textContent?.trim() ?? ''))
+  it('links sample project numbers in the production preview to the project preview', () => {
+    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const links = Array.from(document.querySelectorAll('a'))
+      .filter((element) => /^[A-Z0-9]+-[A-Z0-9]+-\d{4}-\d+$/.test(element.textContent?.trim() ?? ''))
 
-      expect(links).toHaveLength(5)
-      expect(links.every((link) => link.getAttribute('href') === '/project')).toBe(true)
-      expect(links.every((link) => link.getAttribute('target') === '_top')).toBe(true)
-    },
-  )
+    expect(links).toHaveLength(5)
+    expect(links.every((link) => link.getAttribute('href') === '/project')).toBe(true)
+    expect(links.every((link) => link.getAttribute('target') === '_top')).toBe(true)
+  })
 })

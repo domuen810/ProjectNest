@@ -19,6 +19,7 @@ public sealed class ProjectCreationReferenceServiceTests
     public async Task CreationReferenceEndpoints_RequireProjectManagementPermission()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Services.AddAntiforgery();
         builder.Services.AddDbContext<ProjectNestDbContext>(
             options => options.UseInMemoryDatabase(Guid.NewGuid().ToString()));
         builder.Services.AddScoped<IProjectCreationReferenceService, EfProjectCreationReferenceService>();
@@ -84,8 +85,8 @@ public sealed class ProjectCreationReferenceServiceTests
     public async Task MallEligibility_RequiresAnActiveMall()
     {
         await using var db = CreateContext();
-        var active = new Mall("Active Mall", "Example City", "1 Example Street");
-        var inactive = new Mall("Inactive Mall", "Example City", "2 Example Street");
+        var active = new Mall("Active Mall", "AM", "Example City", "1 Example Street");
+        var inactive = new Mall("Inactive Mall", "IM", "Example City", "2 Example Street");
         inactive.Deactivate();
         db.Malls.AddRange(active, inactive);
         await db.SaveChangesAsync();
