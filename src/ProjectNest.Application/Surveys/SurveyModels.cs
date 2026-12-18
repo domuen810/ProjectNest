@@ -37,6 +37,7 @@ public sealed record SurveyWorkspaceView(
     IReadOnlyList<SurveyProjectOption> Projects,
     IReadOnlyList<SurveyWorkspaceRecord> WorkOrders)
 {
+    public IReadOnlyList<string> PersonnelNames { get; init; } = [];
     public bool CanOverrideResponsibleDesigner { get; init; }
 }
 

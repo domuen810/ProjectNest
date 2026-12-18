@@ -1,3 +1,4 @@
+import ProjectTabs, { projectLinks } from '../../components/ProjectTabs'
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import PageHeading from '../../components/PageHeading'
@@ -70,13 +71,7 @@ export function DrawingsPage() {
           <StatusBadge kind="project" value={project.status} />
         </section>
       )}
-      {project && <nav className="project-tabs" aria-label="Project sections">
-        <Link className="project-tab" to={`/projects/${project.id}#overview`}>Overview</Link>
-        <Link className="project-tab" to={`/surveys?projectId=${encodeURIComponent(project.id)}`}>Surveys</Link>
-        <Link className="project-tab project-tab-active" to={`/drawings?projectId=${encodeURIComponent(project.id)}`}>Drawings</Link>
-        <Link className="project-tab" to={`/production?projectId=${encodeURIComponent(project.id)}`}>Production</Link>
-        <Link className="project-tab" to={`/projects/${project.id}#timeline`}>History</Link>
-      </nav>}
+      {project && <ProjectTabs projectId={project.id} active="Drawings" />}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       {error && <div className="alert alert-error" role="alert"><strong>Drawing data could not be loaded</strong><p>{error}</p><button className="button button-secondary button-small" type="button" onClick={() => window.location.reload()}>Try again</button></div>}
       {project && <section className="panel drawing-approval-placeholder" aria-labelledby="drawing-approval-title">
@@ -95,7 +90,7 @@ export function DrawingsPage() {
       {!isLoading && !error && !projectId && <section className="panel">
         {revisions.length === 0 ? <div className="empty-state"><h2>No Drawing Revisions recorded</h2></div> : <div className="table-scroll" role="region" aria-label="Drawing Revisions register; scroll horizontally to view all columns" tabIndex={0}>
           <table className="data-table data-table--drawings"><thead><tr><th>Project Number</th><th>Brand / Mall</th><th>Stage</th><th>Revision</th><th>Current</th><th>Scope</th><th>Change Reason</th><th>Created</th><th>Files</th></tr></thead><tbody>
-            {revisions.map((revision) => <tr key={revision.id}><td><Link className="table-primary-link" to={`/projects/${revision.projectId}`}>{revision.projectNumber}</Link></td><td>{revision.brandName} · {revision.mallName}</td><td>{stageName(revision.stage)}</td><td>{revision.revisionNumber}</td><td>{revision.isCurrent ? 'Current' : 'Previous'}</td><td>{revision.changeScope}</td><td>{revision.changeReason}</td><td>{formatDate(revision.createdAt)}</td><td>{revision.files.length}</td></tr>)}
+            {revisions.map((revision) => <tr key={revision.id}><td><Link className="table-primary-link" to={projectLinks(revision.projectId).Drawings}>{revision.projectNumber}</Link></td><td>{revision.brandName} · {revision.mallName}</td><td>{stageName(revision.stage)}</td><td><Link className="table-primary-link" to={projectLinks(revision.projectId).Drawings}>{revision.revisionNumber}</Link></td><td>{revision.isCurrent ? 'Current' : 'Previous'}</td><td>{revision.changeScope}</td><td>{revision.changeReason}</td><td>{formatDate(revision.createdAt)}</td><td>{revision.files.length}</td></tr>)}
           </tbody></table>
         </div>}
       </section>}

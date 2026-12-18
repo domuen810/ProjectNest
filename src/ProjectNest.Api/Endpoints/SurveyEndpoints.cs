@@ -102,6 +102,29 @@ public static class SurveyEndpoints
             .Produces<SurveyWorkspaceRecord>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
 
+        group.MapDelete(
+                "/work-orders/{workOrderId:guid}",
+                async Task<IResult> (
+                    Guid workOrderId,
+                    HttpContext http,
+                    IAntiforgery antiforgery,
+                    ISurveyService surveyService,
+                    CancellationToken cancellationToken) =>
+                {
+                    if (!await antiforgery.IsRequestValidAsync(http))
+                    {
+                        return TypedResults.BadRequest();
+                    }
+
+                    await surveyService.DeleteWorkOrderAsync(
+                        workOrderId, GetUserId(http.User), CanManageAllProjects(http.User), cancellationToken);
+                    return TypedResults.NoContent();
+                })
+            .RequireAuthorization(SystemRoleCatalog.Permissions.ManageProjects)
+            .WithName("DeleteSurveyWorkOrder")
+            .WithSummary("Delete a survey work order and its visits")
+            .Produces(StatusCodes.Status204NoContent);
+
         group.MapPut(
                 "/work-orders/{workOrderId:guid}",
                 async Task<Ok<SurveyWorkspaceRecord>> (
@@ -210,6 +233,7 @@ public static class SurveyEndpoints
                 {
                     var result = await surveyService.CreateVisitAsync(
                         workOrderId,
+                        request.SurveyType,
                         request.PlannedDate,
                         request.Personnel,
                         GetUserId(principal),
@@ -466,6 +490,7 @@ public sealed record UpdateSurveyWorkOrderRequest(
     string? Notes);
 
 public sealed record CreateSurveyVisitRequest(
+    string SurveyType,
     DateOnly PlannedDate,
     IReadOnlyList<SurveyPersonnelInput> Personnel);
 

@@ -26,9 +26,10 @@ public static class ProjectEndpoints
             .WithDescription("Returns all projects.")
             .Produces<List<Project>>(StatusCodes.Status200OK);
 
-        app.MapGet("/api/projects/register", async (ProjectNestDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/projects/register", async (ProjectNestDbContext db, Guid? projectId, CancellationToken ct) =>
             await (
                 from project in db.Projects.AsNoTracking()
+                where !projectId.HasValue || project.Id == projectId.Value
                 join user in db.ProjectUsers on project.ResponsibleDesignerId equals user.Id into designers
                 from designer in designers.DefaultIfEmpty()
                 select new
@@ -37,7 +38,15 @@ public static class ProjectEndpoints
                     project.MallNameSnapshot, project.ShopNumber, project.ProjectNature, project.ProjectCategory,
                     project.CounterType, project.OpeningDate, project.Status, project.CreatedAt,
                     project.ResponsibleDesignerId,
-                    ResponsibleDesignerName = designer == null ? null : designer.Name
+                    ResponsibleDesignerName = designer == null ? null : designer.Name,
+                    Approval = (from approval in db.DesignApprovals
+                                join actor in db.ProjectUsers on approval.ApprovedByUserId equals actor.Id
+                                join revision in db.DrawingRevisions on approval.DrawingRevisionId equals revision.Id
+                                where approval.ProjectId == project.Id
+                                select new { approval.ApprovedAt, ApprovedBy = actor.Name, approval.DrawingRevisionId,
+                                    revision.RevisionNumber }).FirstOrDefault(),
+                    CurrentDrawings = db.DrawingRevisions.Where(r => r.ProjectId == project.Id && r.IsCurrent)
+                        .Select(r => new { r.Id, Stage = r.DrawingStage.ToString(), r.RevisionNumber }).ToList()
                 }).ToListAsync(ct))
             .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
             .WithName("GetProjectRegister");

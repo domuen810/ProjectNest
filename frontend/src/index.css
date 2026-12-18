@@ -1,3 +1,4 @@
+@import "/stitch/project-sections.css";
 :root {
   --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Wix Madefor Display', sans-serif;
@@ -5143,6 +5144,12 @@ body {
   height: calc(100dvh - 56px);
   border: 0;
   background: var(--canvas);
+}
+
+.stitch-screen-frame[src^="/stitch/screens/06-surveys-register.html"],
+.stitch-screen-frame[src^="/stitch/screens/07-survey-detail.html"],
+.stitch-screen-frame[src^="/stitch/screens/08a-drawings-register.html"] {
+  height: 100dvh;
 }
 
 .stitch-frame-container {

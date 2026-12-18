@@ -43,7 +43,7 @@ public class SurveyWorkOrder
                 "A positive survey number is required.");
         }
 
-        if (surveyType is not (SurveyType.InitialSurvey or SurveyType.ReMeasurement))
+        if (!Enum.IsDefined(surveyType))
         {
             throw new ArgumentException("A valid survey type is required.", nameof(surveyType));
         }
@@ -86,21 +86,22 @@ public class SurveyWorkOrder
             return;
         }
 
-        if (visits.Any(existing =>
-                existing.Status is SurveyVisitStatus.Planned or SurveyVisitStatus.InProgress))
+        visits.Add(visit);
+        SurveyType = visit.SurveyType;
+    }
+
+    public void RequireCurrentVisit(SurveyVisit visit)
+    {
+        var current = visits
+            .Where(item => item.Status is SurveyVisitStatus.Planned or SurveyVisitStatus.InProgress)
+            .OrderBy(item => item.CreatedAt)
+            .ThenBy(item => item.Id)
+            .FirstOrDefault();
+        if (current?.Id != visit.Id)
         {
             throw new InvalidOperationException(
-                "A new visit cannot be added until the current visit is completed or cancelled.");
+                "Only the first unfinished visit can be started or confirmed.");
         }
-
-        if (visit.SurveyType != SurveyType)
-        {
-            throw new ArgumentException(
-                "The visit must use its survey work order's measurement occasion.",
-                nameof(visit));
-        }
-
-        visits.Add(visit);
     }
 
     public void AttachFinalSurveyReport(StoredFile file, Guid updatedByUserId)

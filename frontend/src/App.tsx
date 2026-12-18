@@ -2,7 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import AppShell from './layout/AppShell'
 import ModulePreviewPage from './features/previews/ModulePreviewPage'
 import LoginPage from './features/identity/LoginPage'
-import StitchScreen from './components/StitchScreen'
+import StitchScreen, { DrawingsPreview, ProductionPreview } from './components/StitchScreen'
 import DevelopmentEnvironmentIndicator from './components/DevelopmentEnvironmentIndicator'
 import StoresPage from './features/stores/StoresPage'
 import DirectoryPage from './features/directory/DirectoryPage'
@@ -66,11 +66,11 @@ export default function App() {
               <Route path="contacts/new" element={<StitchScreen screen="15b-create-contact" title="15b — Add Contact" />} />
               <Route path="surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="07 — Survey Work Order Detail" />} />
               <Route path="surveys" element={<StitchScreen screen="06-surveys-register" title="06 — Surveys Register" />} />
-              <Route path="drawings" element={<StitchScreen screen="08-project-drawings" title="08 — Project Drawings with Design Approval" />} />
+              <Route path="drawings" element={<DrawingsPreview />} />
               <Route path="drawings/new" element={<StitchScreen screen="09-create-drawing" title="09 — Create Drawing Revision" />} />
-              <Route path="production" element={<StitchScreen screen="10-production-register" title="10 — Production Register" />} />
+              <Route path="production" element={<ProductionPreview />} />
               <Route path="production/new" element={<StitchScreen screen="10b-create-production-order" title="10b — Create Production Order" />} />
-              <Route path="production/:orderId" element={<StitchScreen screen="11-production-detail" title="11 — Production Order Detail" />} />
+              <Route path="production/:orderId" element={<ProductionPreview />} />
               <Route element={<RequireAdministrator />}>
                 <Route path="organization" element={<StitchScreen screen="16-administration" title="16 — Administration" />} />
                 <Route path="organization/new" element={<StitchScreen screen="16b-invite-user" title="16b — Invite User" />} />

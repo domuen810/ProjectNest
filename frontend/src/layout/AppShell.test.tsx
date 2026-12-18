@@ -59,7 +59,10 @@ describe('AppShell navigation', () => {
     '/projects/project-1',
     '/projects/new',
     '/surveys/work-orders/work-order-1',
+    '/drawings',
     '/drawings/new',
+    '/production',
+    '/production/new',
     '/production/order-1',
     '/organization',
   ])('skips the live application shell for static preview route %s', (path) => {

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Antiforgery;
+using ProjectNest.Domain.Contacts;
 using ProjectNest.Application.Projects;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Infrastructure.Persistence;
@@ -7,8 +9,24 @@ namespace ProjectNest.Api.Endpoints;
 
 public static class ProjectReferenceEndpoints
 {
+    public sealed record ContactInput(Guid? BrandId, Guid? MallId, string Name, string? Position, string? Phone, string? Email);
+
     public static void MapProjectReferenceEndpoints(this WebApplication app)
     {
+        app.MapPost("/api/contacts", async Task<IResult> (ContactInput input, HttpContext http,
+            IAntiforgery tokens, ProjectNestDbContext db, CancellationToken ct) =>
+        {
+            if (!await tokens.IsRequestValidAsync(http)) return Results.BadRequest();
+            if (input.BrandId.HasValue == input.MallId.HasValue || string.IsNullOrWhiteSpace(input.Name) ||
+                (input.BrandId.HasValue && !await db.Brands.AnyAsync(b => b.Id == input.BrandId && b.IsActive, ct)) ||
+                (input.MallId.HasValue && !await db.Malls.AnyAsync(m => m.Id == input.MallId && m.IsActive, ct)))
+                return Results.Problem("Enter a name and select one active brand or mall.", statusCode: 400);
+            var contact = new SavedContact(input.BrandId, input.MallId, input.Name, input.Position, input.Phone, input.Email);
+            db.SavedContacts.Add(contact);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { contact.Id });
+        }).RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory);
+
         app.MapGet("/api/contacts", async (ProjectNestDbContext db, CancellationToken ct) =>
             await (
                 from contact in db.SavedContacts.AsNoTracking()

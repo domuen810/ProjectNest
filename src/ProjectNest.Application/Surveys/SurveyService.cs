@@ -40,7 +40,10 @@ public sealed class SurveyService(
             canManageAllProjects,
             cancellationToken);
 
-        return new SurveyWorkspaceView(projects, workOrders);
+        return new SurveyWorkspaceView(projects, workOrders)
+        {
+            PersonnelNames = await repository.GetPersonnelNamesAsync(cancellationToken)
+        };
     }
 
     public async Task<SurveyWorkspaceRecord> GetWorkOrderAsync(
@@ -76,12 +79,6 @@ public sealed class SurveyService(
         await EnsureUserExistsAsync(userId, cancellationToken);
 
         var parsedSurveyType = ParseEnum<SurveyType>(surveyType, "surveyType");
-        if (parsedSurveyType is not (SurveyType.InitialSurvey or SurveyType.ReMeasurement))
-        {
-            throw new SurveyValidationException(
-                "surveyType",
-                "Select Initial Survey or Re-survey for the work order.");
-        }
         if (await repository.HasUnfinishedWorkOrderAsync(projectId, cancellationToken))
         {
             throw new SurveyConflictException(
@@ -111,6 +108,17 @@ public sealed class SurveyService(
         repository.Add(workOrder);
         await repository.SaveChangesAsync(cancellationToken);
         return await GetWorkOrderViewAsync(workOrder.Id, cancellationToken);
+    }
+
+    public async Task DeleteWorkOrderAsync(
+        Guid workOrderId,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken)
+    {
+        var order = await GetAuthorizedWorkOrderAsync(workOrderId, userId, canManageAllProjects, cancellationToken);
+        repository.Remove(order);
+        await repository.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<SurveyWorkspaceRecord> UpdateWorkOrderAsync(
@@ -192,6 +200,7 @@ public sealed class SurveyService(
 
     public async Task<SurveyWorkspaceRecord> CreateVisitAsync(
         Guid workOrderId,
+        string surveyType,
         DateOnly plannedDate,
         IReadOnlyList<SurveyPersonnelInput> personnel,
         Guid userId,
@@ -204,7 +213,8 @@ public sealed class SurveyService(
             canManageAllProjects,
             cancellationToken);
 
-        var visit = CreateVisit(workOrder.Id, plannedDate, personnel, workOrder.SurveyType);
+        var visit = CreateVisit(
+            workOrder.Id, plannedDate, personnel, ParseEnum<SurveyType>(surveyType, "surveyType"));
         RunDomainAction(() =>
         {
             workOrder.AddVisit(visit);
@@ -273,7 +283,11 @@ public sealed class SurveyService(
             visitId,
             userId,
             canManageAllProjects,
-            visit => visit.Start(),
+            (order, visit) =>
+            {
+                order.RequireCurrentVisit(visit);
+                visit.Start();
+            },
             cancellationToken);
 
     public Task<SurveyWorkspaceRecord> CancelVisitAsync(
@@ -287,7 +301,7 @@ public sealed class SurveyService(
             visitId,
             userId,
             canManageAllProjects,
-            visit => visit.Cancel(),
+            (_, visit) => visit.Cancel(),
             cancellationToken);
 
     public async Task<SurveyWorkspaceRecord> ConfirmVisitAsync(
@@ -324,6 +338,7 @@ public sealed class SurveyService(
 
         RunDomainAction(() =>
         {
+            workOrder.RequireCurrentVisit(visit);
             if (hasMeasurementResult)
             {
                 visit.ConfirmWithMeasurementResult(userId);
@@ -492,7 +507,7 @@ public sealed class SurveyService(
         Guid visitId,
         Guid userId,
         bool canManageAllProjects,
-        Action<SurveyVisit> change,
+        Action<SurveyWorkOrder, SurveyVisit> change,
         CancellationToken cancellationToken)
     {
         var workOrder = await GetAuthorizedWorkOrderAsync(
@@ -504,7 +519,7 @@ public sealed class SurveyService(
         RunDomainAction(workOrder.RequireActive);
         RunDomainAction(() =>
         {
-            change(visit);
+            change(workOrder, visit);
             workOrder.RecordVisitChange(userId);
         });
         await repository.SaveChangesAsync(cancellationToken);

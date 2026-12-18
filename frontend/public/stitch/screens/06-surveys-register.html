@@ -128,7 +128,8 @@
 .data-table-scroll:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
-</style></head>
+</style><link rel="stylesheet" href="/stitch/project-sections.css"/>
+</head>
 <body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
 <div class="flex min-h-screen w-full">
 <!-- Persistent Left SideNavBar -->
@@ -204,93 +205,92 @@
 </header>
 <!-- Scrollable Main Canvas -->
 <main class="flex-1 px-8 py-6 space-y-6">
-<!-- Top Illustrative Banner & Authorized-Scope Notice -->
-<div class="flex flex-col gap-2">
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant">
-<span class="material-symbols-outlined text-on-surface" style="font-size: 18px;">info</span>
-<p class="text-body-sm font-body-sm">Static design preview; sample content is not connected to the workspace API.</p>
-</div>
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-secondary-container/50 border border-outline-variant text-on-secondary-fixed-variant">
-<span class="material-symbols-outlined text-secondary" style="font-size: 18px;">verified_user</span>
-<p class="text-body-sm font-body-sm">Authorized Scope: Admin · Full Global Scope — STAFF visibility in global registers is unresolved.</p>
-</div>
-</div>
-<!-- Page Header -->
+<div id="project-sections" hidden></div>
 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
 <div class="flex flex-col gap-1">
-<h2 class="text-headline-md font-headline-md text-on-surface">Surveys (42)</h2>
-<p class="text-body-md font-body-md text-on-surface-variant">Cross-project register of Survey Work Orders. Visits are nested sequence info, never duplicate top-level rows.</p>
+<h2 class="text-headline-md font-headline-md text-on-surface">Surveys (<span id="survey-count">…</span>)</h2>
 </div>
 <div class="flex flex-col items-start sm:items-end gap-1 shrink-0">
-<a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150" href="/surveys/work-orders/preview" target="_top">
+<button type="button" disabled id="create-survey" aria-haspopup="dialog" class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150">
 <span class="material-symbols-outlined" style="font-size: 18px;">add</span>
 <span>Create Work Order</span>
-</a>
-<span class="text-label-sm font-label-sm text-on-surface-variant">Starts with Project selection · Permission-aware</span>
+</button>
 </div>
 </div>
 <!-- Search & Compact Filters Card -->
-<section aria-label="Search and Filters" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+<section aria-label="Search and Filters" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-4">
 <!-- Search Bar -->
-<div class="relative">
+<div class="flex items-center gap-3">
+<div class="relative flex-1">
 <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-<input class="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20 transition-colors" placeholder="Search by Survey Work Order Number, Project Number, Brand, or Mall..." type="text">
+<input class="w-full pl-10 pr-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20 transition-colors" placeholder="Search by Survey No., Project No., Brand, or Mall..." type="search" aria-label="Search surveys">
+</div>
+<button aria-expanded="false" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors duration-150" id="toggle-advanced-filters" type="button">
+<span class="material-symbols-outlined" aria-hidden="true" data-icon="tune">tune</span>
+<span>Filters</span>
+</button>
 </div>
 <!-- Compact Filter Grid -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+<div id="survey-filters" hidden class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Work Order Status</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Work Order Statuses</option>
+<label for="filter-status" class="text-label-sm font-label-sm text-on-surface-variant">Status</label>
+<select id="filter-status" name="status" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Statuses</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Visit Type</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Visit Types</option>
+<label for="filter-visitType" class="text-label-sm font-label-sm text-on-surface-variant">Visit Type</label>
+<select id="filter-visitType" name="visitType" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Visit Types</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Visit Status</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Visit Statuses</option>
+<label for="filter-visitStatus" class="text-label-sm font-label-sm text-on-surface-variant">Visit Status</label>
+<select id="filter-visitStatus" name="visitStatus" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Visit Statuses</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Planned Date</label>
-<div class="flex items-center px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface-variant">
-<span class="truncate">2026-04-18 – 2026-04-18</span>
-</div>
+<label for="filter-plannedDate" class="text-label-sm font-label-sm text-on-surface-variant">Planned Date</label>
+<input id="filter-plannedDate" type="date" class="w-full min-w-0 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Brand</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Brands</option>
+<label for="filter-brand" class="text-label-sm font-label-sm text-on-surface-variant">Brand</label>
+<select id="filter-brand" name="brand" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Brands</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Mall</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Malls</option>
+<label for="filter-mall" class="text-label-sm font-label-sm text-on-surface-variant">Mall</label>
+<select id="filter-mall" name="mall" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Malls</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Project Number</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Projects</option>
+<label for="filter-projectId" class="text-label-sm font-label-sm text-on-surface-variant">Project No.</label>
+<select id="filter-projectId" name="projectId" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Projects</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Responsible Designer</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>All Designers</option>
+<label for="filter-designer" class="text-label-sm font-label-sm text-on-surface-variant">Designer</label>
+<select id="filter-designer" name="designer" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Designers</option>
 </select>
 </div>
-<div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-1 xl:col-span-2">
-<label class="text-label-sm font-label-sm text-on-surface-variant">Measurement / Report Missing</label>
-<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
-<option>[Derivable only — Unavailable if not derivable]</option>
+<div class="flex flex-col gap-1 sm:col-span-2">
+<label for="filter-report" class="text-label-sm font-label-sm text-on-surface-variant">Report</label>
+<select id="filter-report" name="report" class="w-full px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20">
+<option value="">All Reports</option>
 </select>
+</div>
+</div>
+<div id="active-chips-row" hidden>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant has-[.filter-chip]:col-span-full">
+<span class="text-label-sm font-label-sm text-on-surface-variant mr-1">Active filters:</span>
+<button class="ml-2 text-label-md font-label-md text-on-surface hover:underline" id="clear-all-filters" type="button">Clear all</button>
+</div>
 </div>
 </div>
 </section>
@@ -299,197 +299,48 @@
 <div class="overflow-x-auto data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
 <thead>
 <tr class="bg-surface-container border-b border-outline-variant">
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[140px] whitespace-nowrap">Project Number</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[190px] whitespace-nowrap">Survey Work Order Number</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[170px] whitespace-nowrap">Work Order Status</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[250px] whitespace-nowrap">Current / Next Visit</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[150px] whitespace-nowrap">Visit Status</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[150px] whitespace-nowrap">Planned Date</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[200px] whitespace-nowrap">Survey Personnel</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[240px] whitespace-nowrap">Measurement Report Readiness</th>
-<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider text-right min-w-[300px] whitespace-nowrap">Actions</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Project No.</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Survey No.</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Status</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Visit · Visit Type</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Visit Status</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Planned Date</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Personnel</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider whitespace-nowrap">Report</th>
+<th class="px-2 py-2.5 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider text-center whitespace-nowrap">Actions</th>
 </tr>
 </thead>
 <tbody class="divide-y divide-outline-variant">
-<!-- Row 1 -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[140px] whitespace-nowrap">AF-ODC-2026-041</td>
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[190px] whitespace-nowrap">SWO-2026-041</td>
-<td class="px-2 py-3 min-w-[170px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status">
-                      Work Order Status
-                    </span>
+<template id="survey-row">
+<tr class="cursor-pointer hover:bg-surface-container-low transition-colors duration-150">
+<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium whitespace-nowrap"></td>
+<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium whitespace-nowrap"><a target="_top" class="hover:underline"></a></td>
+<td class="px-2 py-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status"></span>
 </td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[250px] whitespace-nowrap">
-<div>Visit 1 · Visit Type</div>
-<div class="text-on-surface-variant text-label-sm font-label-sm">Next: Visit 2 · Visit Type</div>
+<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface whitespace-nowrap">
+<div></div>
+<div class="text-on-surface-variant text-label-sm font-label-sm"></div>
 </td>
-<td class="px-2 py-3 min-w-[150px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status">
-                      In Progress
-                    </span>
+<td class="px-2 py-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status"></span>
 </td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[200px] whitespace-nowrap">Personnel Summary</td>
-<td class="px-2 py-3 min-w-[240px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
-                      Ready / Missing / Unavailable
-                    </span>
+<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant whitespace-nowrap"></td>
+<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface whitespace-nowrap"></td>
+<td class="px-2 py-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm"></span>
 </td>
-<td class="px-2 py-3 text-right min-w-[300px] whitespace-nowrap">
-<div class="flex flex-nowrap justify-end items-center gap-x-1.5 gap-y-0.5 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Open Work Order</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open Project</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open current Visit</a>
-</div>
+<td class="px-2 py-3 text-center whitespace-nowrap">
+<button type="button" class="p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container" aria-controls="survey-actions" aria-expanded="false">⋯</button>
 </td>
 </tr>
-<!-- Row 2 -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[140px] whitespace-nowrap">KIEHLS-P66-2026-038</td>
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[190px] whitespace-nowrap">SWO-2026-038</td>
-<td class="px-2 py-3 min-w-[170px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status">
-                      Work Order Status
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[250px] whitespace-nowrap">
-<div>Visit 1 · Visit Type</div>
-</td>
-<td class="px-2 py-3 min-w-[150px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status">
-                      In Progress
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[200px] whitespace-nowrap">Personnel Summary</td>
-<td class="px-2 py-3 min-w-[240px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
-                      Ready / Missing / Unavailable
-                    </span>
-</td>
-<td class="px-2 py-3 text-right min-w-[300px] whitespace-nowrap">
-<div class="flex flex-nowrap justify-end items-center gap-x-1.5 gap-y-0.5 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Open Work Order</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open Project</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open current Visit</a>
-</div>
-</td>
-</tr>
-<!-- Row 3 -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[140px] whitespace-nowrap">LOREAL-P66-2026-035</td>
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[190px] whitespace-nowrap">SWO-2026-035</td>
-<td class="px-2 py-3 min-w-[170px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status">
-                      Work Order Status
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[250px] whitespace-nowrap">
-<div>Visit 2 · Visit Type</div>
-<div class="text-on-surface-variant text-label-sm font-label-sm">Next: Visit 3 · Visit Type</div>
-</td>
-<td class="px-2 py-3 min-w-[150px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status">
-                      In Progress
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[200px] whitespace-nowrap">Personnel Summary</td>
-<td class="px-2 py-3 min-w-[240px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
-                      Ready / Missing / Unavailable
-                    </span>
-</td>
-<td class="px-2 py-3 text-right min-w-[300px] whitespace-nowrap">
-<div class="flex flex-nowrap justify-end items-center gap-x-1.5 gap-y-0.5 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Open Work Order</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open Project</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open current Visit</a>
-</div>
-</td>
-</tr>
-<!-- Row 4 -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[140px] whitespace-nowrap">YSL-IFS-2026-032</td>
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[190px] whitespace-nowrap">SWO-2026-032</td>
-<td class="px-2 py-3 min-w-[170px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status">
-                      Work Order Status
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[250px] whitespace-nowrap">
-<div>Visit 1 · Visit Type</div>
-</td>
-<td class="px-2 py-3 min-w-[150px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status">
-                      In Progress
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[200px] whitespace-nowrap">Personnel Summary</td>
-<td class="px-2 py-3 min-w-[240px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
-                      Ready / Missing / Unavailable
-                    </span>
-</td>
-<td class="px-2 py-3 text-right min-w-[300px] whitespace-nowrap">
-<div class="flex flex-nowrap justify-end items-center gap-x-1.5 gap-y-0.5 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Open Work Order</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open Project</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open current Visit</a>
-</div>
-</td>
-</tr>
-<!-- Row 5 -->
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[140px] whitespace-nowrap">LANCOME-SKP-2026-029</td>
-<td class="px-2 py-3 text-body-md font-body-md text-on-surface font-medium min-w-[190px] whitespace-nowrap">SWO-2026-029</td>
-<td class="px-2 py-3 min-w-[170px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant text-label-sm font-label-sm" title="Read-only status">
-                      Work Order Status
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[250px] whitespace-nowrap">
-<div>Visit 1 · Visit Type</div>
-<div class="text-on-surface-variant text-label-sm font-label-sm">Next: Visit 2 · Visit Type</div>
-</td>
-<td class="px-2 py-3 min-w-[150px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant text-label-sm font-label-sm" title="Read-only visit status">
-                      In Progress
-                    </span>
-</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface-variant min-w-[150px] whitespace-nowrap">2026-04-18</td>
-<td class="px-2 py-3 text-body-sm font-body-sm text-on-surface min-w-[200px] whitespace-nowrap">Personnel Summary</td>
-<td class="px-2 py-3 min-w-[240px] whitespace-nowrap">
-<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
-                      Ready / Missing / Unavailable
-                    </span>
-</td>
-<td class="px-2 py-3 text-right min-w-[300px] whitespace-nowrap">
-<div class="flex flex-nowrap justify-end items-center gap-x-1.5 gap-y-0.5 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Open Work Order</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open Project</a>
-<span class="text-outline-variant">·</span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Open current Visit</a>
-</div>
-</td>
-</tr>
+</template>
 </tbody>
 </table>
 </div>
 <!-- Pagination Footer -->
-<div class="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-surface-container-low border-t border-outline-variant">
-<span class="text-body-sm font-body-sm text-on-surface-variant">Showing 1–5 of 42 Survey Work Orders</span>
+<div id="survey-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-surface-container-low border-t border-outline-variant">
+<span class="text-body-sm font-body-sm text-on-surface-variant">Loading…</span>
 <div class="flex items-center gap-1.5">
 <button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">
                 Previous
@@ -506,18 +357,24 @@
 </div>
 </div>
 </section>
-<!-- Subtle State Annotations -->
-<footer class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 pb-6">
-<div class="px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/70 text-on-surface-variant">
-<span class="block text-label-sm font-label-sm uppercase tracking-wider text-on-surface mb-1">Empty / No-Match State</span>
-<p class="text-body-sm font-body-sm">When no Survey Work Orders match active search or filters, display a restrained empty state with &#34;No Survey Work Orders match your current filters&#34;.</p>
-</div>
-<div class="px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/70 text-on-surface-variant">
-<span class="block text-label-sm font-label-sm uppercase tracking-wider text-on-surface mb-1">Service-Error State</span>
-<p class="text-body-sm font-body-sm">On register fetch failure, display a non-blocking inline error banner with retry action.</p>
-</div>
-</footer>
 </main>
 </div>
 </div>
+<div id="survey-editor"></div>
+<div id="survey-actions" hidden class="fixed z-50 w-40 rounded-xl border border-outline-variant bg-surface-container-lowest py-1 text-left shadow-sm">
+<a target="_top" class="block w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">View</a>
+<a target="_top" class="block w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
+<button type="button" class="w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Delete</button>
+</div>
+<dialog id="survey-dialog" aria-labelledby="survey-title" class="m-auto rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface w-full max-w-lg p-6 backdrop:bg-black/30">
+<form class="space-y-4 text-body-sm">
+<h2 id="survey-title" class="text-title-lg font-title-lg"></h2>
+<p>Delete this survey work order and all its visits? This cannot be undone.</p>
+<p role="alert" class="text-error" hidden></p>
+<div class="flex justify-end gap-2">
+<button type="button" class="rounded-xl border border-outline-variant px-4 py-2">Cancel</button>
+<button type="submit" class="rounded-xl bg-primary text-on-primary px-4 py-2">Delete</button>
+</div>
+</form>
+</dialog>
 <script src="../preview-notice.js"></script></body></html>

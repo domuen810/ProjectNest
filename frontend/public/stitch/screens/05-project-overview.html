@@ -128,7 +128,8 @@
 .data-table-scroll:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
-</style></head>
+</style><link rel="stylesheet" href="/stitch/project-sections.css"/>
+</head>
 <body class="bg-background text-on-background antialiased">
 <div class="flex min-h-screen">
 <!-- SideNavBar -->
@@ -187,7 +188,7 @@
 <!-- TopNavBar -->
 <header class="flex justify-between items-center w-full px-8 py-4 bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline sticky top-0 z-20">
 <div class="flex items-center gap-3">
-<h1 class="font-headline-sm text-headline-sm text-on-surface dark:text-inverse-on-surface font-bold tracking-tight">Company Portfolio Overview</h1>
+<h1 class="font-headline-sm text-headline-sm text-on-surface dark:text-inverse-on-surface font-bold tracking-tight">Project Overview</h1>
 </div>
 <div class="flex items-center gap-3">
 <button aria-label="Notifications" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" type="button">
@@ -211,7 +212,7 @@
 <main class="flex-1 px-8 py-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
 <!-- Breadcrumbs -->
 <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
-<a class="hover:text-on-surface transition-colors" href="#">Projects</a>
+<a class="hover:text-on-surface transition-colors" href="/projects" target="_top">Projects</a>
 <span>/</span>
 <span class="text-on-surface font-medium">AF-ODC-2026-041</span>
 </nav>
@@ -242,14 +243,7 @@
 <span>Drawing prerequisite unavailable</span>
 </div>
 </div>
-<!-- Secondary Tabs (Exact Order) -->
-<div class="border-t border-outline-variant pt-4 -mb-1 flex items-center gap-2 overflow-x-auto">
-<a aria-current="page" class="px-3 py-1.5 rounded-lg font-label-lg text-label-lg whitespace-nowrap bg-[#fff5f5] text-[#dc2626] font-semibold" href="#">Overview</a>
-<a class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg whitespace-nowrap transition-colors" href="#">Surveys</a>
-<a class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg whitespace-nowrap transition-colors" href="#">Drawings</a>
-<a class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg whitespace-nowrap transition-colors" href="#">Production</a>
-<a class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-lg text-label-lg whitespace-nowrap transition-colors" href="#">History</a>
-</div>
+<div id="project-sections"></div>
 </section>
 <!-- 1. Key Facts Card -->
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="project-key-facts">
@@ -299,7 +293,7 @@
 <div class="flex flex-col gap-3">
 <div class="flex items-center justify-between">
 <h3 class="font-title-lg text-title-lg text-on-surface">Surveys</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" href="#">
+<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Surveys">
 <span>Surveys</span>
 <span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
 </a>
@@ -324,7 +318,7 @@
 <div class="flex flex-col gap-3">
 <div class="flex items-center justify-between">
 <h3 class="font-title-lg text-title-lg text-on-surface">Drawings</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" href="#">
+<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Drawings">
 <span>Drawings</span>
 <span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
 </a>
@@ -357,7 +351,7 @@
 <div class="flex flex-col gap-3">
 <div class="flex items-center justify-between">
 <h3 class="font-title-lg text-title-lg text-on-surface">Production</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" href="#">
+<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Production">
 <span>Production</span>
 <span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
 </a>
@@ -373,7 +367,7 @@
 <div class="flex flex-col gap-3">
 <div class="flex items-center justify-between">
 <h3 class="font-title-lg text-title-lg text-on-surface">Business History</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" href="#">
+<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="History">
 <span>History</span>
 <span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
 </a>

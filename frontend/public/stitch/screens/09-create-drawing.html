@@ -206,15 +206,15 @@
 <!-- Breadcrumb & Return Link -->
 <div class="flex items-center justify-between gap-4">
 <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
-<a class="hover:text-on-surface transition-colors duration-150" href="#">Projects</a>
+<a class="hover:text-on-surface transition-colors duration-150" href="/projects" target="_top">Projects</a>
 <span>/</span>
-<a class="hover:text-on-surface transition-colors duration-150" href="#">AF-ODC-2026-041</a>
+<a class="hover:text-on-surface transition-colors duration-150" data-section="Overview" href="/project" target="_top" data-project-number>AF-ODC-2026-041</a>
 <span>/</span>
-<a class="hover:text-on-surface transition-colors duration-150" href="#">Drawings</a>
+<a class="hover:text-on-surface transition-colors duration-150" data-section="Drawings" href="/drawings" target="_top">Drawings</a>
 <span>/</span>
 <span class="text-on-surface font-medium">Create Revision</span>
 </nav>
-<a class="text-label-lg font-label-lg text-on-surface hover:text-on-primary-fixed-variant transition-colors duration-150 flex items-center gap-1" href="#">
+<a class="text-label-lg font-label-lg text-on-surface hover:text-on-primary-fixed-variant transition-colors duration-150 flex items-center gap-1" data-section="Drawings" href="/drawings" target="_top">
 <span>← Return to Drawings</span>
 </a>
 </div>
@@ -223,13 +223,13 @@
 <div class="flex flex-wrap items-start justify-between gap-4">
 <div class="flex flex-col gap-1.5">
 <div class="flex items-center gap-3">
-<h2 class="text-headline-md font-headline-md text-on-surface">AF-ODC-2026-041</h2>
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-secondary-container text-on-secondary-container text-label-md font-label-md">
+<h2 class="text-headline-md font-headline-md text-on-surface" data-project-number>AF-ODC-2026-041</h2>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-secondary-container text-on-secondary-container text-label-md font-label-md" data-project-status>
                     In Production
                   </span>
 </div>
 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md font-body-md text-on-surface-variant">
-<span>Responsible Designer: <span class="text-on-surface">Sophie Chen</span></span>
+<span>Responsible Designer: <span class="text-on-surface" data-designer>Sophie Chen</span></span>
 </div>
 </div>
 <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant text-body-sm font-body-sm text-on-surface-variant">
@@ -239,11 +239,11 @@
 </div>
 <!-- Project Sub-navigation Tabs -->
 <div class="flex items-center gap-2 border-t border-outline-variant pt-4 -mb-1 overflow-x-auto">
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" href="#">Overview</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" href="#">Surveys</a>
-<a aria-current="page" class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg whitespace-nowrap bg-[#fff5f5] text-[#dc2626] font-semibold" href="#">Drawings</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" href="#">Production</a>
-<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" href="#">History</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" data-section="Overview" href="/project" target="_top">Overview</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" data-section="Surveys" href="/surveys" target="_top">Surveys</a>
+<a aria-current="page" class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg whitespace-nowrap bg-[#fff5f5] text-[#dc2626] font-semibold" data-section="Drawings" href="/drawings" target="_top">Drawings</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" data-section="Production" href="/production" target="_top">Production</a>
+<a class="px-3 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 whitespace-nowrap" data-section="History" href="/project#timeline" target="_top">History</a>
 </div>
 </section>
 <!-- Page Title -->
@@ -477,9 +477,9 @@
             Save validates required fields and at-least-one file; Cancel returns to Drawings.
           </p>
 <div class="flex items-center gap-3">
-<button class="px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface text-label-lg font-label-lg transition-colors duration-150" type="button">
+<a data-section="Drawings" href="/drawings" target="_top" class="px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface text-label-lg font-label-lg transition-colors duration-150">
               Cancel
-            </button>
+            </a>
 <button class="hover:bg-[#dc2626] hover:text-white px-5 py-2.5 rounded-xl bg-primary-container text-on-primary text-label-lg font-label-lg transition-colors duration-150" form="create-revision-form" type="submit">
               Save Revision
             </button>

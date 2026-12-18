@@ -1,7 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createStore, fetchSurveyWorkspace, RECORD_COUNTS_CHANGED_EVENT } from './api'
+import { createStore, deleteSurveyWorkOrder, fetchSurveyWorkspace, RECORD_COUNTS_CHANGED_EVENT } from './api'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('sends the survey antiforgery token and accepts an empty delete response', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ requestToken: 'token' }) })
+    .mockResolvedValueOnce({ ok: true, status: 204 })
+  vi.stubGlobal('fetch', request)
+  await deleteSurveyWorkOrder('order-1')
+  expect(request).toHaveBeenLastCalledWith('/api/surveys/work-orders/order-1', {
+    method: 'DELETE', headers: { RequestVerificationToken: 'token' },
+  })
+})
 
 it('preserves the server-provided survey override capability', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

@@ -27,6 +27,7 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<SurveyVisit> SurveyVisits => Set<SurveyVisit>();
     public DbSet<SurveyVisitFile> SurveyVisitFiles => Set<SurveyVisitFile>();
     public DbSet<DrawingRevision> DrawingRevisions => Set<DrawingRevision>();
+    public DbSet<DesignApproval> DesignApprovals => Set<DesignApproval>();
     public DbSet<DrawingRevisionFile> DrawingRevisionFiles => Set<DrawingRevisionFile>();
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
     public DbSet<Workshop> Workshops => Set<Workshop>();

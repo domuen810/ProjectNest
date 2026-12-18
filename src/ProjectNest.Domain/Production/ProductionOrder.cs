@@ -55,6 +55,12 @@ public class ProductionOrder
         Status = ProductionOrderStatus.InProduction;
     }
 
+    public void RecordWorkshopChange(Guid userId)
+    {
+        RequireStatus(ProductionOrderStatus.InProduction);
+        Touch(userId);
+    }
+
     public void Complete(Guid updatedByUserId)
     {
         RequireStatus(ProductionOrderStatus.InProduction);

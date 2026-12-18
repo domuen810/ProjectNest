@@ -22,7 +22,7 @@ public sealed class SurveyVisitConfiguration : IEntityTypeConfiguration<SurveyVi
 
         builder.HasIndex(visit => visit.SurveyWorkOrderId)
             .IsUnique()
-            .HasFilter("\"Status\" IN (0, 1)");
+            .HasFilter("\"Status\" = 1");
         builder.HasOne<StoredFile>()
             .WithMany()
             .HasForeignKey(visit => visit.VisitReportFileId)
