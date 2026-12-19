@@ -58,12 +58,12 @@ export default function App() {
               <Route path="directory" element={<DirectoryPage />} />
               <Route path="brands" element={<StitchScreen screen="13-brands-register" title="13 — Brands Register" />} />
               <Route element={<RequireDirectoryManager />}>
+                <Route path="contacts/new" element={<StitchScreen screen="15b-create-contact" title="15b — Add Contact" />} />
                 <Route path="brands/new" element={<StitchScreen screen="13b-create-brand" title="13b — Create Brand" />} />
                 <Route path="malls/new" element={<StitchScreen screen="14b-create-mall" title="14b — Create Mall" />} />
               </Route>
               <Route path="malls" element={<StitchScreen screen="14-malls-register" title="14 — Malls Register" />} />
               <Route path="contacts" element={<StitchScreen screen="15-contacts-register" title="15 — Saved Contacts Register" />} />
-              <Route path="contacts/new" element={<StitchScreen screen="15b-create-contact" title="15b — Add Contact" />} />
               <Route path="surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="07 — Survey Work Order Detail" />} />
               <Route path="surveys" element={<StitchScreen screen="06-surveys-register" title="06 — Surveys Register" />} />
               <Route path="drawings" element={<DrawingsPreview />} />
@@ -73,7 +73,7 @@ export default function App() {
               <Route path="production/:orderId" element={<ProductionPreview />} />
               <Route element={<RequireAdministrator />}>
                 <Route path="organization" element={<StitchScreen screen="16-administration" title="16 — Administration" />} />
-                <Route path="organization/new" element={<StitchScreen screen="16b-invite-user" title="16b — Invite User" />} />
+                <Route path="organization/new" element={<StitchScreen screen="16b-invite-user" title="16b — Create User" />} />
               </Route>
               <Route path="future" element={<ModulePreviewPage module="future" />} />
               <Route path="*" element={<NotFoundPage />} />

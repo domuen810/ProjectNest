@@ -23,7 +23,23 @@ for (const link of document.querySelectorAll('a[href]')) {
   }
 }
 
-const accountAvatar = document.querySelector('img[alt="Admin account avatar"]')
+document.querySelectorAll('header button[aria-label="Notifications"],header button[aria-label="Help"]').forEach(button => button.remove())
+const adminLinks = document.querySelectorAll('aside a[href="/organization"]')
+adminLinks.forEach(link => link.style.display = 'none')
+const portrait = document.querySelector('img[alt="Admin account avatar"]')
+const accountAvatar = document.createElement('button')
+accountAvatar.type = 'button'
+accountAvatar.className = 'w-8 h-8 rounded-full bg-primary text-on-primary text-label-md font-label-md shrink-0'
+accountAvatar.textContent = '…'
+portrait?.replaceWith(accountAvatar)
+const profileLabel = accountAvatar.nextElementSibling
+if (profileLabel?.tagName === 'SPAN') profileLabel.textContent = ''
+fetch('/api/identity/me').then(response => response.ok ? response.json() : null).then(user => {
+  if (!user) return
+  if (user.permissions.includes('identity.users.manage')) adminLinks.forEach(link => link.style.removeProperty('display'))
+  if (profileLabel?.tagName === 'SPAN') profileLabel.textContent = user.name
+  accountAvatar.textContent = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+}).catch(() => { accountAvatar.textContent = 'PN' })
 if (accountAvatar?.parentElement) {
   const accountArea = accountAvatar.parentElement
   accountArea.classList.add('relative')
@@ -110,4 +126,41 @@ if (window.self === window.top && !document.body.dataset.directory && !document.
     'font:12px/1.2 Arial,sans-serif',
   ].join(';')
   document.body.appendChild(notice)
+}
+
+// Keep the same links, access checks and active page in the compact navigation.
+const sidebar = document.querySelector('body > aside:not([aria-hidden="true"])')
+const header = document.querySelector('header')
+if (sidebar && header && window.matchMedia) {
+  const compact = window.matchMedia('(max-width: 767px)')
+  const toggle = document.createElement('button')
+  toggle.type = 'button'
+  toggle.className = 'material-symbols-outlined p-1 rounded-lg hover:bg-surface-container'
+  toggle.setAttribute('aria-label', 'Open navigation')
+  toggle.textContent = 'menu'
+  header.prepend(toggle)
+  const drawer = document.createElement('dialog')
+  drawer.setAttribute('aria-label', 'Workspace navigation')
+  drawer.className = 'm-0 p-0 h-dvh max-h-none backdrop:bg-black/30'
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.className = 'material-symbols-outlined absolute top-4 right-3 z-10 rounded-lg p-1'
+  close.textContent = 'close'
+  close.setAttribute('aria-label', 'Close navigation')
+  drawer.append(close)
+  document.body.append(drawer)
+  const anchor = document.createComment('workspace sidebar')
+  sidebar.before(anchor)
+  const layout = () => {
+    if (drawer.open) drawer.close()
+    toggle.style.display = compact.matches ? '' : 'none'
+    if (compact.matches) drawer.append(sidebar)
+    else anchor.after(sidebar)
+  }
+  sidebar.style.overflowY = 'auto'
+  toggle.onclick = () => drawer.showModal()
+  close.onclick = () => drawer.close()
+  drawer.onclick = event => { if (event.target === drawer) drawer.close() }
+  compact.addEventListener('change', layout)
+  layout()
 }

@@ -1,8 +1,8 @@
 const directory = (() => {
-  async function request(url, method = 'GET', data) {
+  async function request(url, method = 'GET', data, headers = {}) {
     const response = await fetch(url, {
       method,
-      headers: data ? { 'Content-Type': 'application/json' } : {},
+      headers: data ? { 'Content-Type': 'application/json', ...headers } : headers,
       body: JSON.stringify(data)
     });
     if (!response.ok) {
@@ -68,7 +68,7 @@ const directory = (() => {
         option.setAttribute('role', 'menuitem');
         option.addEventListener('click', async () => {
           closeMenu(true);
-          try { await run(); } catch (error) { window.alert(error.message); }
+          try { await run(); } catch (error) { dialog('Unable to complete action', [[null, 'Details', error.message]]); }
         });
         menu.append(option);
       }
@@ -105,7 +105,9 @@ const directory = (() => {
         for (const [id, text] of choices) input.add(new Option(text, id));
       }
       input.name = key;
-      input.required = key !== 'siteAccess';
+      input.required = !['siteAccess', 'position', 'email', 'phone'].includes(key);
+      if (key === 'email') input.type = 'email';
+      if (key === 'phone') input.type = 'tel';
       input.value = value ?? '';
       if (key === 'code') input.oninput = () => { input.value = input.value.toUpperCase(); };
       controls[key] = input;
@@ -145,5 +147,9 @@ const directory = (() => {
     modal.showModal();
     return controls;
   }
-  return { request, actions, dialog, element };
+  async function contactWrite(url, method, data) {
+    const token = await request('/api/directory/antiforgery');
+    return request(url, method, data, { RequestVerificationToken: token.requestToken });
+  }
+  return { request, actions, dialog, element, contactWrite };
 })();

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectNest.Api.Endpoints;
 using ProjectNest.Application.Projects;
+using ProjectNest.Application.Contacts;
+using ProjectNest.Infrastructure.Contacts;
 using ProjectNest.Domain.Contacts;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Domain.Malls;
@@ -15,6 +17,33 @@ namespace ProjectNest.Api.Tests;
 
 public sealed class ProjectCreationReferenceServiceTests
 {
+    [Fact]
+    public async Task ContactMaintenance_PreservesOwnerAndRestrictsNewSelections()
+    {
+        await using var db = CreateContext();
+        var mall = new Mall("Central", "CT", "City", "High Street");
+        db.Malls.Add(mall);
+        await db.SaveChangesAsync();
+        var service = new EfContactService(db);
+        var references = new EfProjectCreationReferenceService(db);
+        var input = new ContactInput(null, mall.Id, " Pat ", null, "123", null);
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(input with { BrandId = Guid.NewGuid() }, default));
+        var contact = await service.CreateAsync(input, default);
+        Assert.Equal("Pat", contact.Name);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateAsync(contact.Id, new ContactDetails("Pat", null, null, "invalid"), default));
+        await service.UpdateAsync(contact.Id, new ContactDetails("Pat Lee", "Lead", null, "pat@example.test"), default);
+        await service.SetActiveAsync(contact.Id, false, default);
+        db.ChangeTracker.Clear();
+        Assert.Empty(await references.GetContactsAsync(null, mall.Id, default));
+        var active = await service.SetActiveAsync(contact.Id, true, default);
+        Assert.Equal(mall.Id, active!.MallId);
+        Assert.Equal("Pat Lee", Assert.Single(await references.GetContactsAsync(null, mall.Id, default)).Name);
+        (await db.Malls.SingleAsync()).Deactivate();
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(input, default));
+    }
+
     [Fact]
     public async Task CreationReferenceEndpoints_RequireProjectManagementPermission()
     {
@@ -30,6 +59,11 @@ public sealed class ProjectCreationReferenceServiceTests
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
             .ToArray();
+        var writes = endpoints.Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/contacts") &&
+            !endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("GET")).ToArray();
+        Assert.Equal(3, writes.Length);
+        Assert.All(writes, endpoint => Assert.Contains(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            data => data.Policy == SystemRoleCatalog.Permissions.ManageDirectory));
         foreach (var route in new[] { "/api/project-reference/designers", "/api/project-reference/contacts" })
         {
             var endpoint = Assert.Single(endpoints, candidate => candidate.RoutePattern.RawText == route);

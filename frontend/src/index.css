@@ -5146,9 +5146,7 @@ body {
   background: var(--canvas);
 }
 
-.stitch-screen-frame[src^="/stitch/screens/06-surveys-register.html"],
-.stitch-screen-frame[src^="/stitch/screens/07-survey-detail.html"],
-.stitch-screen-frame[src^="/stitch/screens/08a-drawings-register.html"] {
+.stitch-preview-screen > .stitch-frame-container:only-child .stitch-screen-frame {
   height: 100dvh;
 }
 

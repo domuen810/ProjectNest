@@ -26,7 +26,7 @@ public sealed class SavedContact
         MallId = mallId;
         Position = OptionalText(position);
         Phone = OptionalText(phone);
-        Email = OptionalText(email);
+        Email = ContactEmail(email);
         Id = Guid.NewGuid();
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
@@ -35,10 +35,11 @@ public sealed class SavedContact
 
     public void UpdateDetails(string name, string? position, string? phone, string? email)
     {
+        var address = ContactEmail(email);
         Name = RequiredText(name, nameof(name));
         Position = OptionalText(position);
         Phone = OptionalText(phone);
-        Email = OptionalText(email);
+        Email = address;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -54,6 +55,14 @@ public sealed class SavedContact
         if (IsActive) return;
         IsActive = true;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static string? ContactEmail(string? value)
+    {
+        var address = OptionalText(value);
+        if (address != null && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(address))
+            throw new ArgumentException("Enter a valid email address.", nameof(value));
+        return address;
     }
 
     private static void ValidateOwner(Guid? brandId, Guid? mallId)

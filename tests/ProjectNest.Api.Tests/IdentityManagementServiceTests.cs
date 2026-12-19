@@ -275,7 +275,7 @@ public sealed class IdentityManagementServiceTests
     }
 
     [Fact]
-    public async Task DeactivateUser_PreservesUserAndIdentityRecords()
+    public async Task DeactivateAndReactivate_PreserveAccountAndInitialGrants()
     {
         await using var provider = CreateIdentityServices();
         await using var scope = provider.CreateAsyncScope();
@@ -291,13 +291,19 @@ public sealed class IdentityManagementServiceTests
                 "retained@example.test",
                 "Test-only-Pass123!",
                 "ENGINEER",
-                ["STAFF"]),
+                ["STAFF"], ["production.workshop.progress"]),
             CancellationToken.None);
 
         var deactivated = await service.DeactivateUserAsync(user.Id, CancellationToken.None);
 
         Assert.NotNull(deactivated);
         Assert.False(deactivated.IsActive);
+        dbContext.ChangeTracker.Clear();
+        var restored = await service.ReactivateUserAsync(user.Id, CancellationToken.None);
+        Assert.NotNull(restored);
+        Assert.True(restored.IsActive);
+        Assert.Equal(["STAFF"], restored.SystemRoleCodes);
+        Assert.Equal(["production.workshop.progress"], restored.MilestonePermissionCodes);
         Assert.Equal(1, await dbContext.ProjectUsers.CountAsync());
         Assert.Equal(1, await dbContext.Users.CountAsync());
     }

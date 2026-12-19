@@ -200,7 +200,7 @@
       count.textContent = 'Unable to load stores. ' + error.message;
     }
   }
-  get('directory-create').onclick = () => createStore().catch(error => window.alert(error.message));
+  get('directory-create').onclick = () => createStore().catch(error => directory.dialog('Unable to complete action', [[null, 'Details', error.message]]));
   previous.addEventListener('click', () => render(page - 1));
   next.addEventListener('click', () => render(page + 1));
   search.addEventListener('input', () => render(1));

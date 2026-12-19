@@ -34,7 +34,7 @@
       get('detail-status').textContent = statusText(row);
       get('detail-status').className = statusStyle(row);
       get('detail-edit').hidden = !canManage;
-      get('detail-edit').onclick = () => edit(id).catch(error => window.alert(error.message));
+      get('detail-edit').onclick = () => edit(id).catch(error => directory.dialog('Unable to complete action', [[null, 'Details', error.message]]));
       const files = get('detail-files');
       files.replaceChildren();
       const card = 'flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-body-sm';
@@ -53,13 +53,13 @@
       contacts.replaceChildren();
       for (const contact of resources.contacts) {
         const tr = contacts.insertRow();
-        for (const value of [contact.name + (contact.isActive ? '' : ' (inactive)'), contact.position, contact.email]) {
+        for (const value of [contact.name + (contact.isActive ? '' : ' (inactive)'), contact.position, contact.email, contact.phone]) {
           tr.append(element('td', value || '—', 'py-3 px-4 text-body-sm'));
         }
       }
       if (!resources.contacts.length) {
         const cell = contacts.insertRow().insertCell();
-        cell.colSpan = 3;
+        cell.colSpan = 4;
         cell.className = 'py-3 px-4 text-body-sm';
         cell.textContent = 'No contacts recorded.';
       }

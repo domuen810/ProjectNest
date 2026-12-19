@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Api.Authorization;
+using ProjectNest.Application.Contacts;
+using ProjectNest.Infrastructure.Contacts;
 using ProjectNest.Api.Development;
 using ProjectNest.Api.Endpoints;
 using ProjectNest.Api.Middleware;
@@ -87,6 +89,7 @@ builder.Services.AddScoped<IdentityManagementService>();
 builder.Services.AddScoped<IIdentityManagementService>(
     services => services.GetRequiredService<IdentityManagementService>());
 builder.Services.AddScoped<DevelopmentSeedService>();
+builder.Services.AddScoped<IContactService, EfContactService>();
 builder.Services.AddScoped<IAdminBootstrapService>(
     services => services.GetRequiredService<IdentityManagementService>());
 builder.Services.AddScoped<IIdentityAuthenticationService, IdentityAuthenticationService>();

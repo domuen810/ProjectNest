@@ -21,3 +21,14 @@
 [data-directory] [role=alert] { color: #b91c1c; }
 .directory-dialog [role=alert]:empty { display: none; }
 .directory-dialog button:disabled { opacity: .6; }
+.directory-dialog { max-height: 90dvh; overflow-y: auto; }
+.directory-menu { max-height: calc(100dvh - 12px); overflow-y: auto; }
+.directory-dialog :is(input,select):focus-visible { outline: 2px solid #18181b; outline-offset: 1px; }
+[data-directory] #create-record button:disabled { cursor: wait; }
+@media (max-width: 767px) {
+  [data-directory] :is(header,main) { padding-inline: 1rem; }
+  [data-directory] header { gap: .625rem; }
+  [data-directory] header h1 { flex: 1; font-size: 1rem; }
+  [data-directory] header [aria-label="Open account menu"] + span { display: none; }
+  [data-directory] #users-pagination { flex-wrap: wrap; gap: .5rem; }
+}

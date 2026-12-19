@@ -81,13 +81,13 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
 
   return (
     <div aria-busy={status === 'loading'} className="stitch-frame-container">
-      {status === 'loading' && <p className="stitch-frame-status" role="status">Loading preview…</p>}
+      {status === 'loading' && <p className="stitch-frame-status" role="status">Loading page…</p>}
       {(status === 'slow' || status === 'error') && (
         <div className="stitch-frame-status" role="alert">
           <div>
-            <p>{status === 'slow' ? 'The preview is taking longer than expected to load.' : 'Unable to finish loading the preview.'}</p>
+            <p>{status === 'slow' ? 'The page is taking longer than expected to load.' : 'Unable to finish loading the page.'}</p>
             <button type="button" onClick={() => { showAnyway.current = true; loadId.current += 1; setStatus('ready') }}>
-              Show preview anyway
+              Show page anyway
             </button>
           </div>
         </div>
@@ -138,7 +138,6 @@ export default function StitchScreen({ screen, title }: { screen: string; title:
   const { projectId, orderId } = useParams()
   const params = new URLSearchParams(search)
   const query = new URLSearchParams()
-  const surveyDetail = screen === '07-survey-detail'
   const surveyRegister = screen === '06-surveys-register'
   const drawingPreview = screen === '08-project-drawings' || screen === '09-create-drawing'
   const selectedProject = params.get('projectId')
@@ -159,23 +158,14 @@ export default function StitchScreen({ screen, title }: { screen: string; title:
 
   return (
     <div className="stitch-preview-screen">
-      {!surveyRegister && !surveyDetail && screen !== '08a-drawings-register' && <p className="stitch-preview-notice" role="note">
-        {screen === '02-company-portfolio-overview'
-          ? 'Overview uses live workspace data.'
-          : screen === '03-projects-register'
-          ? 'Project register uses live workspace data.'
-          : screen === '12-stores-register'
-          ? 'Stores and linked projects use live workspace data.'
-          : ['13-brands-register', '14-malls-register', '13b-create-brand', '14b-create-mall'].includes(screen)
-          ? 'Directory records use live workspace data.'
-          : screen === '15-contacts-register'
-          ? 'Saved Contacts uses live workspace data.'
-          : screen === '04-create-project'
-          ? `Project ${editing ? 'editing' : 'creation'} uses live workspace data.`
-          : screen === '05-project-overview' && projectId
+      {(drawingPreview || productionPreview || screen === '10-production-register' ||
+        screen === '05-project-overview') && (
+        <p className="stitch-preview-notice" role="note">
+          {screen === '05-project-overview' && projectId
             ? 'Project details use live data. Sections marked as examples are previews.'
-            : 'Preview only — this static screen uses sample content and is not connected to the workspace API.'}
-      </p>}
+            : 'Preview only — this screen includes sample content.'}
+        </p>
+      )}
       <PreviewFrame key={src} src={src} title={editing ? '04 — Edit Project' : title} />
     </div>
   )

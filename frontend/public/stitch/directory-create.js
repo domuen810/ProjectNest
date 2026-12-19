@@ -8,6 +8,14 @@
   const error = get('create-error');
   const contacts = get(kind + '-contacts-list');
   const template = contacts.firstElementChild.cloneNode(true);
+  function prepareContact(row) {
+    for (const label of row.querySelectorAll('label')) label.nextElementSibling.setAttribute('aria-label', label.textContent.trim());
+    const remove = element('button', 'Remove contact', 'sm:col-span-12 text-right text-label-md hover:text-error');
+    remove.type = 'button';
+    remove.onclick = () => { row.remove(); get('add-contact').focus(); };
+    row.append(remove);
+  }
+  prepareContact(contacts.firstElementChild);
   const input = get(kind + '-files-input');
   const drop = input.closest('label');
   const files = [];
@@ -15,6 +23,7 @@
   field('code').oninput = () => { field('code').value = field('code').value.toUpperCase(); };
   get('add-contact').onclick = () => {
     const row = template.cloneNode(true);
+    prepareContact(row);
     contacts.append(row);
     row.querySelector('input').focus();
   };
@@ -61,10 +70,10 @@
         payload.siteAccess = field('access').value.trim();
       }
       for (const row of contacts.children) {
-        const [name, position, email] = [...row.querySelectorAll('input')].map(control => control.value.trim());
-        if (!name && !position && !email) continue;
+        const [name, position, email, phone] = [...row.querySelectorAll('input')].map(control => control.value.trim());
+        if (!name && !position && !email && !phone) continue;
         if (!name) throw new Error('Enter a name for each contact.');
-        payload.contacts.push({ name, position, email });
+        payload.contacts.push({ name, position, email, phone });
       }
       const body = new FormData();
       body.append('payload', JSON.stringify(payload));
