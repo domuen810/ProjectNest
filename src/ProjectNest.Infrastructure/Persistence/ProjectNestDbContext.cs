@@ -21,6 +21,7 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
+    public DbSet<ProjectStageAssignment> ProjectStageAssignments => Set<ProjectStageAssignment>();
     public DbSet<ProjectStatusChange> ProjectStatusChanges => Set<ProjectStatusChange>();
     public DbSet<SavedContact> SavedContacts => Set<SavedContact>();
     public DbSet<SurveyWorkOrder> SurveyWorkOrders => Set<SurveyWorkOrder>();

@@ -410,7 +410,7 @@ describe('Project Stitch workflow', () => {
     expect((page.querySelector('button[form="create-project-form"]') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('binds real project data and clearly labels unavailable timeline examples', async () => {
+  it('binds real project data and shows a retry if the timeline is unavailable', async () => {
     const page = documentFor('05-project-overview')
     const fetch = vi.fn(async (path: string) => {
       if (path === '/api/projects/p1') return response({
@@ -418,24 +418,33 @@ describe('Project Stitch workflow', () => {
         status: 0, projectNature: 1, projectCategory: 0, openingDate: '2026-04-18',
         initialArea: 12, measuredArea: null, counterType: 3, responsibleDesignerId: null,
       })
+      if (path === '/api/identity/me') return response({ permissions: [] })
+      if (path === '/api/projects/p1/workspace') return response({
+        responsibleDesignerName: null, assignments: [], history: [],
+      })
       if (path === '/api/projects/p1/timeline') return response({}, 403)
       throw new Error(`Unexpected request: ${path}`)
     })
-    const script = readFileSync('public/stitch/project-overview.js', 'utf8')
-    new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' } })
-    await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('Live timeline unavailable'))
+    const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
+    new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
+    await waitFor(() => expect(page.getElementById('project-operational-cards')?.textContent).toContain('Unable to load operational activity'))
     expect(page.getElementById('project-overview-header')?.textContent).toContain('S-001 · Real Brand – Real Mall')
     expect(page.getElementById('project-overview-header')?.textContent).toContain('Unassigned')
     expect(page.getElementById('project-key-facts')?.textContent).toContain('12 m² / —')
-    expect(page.getElementById('project-timeline')?.textContent).toContain('examples only')
+    expect(page.querySelector('#project-timeline tbody')?.children).toHaveLength(0)
   })
 
-  it('displays live timeline records separately from example rows', async () => {
+  it('displays only live timeline and history records', async () => {
     const page = documentFor('05-project-overview')
     const fetch = vi.fn(async (path: string) => {
       if (path === '/api/projects/p1') return response({
         projectNumber: 'S-001', brandNameSnapshot: 'Brand', mallNameSnapshot: 'Mall',
         status: 0, projectNature: 0, projectCategory: 0, responsibleDesignerId: 'd1',
+      })
+      if (path === '/api/identity/me') return response({ permissions: [] })
+      if (path === '/api/projects/p1/workspace') return response({
+        responsibleDesignerName: 'Real Designer', assignments: [{ id: 'a1', stage: 'Factory', name: 'Sam Lee' }],
+        history: [{ event: 'Stage assignment', detail: 'Factory · Sam Lee', actor: 'Manager', at: '2026-01-01' }],
       })
       if (path === '/api/projects/p1/timeline') return response({
         responsibleDesignerName: 'Real Designer',
@@ -445,11 +454,13 @@ describe('Project Stitch workflow', () => {
       })
       throw new Error(`Unexpected request: ${path}`)
     })
-    const script = readFileSync('public/stitch/project-overview.js', 'utf8')
-    new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' } })
-    await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('#8 · FollowUpSurvey'))
+    const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
+    new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
+    await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('#8 · Follow Up Survey'))
     expect(page.getElementById('project-overview-header')?.textContent).toContain('Real Designer')
-    expect(page.getElementById('project-timeline')?.textContent).toContain('Example preview below — not project records')
-    expect(page.getElementById('project-operational-cards')?.textContent).toContain('Live: InProgress · 1 work order(s)')
+    expect(page.querySelector('#project-timeline tbody')?.children).toHaveLength(1)
+    expect(page.getElementById('stage-assignments')?.textContent).toContain('Factory · Sam Lee')
+    expect(page.getElementById('project-history')?.textContent).toContain('Manager')
+    expect(page.getElementById('project-operational-cards')?.textContent).toContain('In Progress · 1 work order')
   })
 })

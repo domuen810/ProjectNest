@@ -204,6 +204,7 @@ public static class ProjectEndpoints
                 project.OpeningDateHistory.Count > 0 ||
                 project.MeasuredAreaHistory.Count > 0;
             var hasOperationalRecords =
+                await dbContext.ProjectStageAssignments.AnyAsync(a => a.ProjectId == id, cancellationToken) ||
                 await dbContext.SurveyWorkOrders.AnyAsync(order => order.ProjectId == id, cancellationToken) ||
                 await dbContext.DrawingRevisions.AnyAsync(revision => revision.ProjectId == id, cancellationToken) ||
                 await dbContext.ProductionOrders.AnyAsync(order => order.ProjectId == id, cancellationToken);
