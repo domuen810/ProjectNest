@@ -109,7 +109,7 @@ public static class IdentityEndpoints
                     request.Email,
                     request.Password,
                     request.JobPositionCode,
-                    request.SystemRoleCodes),
+                    request.SystemRoleCodes, request.MilestonePermissionCodes),
                 cancellationToken);
 
             var response = ToResponse(user);
@@ -211,6 +211,12 @@ public static class IdentityEndpoints
             .WithSummary("Deactivate a user without deleting history")
             .Produces<IdentityUserResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
+
+        admin.MapPost("/users/{id:guid}/reactivate", async Task<IResult> (
+            Guid id, IIdentityManagementService service, CancellationToken ct) =>
+            await service.ReactivateUserAsync(id, ct) is { } user
+                ? Results.Ok(ToResponse(user)) : Results.NotFound())
+            .WithName("ReactivateIdentityUser");
 
         admin.MapGet("/roles", async (
             IIdentityManagementService managementService,
@@ -341,6 +347,7 @@ public sealed record CreateIdentityUserRequest
 
     /// <summary>Codes from the fixed SystemRole catalog to assign to the user.</summary>
     public required IReadOnlyList<string> SystemRoleCodes { get; init; }
+    public IReadOnlyList<string>? MilestonePermissionCodes { get; init; }
 }
 
 /// <summary>Data required to update a user's access assignments and active state.</summary>

@@ -32,6 +32,8 @@ public interface IIdentityManagementService
         UpdateIdentityUserAccessCommand command,
         CancellationToken cancellationToken);
 
+    Task<IdentityUserView?> ReactivateUserAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<IdentityUserView?> DeactivateUserAsync(
         Guid userId,
         CancellationToken cancellationToken);

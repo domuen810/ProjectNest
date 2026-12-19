@@ -23,7 +23,8 @@ public sealed record CreateIdentityUserCommand(
     string Email,
     string Password,
     string JobPositionCode,
-    IReadOnlyList<string> SystemRoleCodes);
+    IReadOnlyList<string> SystemRoleCodes,
+    IReadOnlyList<string>? MilestonePermissionCodes = null);
 
 public sealed record UpdateIdentityUserCommand(
     string Name,

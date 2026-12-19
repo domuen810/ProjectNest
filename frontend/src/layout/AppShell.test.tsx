@@ -49,8 +49,8 @@ describe('AppShell navigation', () => {
     expect(screen.queryByText('Admin User')).toBeNull()
     expect(screen.getByText('Project Workspace')).toBeTruthy()
     expect(container.querySelector('.breadcrumb strong')?.textContent).toBe('Brands & Malls')
-    expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Help' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
   })
 
   it.each([

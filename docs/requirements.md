@@ -54,7 +54,7 @@ The following areas are outside the initial MVP:
 * Select Brand and Mall before choosing a matching Store by its code. A new Project requires an active Brand, active Mall and a complete PreOpening or Open Store. The server checks all three IDs and copies the current Shop Number to an independent snapshot. A deliberate Project reassignment takes a fresh snapshot. Editing the same Project or correcting its Store does not change the snapshot.
 * Project Number uses `BrandCode-MallCode-YYYY-NNN`. Creation time in Pacific/Auckland determines the year. Each Brand and Mall pair starts at 001 each year. The sequence continues through 1000 and beyond. Deleting a Project never makes its number available again. Reassignment and directory changes preserve the number.
 * Directory registers use a shared vertical Actions menu. Brand and Mall actions include View Details, Edit and Activate or Deactivate. Store actions include View Details, Edit and the applicable Open, Close or Reopen transition.
-* SavedContact is an MVP reusable contact directory associated with either a Brand or a Mall.
+* A SavedContact belongs to one active Brand or Mall at creation. Its owner remains fixed. Name is required. Position, phone and email are optional. Administrators and managers may edit, deactivate or reactivate a contact. Staff may view it. Inactive contacts are excluded from new selections. Editing a directory contact leaves existing Project snapshots intact.
 
 ### Site Survey
 
@@ -132,6 +132,7 @@ The Surveys register opens a creation dialog. Saving creates the numbered order 
 * `STAFF` may view Projects and reference data, and may operate on survey, drawing, and production records only for projects assigned to that user.
 * The nine independently assigned milestone permissions cover design approval, production order creation, workshop assignment/progress/completion confirmation, pre-assembly inspection, final production approval, and first/final quality inspection. `ADMIN` can perform these operations without an individual grant. `MANAGER` and `STAFF` require the corresponding grant; the assigned-project restriction for `STAFF` still applies. JobPosition does not grant these permissions.
 * The fixed JobPosition catalog contains `DESIGN_MANAGER`, `DESIGNER`, `ENGINEER_MANAGER`, `ENGINEER`, and `QC_INSPECTOR`. SystemRole and JobPosition assignments are independent.
+* Administrators create internal accounts with an initial password, one job position, at least one system role and optional milestone permissions in one transaction. No email invitation is sent. Deactivation ends access and retains records. Reactivation restores the same account and its existing assignments.
 * The first administrator is created through a one-time interactive CLI that collects name, email, password, and one JobPosition, assigns ADMIN automatically, and refuses to initialize when an administrator already exists. It must not use a default or hard-coded password.
 * Key operational history records Project status changes, responsible Designer assignment changes, DrawingRevision updates, and ProductionStageProgress changes.
 * Project assignment history records ProjectId, DesignerUserId, AssignedAt, EndedAt and AssignedByUserId; Project.ResponsibleDesignerId continues to identify the current responsible Designer.

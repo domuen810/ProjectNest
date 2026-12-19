@@ -39,7 +39,7 @@ const pageNames: Record<string, string> = {
   '/drawings': 'Project Drawings',
   '/production': 'Global Production Register',
   '/organization': 'Users & access',
-  '/organization/new': 'Invite User',
+  '/organization/new': 'Create User',
   '/future': 'Later phases',
 }
 
@@ -218,12 +218,6 @@ export default function AppShell() {
           </button>
           <div className="breadcrumb"><strong>{pageName}</strong></div>
           <div className="topbar-meta">
-            <button className="stitch-icon-button" aria-label="Notifications" type="button">
-              <span className="material-symbols-outlined" aria-hidden="true">notifications</span>
-            </button>
-            <button className="stitch-icon-button" aria-label="Help" type="button">
-              <span className="material-symbols-outlined" aria-hidden="true">help_outline</span>
-            </button>
             <button
               className="stitch-avatar-button"
               aria-label={`Signed in as ${user?.name}. Sign out`}

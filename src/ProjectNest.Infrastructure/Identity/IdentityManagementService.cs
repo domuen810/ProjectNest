@@ -307,9 +307,13 @@ public sealed class IdentityManagementService(
         return await GetUserAsync(userId, cancellationToken);
     }
 
-    public async Task<IdentityUserView?> DeactivateUserAsync(
-        Guid userId,
-        CancellationToken cancellationToken)
+    public Task<IdentityUserView?> ReactivateUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        SetActiveAsync(userId, true, cancellationToken);
+
+    public Task<IdentityUserView?> DeactivateUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        SetActiveAsync(userId, false, cancellationToken);
+
+    private async Task<IdentityUserView?> SetActiveAsync(Guid userId, bool active, CancellationToken cancellationToken)
     {
         var user = await dbContext.ProjectUsers
             .SingleOrDefaultAsync(candidate => candidate.Id == userId, cancellationToken);
@@ -321,7 +325,8 @@ public sealed class IdentityManagementService(
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(
             cancellationToken);
-        user.Deactivate();
+        if (active) user.Reactivate();
+        else user.Deactivate();
         EnsureSucceeded(await userManager.UpdateSecurityStampAsync(identityUser));
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -405,6 +410,10 @@ public sealed class IdentityManagementService(
             domainUser.AssignSystemRole(roles[definition.Code]);
         }
 
+        var grants = command.MilestonePermissionCodes ?? [];
+        if (grants.Any(code => MilestonePermissionCatalog.FindByCode(code) is null))
+            throw ValidationError(nameof(command.MilestonePermissionCodes), "Select valid milestone permissions.");
+        domainUser.SetMilestonePermissions(grants);
         dbContext.ProjectUsers.Add(domainUser);
         await dbContext.SaveChangesAsync(cancellationToken);
 

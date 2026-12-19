@@ -8,28 +8,50 @@
   const pages = get('contacts-pages');
   const [previous, next] = pages.querySelectorAll('button');
   const [currentButton, pageButton] = get('contact-page-buttons').content.querySelectorAll('button');
-  const preview = get('contact-preview');
+  const { request, actions, dialog, contactWrite } = directory;
   let contacts = [];
   let page = 1;
+  let canManage = false;
 
-  function showContact(contact, badge) {
-    preview.hidden = false;
-    preview.querySelector('h3').textContent = 'Contact Detail Preview — ' + contact.name;
-    preview.querySelector('span').replaceWith(badge.cloneNode(true));
-    const fields = preview.querySelectorAll('.grid > div > div:last-child');
-    fields[0].textContent = [contact.position, contact.association].filter(Boolean).join(' · ') || '—';
-    fields[1].textContent = [contact.phone, contact.email].filter(Boolean).join(' · ') || '—';
+  function filters() {
+    for (const [select, key] of [[role, 'position'], [association, 'association']]) {
+      const current = select.value;
+      select.options.length = 1;
+      const values = new Set(contacts.map(c => c[key]).filter(Boolean));
+      for (const value of [...values].sort()) select.add(new Option(value, value));
+      if (values.has(current)) select.value = current;
+    }
   }
 
-  function addRow(contact, index) {
+  function addRow(contact) {
     const row = get(contact.isActive ? 'contact-active' : 'contact-archived').content.querySelector('tr').cloneNode(true);
-    for (const [i, field] of ['name', 'position', 'phone', 'email', 'association'].entries()) {
-      row.cells[i].textContent = contact[field] || '—';
+    const fields = [['name','Full Name'], ['position','Position'], ['phone','Phone'], ['email','Email']];
+    for (const [i, [field]] of fields.entries()) row.cells[i].textContent = contact[field] || '—';
+    const owner = (contact.brandId ? 'Brand · ' : 'Mall · ') + contact.association;
+    row.cells[4].textContent = owner;
+    const view = () => dialog('Contact Details', [
+      ...fields.map(([key, label]) => [null, label, contact[key]]),
+      [null, 'Association', owner], [null, 'Status', contact.isActive ? 'Active' : 'Inactive']
+    ]);
+    async function save(path, data) {
+      const result = await contactWrite('/api/contacts/' + contact.id + path, 'PUT', data);
+      Object.assign(contact, result);
+      filters();
+      render(page);
     }
-    const select = () => showContact(contact, row.querySelector('span'));
-    row.addEventListener('click', select);
+    const entries = [['View Details', view]];
+    if (canManage) {
+      const action = contact.isActive ? 'Deactivate' : 'Activate';
+      entries.push(['Edit', () => dialog('Edit Contact', [
+        [null, 'Association', owner], ...fields.map(([key, label]) => [key, label, contact[key]])
+      ], data => save('', { ...data, email: data.email || null }))],
+      [action, () => dialog(action + ' Contact', [[null, 'Contact', contact.name], [null, 'Association', owner]],
+        () => save('/status', { isActive: !contact.isActive }), action)]);
+    }
+    row.cells[6].replaceChildren(actions(contact.name, entries));
+    row.cells[0].replaceChildren(directory.element('button', contact.name, 'text-left hover:underline'));
+    row.cells[0].firstChild.onclick = view;
     body.appendChild(row);
-    if (index === 0) select();
   }
 
   function render(target) {
@@ -37,14 +59,14 @@
     const matches = contacts.filter(c =>
       (!role.value || role.value === c.position) &&
       (!association.value || association.value === c.association) &&
-      (!status.value || status.value === (c.isActive ? 'Active' : 'Archived')) &&
+      (!status.value || status.value === (c.isActive ? 'Active' : 'Inactive')) &&
       (!query || [c.name, c.phone, c.email, c.association].some(value => value?.toLocaleLowerCase().includes(query))));
     const total = Math.ceil(matches.length / pageSize);
     page = Math.max(1, Math.min(target, total));
     const start = (page - 1) * pageSize;
     const visible = matches.slice(start, start + pageSize);
     body.replaceChildren();
-    preview.hidden = !visible.length;
+
     visible.forEach(addRow);
     count.textContent = visible.length
       ? `Showing ${start + 1}–${start + visible.length} of ${matches.length} Saved Contacts`
@@ -67,13 +89,11 @@
 
   async function load() {
     try {
-      const response = await fetch('/api/contacts');
-      if (!response.ok) throw new Error('Request failed (' + response.status + ').');
-      contacts = await response.json();
-      for (const [select, key] of [[role, 'position'], [association, 'association']]) {
-        const values = new Set(contacts.map(c => c[key]).filter(Boolean));
-        for (const value of [...values].sort()) select.add(new Option(value, value));
-      }
+      const [records, user] = await Promise.all([request('/api/contacts'), request('/api/identity/me')]);
+      contacts = records;
+      canManage = user.permissions.includes('directory.manage');
+      get('add-contact').hidden = !canManage;
+      filters();
       get('contacts-heading').textContent = `Saved Contacts (${contacts.length})`;
       previous.addEventListener('click', () => render(page - 1));
       next.addEventListener('click', () => render(page + 1));
@@ -82,6 +102,9 @@
       render(1);
     } catch (error) {
       count.textContent = 'Unable to load Saved Contacts. ' + error.message;
+      const retry = directory.element('button', 'Retry', 'ml-3 underline');
+      retry.onclick = () => { retry.remove(); void load(); };
+      count.append(retry);
     }
   }
   void load();

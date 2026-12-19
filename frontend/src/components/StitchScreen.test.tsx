@@ -21,7 +21,7 @@ describe('StitchScreen', () => {
     render(
       <MemoryRouter><StitchScreen screen="13-brands-register" title="Brands Register" /></MemoryRouter>,
     )
-    expect(screen.getByRole('note').textContent).toContain('live workspace data')
+    expect(screen.queryByRole('note')).toBeNull()
     expect(screen.getByTitle('Brands Register').getAttribute('src'))
       .toBe('/stitch/screens/13-brands-register.html')
   })
@@ -56,7 +56,7 @@ describe('StitchScreen', () => {
       const frame = within(container).getByTitle('Slow preview')
       act(() => { vi.advanceTimersByTime(5000) })
       expect(within(container).getByRole('alert').textContent).toContain('taking longer')
-      fireEvent.click(within(container).getByRole('button', { name: 'Show preview anyway' }))
+      fireEvent.click(within(container).getByRole('button', { name: 'Show page anyway' }))
       expect(frame.getAttribute('aria-hidden')).toBe('false')
       expect(within(container).queryByRole('alert')).toBeNull()
       unmount()

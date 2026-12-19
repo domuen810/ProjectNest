@@ -121,8 +121,8 @@
 .data-table-scroll:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
-</style></head>
-<body class="bg-surface text-on-surface antialiased min-h-screen flex">
+</style><link rel="stylesheet" href="../directory.css"></head>
+<body data-directory="accounts" class="bg-surface text-on-surface antialiased min-h-screen flex">
 <aside class="bg-surface-container dark:bg-surface-container-high border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 w-60 py-6 px-4 shrink-0">
 <div class="flex flex-col gap-6 overflow-y-auto">
 <div class="flex items-center gap-2.5 px-2">
@@ -187,18 +187,6 @@
 </div>
 </header>
 <main class="flex-1 px-8 py-6 space-y-6">
-<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant flex-1">
-<span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">info</span>
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-            Static design preview; sample content is not connected to the workspace API.
-          </p>
-</div>
-<div class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-secondary-container/60 border border-outline-variant shrink-0">
-<span class="material-symbols-outlined text-[16px] text-secondary">verified_user</span>
-<span class="text-label-md font-label-md text-on-secondary-fixed-variant">Admin-only access</span>
-</div>
-</div>
 <section class="flex flex-wrap items-start justify-between gap-4">
 <div class="flex flex-col gap-1.5">
 <h2 class="text-headline-md font-headline-md text-on-surface">Users, Roles &amp; Permissions</h2>
@@ -208,7 +196,7 @@
 </div>
 <a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" href="../invite-user/index.html">
 <span class="material-symbols-outlined text-[18px]">person_add</span>
-<span>Invite User</span>
+<span>Create User</span>
 </a>
 </section>
 <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -223,11 +211,11 @@
 </div>
 <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-center justify-between">
 <div>
-<div class="text-label-sm font-label-sm uppercase text-on-surface-variant">Pending Invitations</div>
-<div class="text-headline-md font-headline-md text-on-surface mt-1">0</div>
+<div class="text-label-sm font-label-sm uppercase text-on-surface-variant">Inactive Users</div>
+<div class="text-headline-md font-headline-md text-on-surface mt-1" id="inactive-users-count">—</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-secondary-container text-secondary flex items-center justify-center">
-<span class="material-symbols-outlined">mail</span>
+<span class="material-symbols-outlined">person_off</span>
 </div>
 </div>
 <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-center justify-between">
@@ -275,90 +263,6 @@
 </tr>
 </thead>
 <tbody class="divide-y divide-outline-variant" id="users-tbody">
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3.5 px-4 whitespace-nowrap">
-<div class="flex flex-col">
-<span class="text-body-md font-body-md font-medium text-on-surface">Admin User</span>
-<span class="text-body-sm font-body-sm text-on-surface-variant">admin@projectnest.io</span>
-</div>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">Admin</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">All Brands &amp; Malls</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">2026-04-18</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Edit Role</a>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Suspend</a>
-</div>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3.5 px-4 whitespace-nowrap">
-<div class="flex flex-col">
-<span class="text-body-md font-body-md font-medium text-on-surface">Sophie Chen</span>
-<span class="text-body-sm font-body-sm text-on-surface-variant">sophie.chen@projectnest.io</span>
-</div>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">Responsible Designer</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">L&#39;Oréal Paris, Lancôme</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">2026-04-18</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Edit Role</a>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Suspend</a>
-</div>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3.5 px-4 whitespace-nowrap">
-<div class="flex flex-col">
-<span class="text-body-md font-body-md font-medium text-on-surface">Kevin Zhou</span>
-<span class="text-body-sm font-body-sm text-on-surface-variant">kevin.zhou@projectnest.io</span>
-</div>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">Survey Personnel</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">Assigned Visits Only</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active</span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">2026-04-18</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Edit Role</a>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Suspend</a>
-</div>
-</td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors duration-150">
-<td class="py-3.5 px-4 whitespace-nowrap">
-<div class="flex flex-col">
-<span class="text-body-md font-body-md font-medium text-on-surface">Linda Wang</span>
-<span class="text-body-sm font-body-sm text-on-surface-variant">linda.wang@projectnest.io</span>
-</div>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface whitespace-nowrap">Production Coordinator</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">All Production Orders</td>
-<td class="py-3.5 px-4 whitespace-nowrap">
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-amber-50 text-amber-700 border border-amber-200/80">Invited</span>
-</td>
-<td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">—</td>
-<td class="py-3.5 px-4 text-right whitespace-nowrap">
-<div class="inline-flex items-center gap-3 text-label-md font-label-md">
-<a class="text-on-surface font-medium hover:underline" href="#">Resend Invite</a>
-<span class="w-px h-3 bg-outline-variant" aria-hidden="true"></span>
-<a class="text-on-surface-variant hover:text-on-surface hover:underline" href="#">Revoke</a>
-</div>
-</td>
-</tr>
 </tbody>
 </table>
 </div>
@@ -374,6 +278,7 @@
 </main>
 </div>
 
+<script src="../directory.js"></script>
 <script>
 (() => {
   const pageSize = 25;
@@ -433,18 +338,20 @@
         <td class="py-3.5 px-4 whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md border ${statusClass(status)}">${status}</span></td>
         <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant whitespace-nowrap">${lastActive(user.lastActiveAt)}</td>
         <td class="py-3.5 px-4 text-right whitespace-nowrap">
-          <div class="relative inline-block">
-            <button type="button" class="px-2 py-1 rounded-lg text-on-surface hover:bg-surface-container" data-user-menu="${user.id}" aria-label="Actions for ${escapeHtml(user.name)}" aria-expanded="false">⋯</button>
-            <div class="absolute right-0 mt-1 w-44 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg p-1 hidden flex flex-col z-50" data-user-menu-panel="${user.id}" role="menu">
-              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="view" data-user-id="${user.id}">View Details</button>
-              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="edit" data-user-id="${user.id}">Edit User</button>
-              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md hover:bg-surface-container" data-action="access" data-user-id="${user.id}">Manage Access</button>
-              <button type="button" class="w-full px-3 py-2 text-left rounded-lg text-label-md font-label-md text-error hover:bg-error/5" data-action="deactivate" data-user-id="${user.id}">Deactivate User</button>
-            </div>
-          </div>
         </td>
       </tr>`;
     }).join('') : `<tr><td class="py-8 px-4 text-center text-on-surface-variant" colspan="6">No users found.</td></tr>`;
+    document.getElementById('inactive-users-count').textContent =
+      String(users.filter(user => !user.isActive && user.hasLoginAccount).length);
+    visible.forEach((user, i) => {
+      const entries = [['View Details', () => showDetails(user)]];
+      if (user.hasLoginAccount) entries.push(
+        ['Edit User', () => showEdit(user)],
+        ['Manage Access', () => showAccess(user)],
+        [user.isActive ? 'Deactivate User' : 'Reactivate User', () => confirmStatus(user)]
+      );
+      tbody.rows[i].cells[5].append(directory.actions(user.name, entries));
+    });
     summary.textContent = filtered.length
       ? `Showing ${start + 1}–${Math.min(start + pageSize, filtered.length)} of ${filtered.length} users`
       : 'Showing 0 users';
@@ -467,16 +374,19 @@
   let roles = [];
   let jobPositions = [];
   let milestonePermissions = [];
-  const modalHost = document.createElement('div');
+  const modalHost = document.createElement('dialog');
+  modalHost.className = 'm-auto bg-transparent w-full max-w-xl backdrop:bg-black/40';
+  modalHost.setAttribute('aria-labelledby', 'user-action-title');
   modalHost.id = 'user-action-modal';
   document.body.appendChild(modalHost);
 
   function closeModal() {
+    modalHost.close();
     modalHost.innerHTML = '';
   }
 
   function modal(title, body, footer = '') {
-    modalHost.innerHTML = `<div class="fixed inset-0 bg-on-surface/40 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="user-action-title">
+    modalHost.innerHTML = `<div>
       <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl">
         <div class="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
           <h2 id="user-action-title" class="text-title-lg font-title-lg text-on-surface">${escapeHtml(title)}</h2>
@@ -486,10 +396,25 @@
         ${footer ? `<div class="flex justify-end gap-2 px-6 py-4 border-t border-outline-variant">${footer}</div>` : ''}
       </div>
     </div>`;
+    modalHost.showModal();
     modalHost.querySelector('[data-close-modal]').addEventListener('click', closeModal);
   }
 
+  let saving = false;
+  modalHost.oncancel = event => { if (saving) event.preventDefault(); };
   async function request(path, options) {
+    if (saving) throw new Error('Save in progress.');
+    saving = true;
+    const buttons = modalHost.querySelectorAll('button');
+    buttons.forEach(button => button.disabled = true);
+    try { return await send(path, options); }
+    finally {
+      saving = false;
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
+
+  async function send(path, options) {
     const response = await fetch(path, options);
     if (!response.ok) {
       let message = `Request failed (${response.status})`;
@@ -549,7 +474,7 @@
   function showAccess(user) {
     modal('Manage Access', `<form id="manage-access-form" class="space-y-6">
       <fieldset><legend class="text-title-md font-title-md">System Roles</legend><p class="text-body-sm text-on-surface-variant mb-3">Only ADMIN may change these assignments.</p><div class="space-y-2">${roles.map((role) => `<label class="flex items-center gap-2"><input type="checkbox" name="systemRoleCodes" value="${escapeHtml(role.code)}" ${user.systemRoleCodes.includes(role.code) ? 'checked' : ''}><span>${escapeHtml(role.name)}</span></label>`).join('')}</div></fieldset>
-      <fieldset><legend class="text-title-md font-title-md">Milestone Permissions</legend><p class="text-body-sm text-on-surface-variant mb-3">ADMIN has access without individual grants. Grants are stored now and will be enforced when the corresponding operations are available. Job Position does not grant access.</p><div class="space-y-2">${milestonePermissions.map((permission) => `<label class="flex items-center gap-2"><input type="checkbox" name="milestonePermissionCodes" value="${escapeHtml(permission.code)}" ${(user.milestonePermissionCodes || []).includes(permission.code) ? 'checked' : ''}><span>${escapeHtml(permission.name)}</span></label>`).join('')}</div></fieldset>
+      <fieldset><legend class="text-title-md font-title-md">Milestone Permissions</legend><p class="text-body-sm text-on-surface-variant mb-3">ADMIN has access without individual grants. Select the actions this user may perform. Job Position does not grant access.</p><div class="space-y-2">${milestonePermissions.map((permission) => `<label class="flex items-center gap-2"><input type="checkbox" name="milestonePermissionCodes" value="${escapeHtml(permission.code)}" ${(user.milestonePermissionCodes || []).includes(permission.code) ? 'checked' : ''}><span>${escapeHtml(permission.name)}</span></label>`).join('')}</div></fieldset>
       <p id="user-action-error" class="text-body-sm text-error" role="alert"></p>
     </form>`, `<button type="button" data-close-footer class="px-4 py-2 rounded-lg border border-outline-variant">Cancel</button><button type="submit" form="manage-access-form" class="px-4 py-2 rounded-lg bg-on-surface text-surface">Save access</button>`);
     modalHost.querySelector('[data-close-footer]').addEventListener('click', closeModal);
@@ -573,47 +498,13 @@
     });
   }
 
-  function confirmDeactivate(user) {
-    modal('Deactivate User', `<p class="text-body-md text-on-surface">Deactivate <strong>${escapeHtml(user.name)}</strong>? Their historical projects and operational records will be retained.</p><p id="user-action-error" class="text-body-sm text-error mt-3" role="alert"></p>`,
-      `<button type="button" data-close-footer class="px-4 py-2 rounded-lg border border-outline-variant">Cancel</button><button type="button" id="confirm-deactivate" class="px-4 py-2 rounded-lg bg-error text-on-error">Deactivate User</button>`);
-    modalHost.querySelector('[data-close-footer]').addEventListener('click', closeModal);
-    modalHost.querySelector('#confirm-deactivate').addEventListener('click', async () => {
-      try {
-        updateLocalUser(await request(`/api/identity/users/${user.id}/deactivate`, { method: 'POST' }));
-        closeModal();
-      } catch (error) {
-        modalHost.querySelector('#user-action-error').textContent = error.message;
-      }
-    });
+  function confirmStatus(user) {
+    const action = user.isActive ? 'Deactivate' : 'Reactivate';
+    directory.dialog(action + ' User', [[null, 'User', user.name], [null, 'Email', user.email],
+      [null, 'Login', user.isActive ? 'Access will be disabled. History will be retained.' : 'Access will be restored with existing roles.']],
+      async () => updateLocalUser(await request('/api/identity/users/' + user.id + '/' + action.toLowerCase(),
+        { method: 'POST' })), action + ' User');
   }
-
-  tbody.addEventListener('click', (event) => {
-    const menuButton = event.target.closest('[data-user-menu]');
-    if (menuButton) {
-      const panel = tbody.querySelector(`[data-user-menu-panel="${menuButton.dataset.userMenu}"]`);
-      tbody.querySelectorAll('[data-user-menu-panel]').forEach((item) => {
-        if (item !== panel) item.classList.add('hidden');
-      });
-      panel.classList.toggle('hidden');
-      menuButton.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
-      return;
-    }
-    const action = event.target.closest('[data-action]');
-    if (!action) return;
-    const user = users.find((item) => item.id === action.dataset.userId);
-    if (!user) return;
-    action.closest('[data-user-menu-panel]').classList.add('hidden');
-    if (action.dataset.action === 'view') showDetails(user);
-    if (action.dataset.action === 'edit') showEdit(user);
-    if (action.dataset.action === 'access') showAccess(user);
-    if (action.dataset.action === 'deactivate') confirmDeactivate(user);
-  });
-
-  document.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-user-menu]') && !event.target.closest('[data-user-menu-panel]')) {
-      tbody.querySelectorAll('[data-user-menu-panel]').forEach((item) => item.classList.add('hidden'));
-    }
-  });
 
   Promise.all([
     fetch('/api/identity/users').then((response) => {
@@ -646,6 +537,9 @@
   }).catch((error) => {
     tbody.innerHTML = `<tr><td class="py-8 px-4 text-center text-error" colspan="6">Unable to load users: ${escapeHtml(error.message)}</td></tr>`;
     summary.textContent = 'User data unavailable';
+    const retry = directory.element('button', 'Retry', 'ml-3 underline');
+    retry.onclick = () => window.location.reload();
+    summary.append(retry);
     previous.disabled = true;
     next.disabled = true;
   });

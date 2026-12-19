@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Antiforgery;
-using ProjectNest.Domain.Contacts;
+using ProjectNest.Application.Contacts;
+using Microsoft.AspNetCore.Mvc;
 using ProjectNest.Application.Projects;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Infrastructure.Persistence;
@@ -9,23 +10,33 @@ namespace ProjectNest.Api.Endpoints;
 
 public static class ProjectReferenceEndpoints
 {
-    public sealed record ContactInput(Guid? BrandId, Guid? MallId, string Name, string? Position, string? Phone, string? Email);
+    public sealed record ContactStatus(bool? IsActive);
 
     public static void MapProjectReferenceEndpoints(this WebApplication app)
     {
-        app.MapPost("/api/contacts", async Task<IResult> (ContactInput input, HttpContext http,
-            IAntiforgery tokens, ProjectNestDbContext db, CancellationToken ct) =>
+        var writes = app.MapGroup("/api/contacts").RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory);
+        writes.AddEndpointFilter(async (context, next) =>
         {
-            if (!await tokens.IsRequestValidAsync(http)) return Results.BadRequest();
-            if (input.BrandId.HasValue == input.MallId.HasValue || string.IsNullOrWhiteSpace(input.Name) ||
-                (input.BrandId.HasValue && !await db.Brands.AnyAsync(b => b.Id == input.BrandId && b.IsActive, ct)) ||
-                (input.MallId.HasValue && !await db.Malls.AnyAsync(m => m.Id == input.MallId && m.IsActive, ct)))
-                return Results.Problem("Enter a name and select one active brand or mall.", statusCode: 400);
-            var contact = new SavedContact(input.BrandId, input.MallId, input.Name, input.Position, input.Phone, input.Email);
-            db.SavedContacts.Add(contact);
-            await db.SaveChangesAsync(ct);
+            var tokens = context.HttpContext.RequestServices.GetRequiredService<IAntiforgery>();
+            if (!await tokens.IsRequestValidAsync(context.HttpContext))
+                return Results.Problem("Refresh the page and try again.", statusCode: 400);
+            try { return await next(context); }
+            catch (ArgumentException ex) { return Results.Problem(ex.Message, statusCode: 400); }
+        });
+        writes.MapPost("", async (ContactInput input, [FromServices] IContactService service, CancellationToken ct) =>
+        {
+            var contact = await service.CreateAsync(input, ct);
             return Results.Ok(new { contact.Id });
-        }).RequireAuthorization(SystemRoleCatalog.Permissions.ManageDirectory);
+        });
+        writes.MapPut("/{id:guid}", async Task<IResult> (Guid id, ContactDetails input,
+            [FromServices] IContactService service, CancellationToken ct) =>
+            await service.UpdateAsync(id, input, ct) is { } contact ? Results.Ok(contact) : Results.NotFound());
+        writes.MapPut("/{id:guid}/status", async Task<IResult> (Guid id, ContactStatus input,
+            [FromServices] IContactService service, CancellationToken ct) =>
+        {
+            if (input.IsActive is not bool active) return Results.BadRequest();
+            return await service.SetActiveAsync(id, active, ct) is { } contact ? Results.Ok(contact) : Results.NotFound();
+        });
 
         app.MapGet("/api/contacts", async (ProjectNestDbContext db, CancellationToken ct) =>
             await (
@@ -37,7 +48,7 @@ public static class ProjectReferenceEndpoints
                 orderby contact.Name, contact.Id
                 select new
                 {
-                    contact.Id, contact.Name, contact.Position, contact.Phone, contact.Email, contact.IsActive,
+                    contact.Id, contact.BrandId, contact.MallId, contact.Name, contact.Position, contact.Phone, contact.Email, contact.IsActive,
                     Association = contact.BrandId.HasValue ? brand!.Name : mall!.Name
                 }).ToListAsync(ct))
             .RequireAuthorization(SystemRoleCatalog.Permissions.ViewDirectory)

@@ -34,6 +34,8 @@ function setup() {
     else if (path === '/api/identity/milestone-permissions') data = []
     else if (path === '/api/identity/users/user-1/deactivate' && options?.method === 'POST') {
       data = { ...users[0], isActive: false }
+    } else if (path === '/api/identity/users/user-1/reactivate' && options?.method === 'POST') {
+      data = users[0]
     } else if (path === '/api/identity/users/user-1/access' && options?.method === 'PUT') {
       data = { ...users[0], ...JSON.parse(options.body ?? '{}') }
     } else if (path === '/api/identity/users/user-1/profile' && options?.method === 'PUT') {
@@ -47,7 +49,10 @@ function setup() {
     }
     return { ok: true, status: 200, json: async () => data }
   })
-  new Function('document', 'fetch', 'FormData', script)(
+  const prototype = Object.getPrototypeOf(frameDocument.createElement('dialog'))
+  prototype.showModal = function () { this.open = true }
+  prototype.close = function () { this.open = false; this.onclose?.() }
+  new Function('document', 'fetch', 'FormData', readFileSync('public/stitch/directory.js', 'utf8') + script)(
     frameDocument, fetch, FormData,
   )
   return { frameDocument, fetch }
@@ -77,10 +82,14 @@ describe('Administration screen', () => {
     const row = page.getByRole('button', { name: 'Actions for User 01' }).closest('tr')
     if (!row) throw new Error('User row not found')
     fireEvent.click(within(row).getByRole('button', { name: 'Actions for User 01' }))
-    fireEvent.click(within(row).getByRole('button', { name: 'Deactivate User' }))
+    fireEvent.click(page.getByRole('menuitem', { name: 'Deactivate User' }))
     fireEvent.click(within(page.getByRole('dialog')).getByRole('button', { name: 'Deactivate User' }))
     await waitFor(() => expect(frameDocument.getElementById('active-users-count')?.textContent).toBe('25'))
     expect(fetch).toHaveBeenCalledWith('/api/identity/users/user-1/deactivate', { method: 'POST' })
+    fireEvent.click(page.getByRole('button', { name: 'Actions for User 01' }))
+    fireEvent.click(page.getByRole('menuitem', { name: 'Reactivate User' }))
+    fireEvent.click(within(page.getByRole('dialog')).getByRole('button', { name: 'Reactivate User' }))
+    await waitFor(() => expect(frameDocument.getElementById('active-users-count')?.textContent).toBe('26'))
   })
 
   it('saves access assignments and displays profile validation errors', async () => {
@@ -90,7 +99,7 @@ describe('Administration screen', () => {
     const row = page.getByRole('button', { name: 'Actions for User 01' }).closest('tr')
     if (!row) throw new Error('User row not found')
     fireEvent.click(within(row).getByRole('button', { name: 'Actions for User 01' }))
-    fireEvent.click(within(row).getByRole('button', { name: 'Manage Access' }))
+    fireEvent.click(page.getByRole('menuitem', { name: 'Manage Access' }))
     fireEvent.submit(frameDocument.getElementById('manage-access-form')!)
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       '/api/identity/users/user-1/access',
@@ -103,7 +112,7 @@ describe('Administration screen', () => {
     const updatedRow = page.getByRole('button', { name: 'Actions for User 01' }).closest('tr')
     if (!updatedRow) throw new Error('Updated user row not found')
     fireEvent.click(within(updatedRow).getByRole('button', { name: 'Actions for User 01' }))
-    fireEvent.click(within(updatedRow).getByRole('button', { name: 'Edit User' }))
+    fireEvent.click(page.getByRole('menuitem', { name: 'Edit User' }))
     fireEvent.submit(frameDocument.getElementById('edit-user-form')!)
     await waitFor(() => expect(within(page.getByRole('dialog')).getByRole('alert').textContent)
       .toBe('Email is already in use.'))
