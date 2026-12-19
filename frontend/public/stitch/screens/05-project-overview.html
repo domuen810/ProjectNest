@@ -129,7 +129,7 @@
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
 </style><link rel="stylesheet" href="/stitch/project-sections.css"/>
-</head>
+<link rel="stylesheet" href="../directory.css"><style>[data-project-workspace][hidden],#project-timeline[hidden]{display:none!important}</style></head>
 <body class="bg-background text-on-background antialiased">
 <div class="flex min-h-screen">
 <!-- SideNavBar -->
@@ -209,47 +209,37 @@
 <p class="font-label-md text-label-md text-on-surface-variant">Static design preview; sample content is not connected to the workspace API.</p>
 </div>
 <!-- Main Content Canvas -->
-<main class="flex-1 px-8 py-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+<main hidden data-project-workspace class="flex-1 px-8 py-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
 <!-- Breadcrumbs -->
 <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-label-md text-label-md text-on-surface-variant">
 <a class="hover:text-on-surface transition-colors" href="/projects" target="_top">Projects</a>
 <span>/</span>
-<span class="text-on-surface font-medium">AF-ODC-2026-041</span>
+<span class="text-on-surface font-medium">Project</span>
 </nav>
 <!-- Persistent Project Header -->
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-5" id="project-overview-header">
 <div class="flex flex-wrap items-start justify-between gap-4">
 <div class="flex flex-col gap-1.5">
 <div class="flex flex-wrap items-center gap-3">
-<h2 class="font-headline-md text-headline-md text-on-surface">AF-ODC-2026-041</h2>
+<h2 class="font-headline-md text-headline-md text-on-surface">Project</h2>
 <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md border border-outline-variant">
-                  In Production
+                  —
                 </span>
 </div>
 </div>
 <div class="flex flex-col items-start sm:items-end gap-1">
 <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Responsible Designer</span>
-<span class="font-body-md text-body-md text-on-surface font-medium">Sophie Chen</span>
+<span class="font-body-md text-body-md text-on-surface font-medium">—</span>
 </div>
 </div>
-<!-- Concise Warnings -->
-<div class="flex flex-wrap gap-3">
-<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary-fixed/40 border border-outline-variant text-on-primary-fixed-variant font-label-md text-label-md">
-<span class="material-symbols-outlined text-[16px]" data-icon="warning">warning</span>
-<span>No Responsible Designer assigned</span>
-</div>
-<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary-fixed/40 border border-outline-variant text-on-primary-fixed-variant font-label-md text-label-md">
-<span class="material-symbols-outlined text-[16px]" data-icon="warning">warning</span>
-<span>Drawing prerequisite unavailable</span>
-</div>
-</div>
+<div id="project-actions" class="flex flex-wrap gap-2"></div>
 <div id="project-sections"></div>
 </section>
 <!-- 1. Key Facts Card -->
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="project-key-facts">
 <div class="flex items-center justify-between mb-4">
 <h3 class="font-title-lg text-title-lg text-on-surface">Key Facts</h3>
-<span class="font-label-sm text-label-sm text-on-surface-variant">Unavailable fields shown as 2026-04-18</span>
+
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
 <div class="flex flex-col gap-1">
@@ -286,108 +276,19 @@
 </div>
 </div>
 </section>
-<!-- 2. Four Concise Operational Sections in a Clean 2x2 Grid -->
-<section class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="project-operational-cards">
-<!-- Surveys -->
-<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between gap-4">
-<div class="flex flex-col gap-3">
-<div class="flex items-center justify-between">
-<h3 class="font-title-lg text-title-lg text-on-surface">Surveys</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Surveys">
-<span>Surveys</span>
-<span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
-</a>
-</div>
-<div class="text-body-md font-body-md text-on-surface-variant">
-                Work Order: <span class="text-on-surface font-medium">Work Order ID</span>
-</div>
-<div class="flex flex-col divide-y divide-outline-variant border-t border-outline-variant">
-<div class="py-2.5 flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Visit 1: Type</span>
-<span class="text-on-surface-variant">Status</span>
-</div>
-<div class="py-2.5 flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Visit 2: Type</span>
-<span class="text-on-surface-variant">Status</span>
-</div>
-</div>
-</div>
-</div>
-<!-- Drawings -->
-<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between gap-4">
-<div class="flex flex-col gap-3">
-<div class="flex items-center justify-between">
-<h3 class="font-title-lg text-title-lg text-on-surface">Drawings</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Drawings">
-<span>Drawings</span>
-<span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
-</a>
-</div>
-<div class="text-body-md font-body-md text-on-surface-variant">
-                Design Approval: <span class="text-on-surface font-medium">Approved</span>
-</div>
-<div class="grid grid-cols-2 gap-2.5 pt-1">
-<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Stage 1</span>
-<span class="text-on-surface-variant">Rev · Status</span>
-</div>
-<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Stage 2</span>
-<span class="text-on-surface-variant">Rev · Status</span>
-</div>
-<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Stage 3</span>
-<span class="text-on-surface-variant">Rev · Status</span>
-</div>
-<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between font-body-sm text-body-sm">
-<span class="text-on-surface font-medium">Stage 4</span>
-<span class="text-on-surface-variant">Rev · Status</span>
-</div>
-</div>
-</div>
-</div>
-<!-- Production -->
-<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between gap-4">
-<div class="flex flex-col gap-3">
-<div class="flex items-center justify-between">
-<h3 class="font-title-lg text-title-lg text-on-surface">Production</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="Production">
-<span>Production</span>
-<span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
-</a>
-</div>
-<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between font-body-md text-body-md">
-<span class="text-on-surface font-medium">Production Order ID</span>
-<span class="text-on-surface-variant">Status</span>
-</div>
-</div>
-</div>
-<!-- Business History -->
-<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between gap-4">
-<div class="flex flex-col gap-3">
-<div class="flex items-center justify-between">
-<h3 class="font-title-lg text-title-lg text-on-surface">Business History</h3>
-<a class="inline-flex items-center gap-1 font-label-lg text-label-lg text-on-surface hover:underline" data-section="History">
-<span>History</span>
-<span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
-</a>
-</div>
-<div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body-sm text-body-sm text-on-surface">
-                Event · <span class="text-on-surface-variant">Actor</span> · <span class="text-on-surface-variant">Timestamp</span>
-</div>
-</div>
-</div>
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="project-operational-cards" aria-label="Operational summary"></section>
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4" id="project-team">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h3 class="font-title-lg text-title-lg">Stage Assignments</h3>
+    <div id="team-actions"></div>
+  </div>
+  <ul id="stage-assignments" class="divide-y divide-outline-variant"></ul>
 </section>
-<!-- 3. Project Lifecycle Timeline (Read-Only Chronological Summary) -->
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6" id="project-timeline">
 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
 <div>
 <h3 class="font-title-lg text-title-lg text-on-surface">Project Lifecycle Timeline</h3>
-<p class="font-body-sm text-body-sm text-on-surface-variant">Read-only chronological summary</p>
 </div>
-<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant font-label-sm text-label-sm border border-outline-variant">
-              Packing/inspection order: Pending Product Decision
-            </span>
 </div>
 <div class="overflow-x-auto data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
 <thead>
@@ -400,143 +301,17 @@
 <th class="py-2.5 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase text-right min-w-[230px] whitespace-nowrap">Reference</th>
 </tr>
 </thead>
-<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm">
-<!-- Design Approval -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Design Approval <span class="font-normal text-on-surface-variant">(Pending/Approved; distinct from Mall Signed)</span></td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">Approved</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Drawings</a></td>
-</tr>
-<!-- Production Order Creation -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Production Order Creation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- Six Independent Workshop Processes -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Carpentry</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Painting</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Glass</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Metal</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Electrical</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Workshop — Packing &amp; Shipping</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[300px] whitespace-nowrap">Independent</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">progress · confirmation</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- Pre-assembly Inspection -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Pre-assembly Inspection <span class="font-normal text-on-surface-variant">(separate)</span></td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">MVP</span></td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- First Quality Inspection -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">First Quality Inspection</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">MVP</span></td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- Final Production Approval -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Final Production Approval</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">MVP</span></td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- Packing & Dispatch (Future placeholder) -->
-<tr class="bg-surface-container-low/50 text-on-surface-variant">
-<td class="py-3 px-4 font-medium min-w-[230px] whitespace-nowrap">Packing &amp; Dispatch</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Future</span></td>
-<td class="py-3 px-4 min-w-[280px] whitespace-nowrap">Future placeholder</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap">—</td>
-</tr>
-<!-- On-site Construction (Future placeholder) -->
-<tr class="bg-surface-container-low/50 text-on-surface-variant">
-<td class="py-3 px-4 font-medium min-w-[230px] whitespace-nowrap">On-site Construction</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Future</span></td>
-<td class="py-3 px-4 min-w-[280px] whitespace-nowrap">Future placeholder</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap">—</td>
-</tr>
-<!-- Final Quality Inspection (MVP) -->
-<tr class="hover:bg-surface-container-low transition-colors">
-<td class="py-3 px-4 font-medium text-on-surface min-w-[230px] whitespace-nowrap">Final Quality Inspection</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">MVP</span></td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[280px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actor</td>
-<td class="py-3 px-4 text-on-surface-variant min-w-[180px] whitespace-nowrap">actual time</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap"><a class="text-on-surface font-label-md text-label-md hover:underline" href="#">Production</a></td>
-</tr>
-<!-- Store Opening (Future placeholder) -->
-<tr class="bg-surface-container-low/50 text-on-surface-variant">
-<td class="py-3 px-4 font-medium min-w-[230px] whitespace-nowrap">Store Opening</td>
-<td class="py-3 px-4 min-w-[300px] whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Future</span></td>
-<td class="py-3 px-4 min-w-[280px] whitespace-nowrap">Future placeholder</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 min-w-[180px] whitespace-nowrap">—</td>
-<td class="py-3 px-4 text-right min-w-[230px] whitespace-nowrap">—</td>
-</tr>
-</tbody>
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm"></tbody>
 </table>
 </div>
+</section>
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4" id="project-history">
+  <h3 class="font-title-lg text-title-lg">Business History</h3>
+  <ul id="history-entries" class="divide-y divide-outline-variant"></ul>
 </section>
 </main>
 </div>
 </div>
+<script src="../directory.js"></script>
 <script src="../project-overview.js"></script>
 <script src="../preview-notice.js"></script></body></html>

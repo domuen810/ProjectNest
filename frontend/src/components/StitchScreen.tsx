@@ -158,13 +158,8 @@ export default function StitchScreen({ screen, title }: { screen: string; title:
 
   return (
     <div className="stitch-preview-screen">
-      {(drawingPreview || productionPreview || screen === '10-production-register' ||
-        screen === '05-project-overview') && (
-        <p className="stitch-preview-notice" role="note">
-          {screen === '05-project-overview' && projectId
-            ? 'Project details use live data. Sections marked as examples are previews.'
-            : 'Preview only — this screen includes sample content.'}
-        </p>
+      {(drawingPreview || productionPreview) && (
+        <p className="stitch-preview-notice" role="note">Preview only — this screen includes sample content.</p>
       )}
       <PreviewFrame key={src} src={src} title={editing ? '04 — Edit Project' : title} />
     </div>

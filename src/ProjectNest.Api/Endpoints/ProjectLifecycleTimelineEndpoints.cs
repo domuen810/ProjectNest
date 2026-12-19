@@ -28,13 +28,10 @@ public static class ProjectLifecycleTimelineEndpoints
                     return TypedResults.Unauthorized();
                 }
 
-                var canViewUnassignedProjects =
-                    principal.IsInRole(SystemRoleCatalog.AdminCode) ||
-                    principal.IsInRole(SystemRoleCatalog.ManagerCode);
                 var result = await timelineService.GetAsync(
                     id,
                     userId,
-                    canViewUnassignedProjects,
+                    true,
                     cancellationToken);
 
                 return result.Status switch

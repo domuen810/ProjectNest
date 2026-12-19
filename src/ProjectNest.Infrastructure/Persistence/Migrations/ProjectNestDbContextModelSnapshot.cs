@@ -849,6 +849,48 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.ToTable("ProjectAssignments", (string)null);
                 });
 
+            modelBuilder.Entity("ProjectNest.Domain.Projects.ProjectStageAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AssignedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EndedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("EndedByUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProjectId", "Stage", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("ProjectStageAssignments");
+                });
+
             modelBuilder.Entity("ProjectNest.Domain.Projects.ProjectStatusChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1627,6 +1669,32 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasOne("ProjectNest.Domain.Projects.Project", null)
                         .WithMany("ResponsibleDesignerAssignmentHistory")
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Projects.ProjectStageAssignment", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("EndedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProjectNest.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -208,6 +208,7 @@ if (app.Environment.IsDevelopment())
 app.MapStoreEndpoints();
 app.MapDirectoryEndpoints();
 app.MapProjectEndpoints();
+app.MapProjectWorkspaceEndpoints();
 app.MapProjectReferenceEndpoints();
 app.MapOperationalReadEndpoints();
 app.MapDrawingWriteEndpoints();

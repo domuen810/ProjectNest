@@ -117,6 +117,16 @@ describe('StitchScreen', () => {
     expect(document.querySelector('a[href="/surveys/work-orders/preview"]')).toBeNull()
   })
 
+  it('omits preview copy from the production register while keeping Create Order', () => {
+    const { container } = render(<MemoryRouter><StitchScreen screen="10-production-register" title="Production" /></MemoryRouter>)
+    expect(within(container).queryByRole('note')).toBeNull()
+    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const main = document.querySelector('main')
+    expect(main?.textContent).not.toMatch(/Authorized Scope|Cross-project register|Starts with Project selection/)
+    expect(main?.querySelector('a[href="/production/new"]')?.textContent).toContain('Create Order')
+  })
+
   it('links Create Order from the production register to the creation preview', () => {
     const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')

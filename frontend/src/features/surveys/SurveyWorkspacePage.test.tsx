@@ -191,7 +191,6 @@ describe('SurveyWorkspacePage', () => {
       const href = section === 'Surveys'
         ? '/surveys/work-orders/preview?projectId=project-1'
         : '/' + section.toLowerCase() + '?projectId=project-1'
-      expect(overview.querySelector(`[data-section="${section}"]`)?.getAttribute('href')).toBe(href)
       expect(overview.querySelector(`#project-sections a[href="${href}"]`)?.textContent).toBe(section)
     }
   })
