@@ -29,9 +29,11 @@ public interface ISurveyRepository
         Guid workOrderId,
         CancellationToken cancellationToken);
 
-    Task<bool> HasUnfinishedWorkOrderAsync(
+    Task<bool> HasNonCancelledWorkOrderAsync(
         Guid projectId,
         CancellationToken cancellationToken);
+
+    Task StartDueVisitsAsync(DateOnly today, CancellationToken cancellationToken);
 
     Task<int> GetNextSurveyNumberAsync(
         Guid projectId,
@@ -45,16 +47,18 @@ public interface ISurveyRepository
         Guid userId,
         CancellationToken cancellationToken);
 
+    Task<bool> IsResponsibleDesignerAsync(Guid projectId, Guid userId, CancellationToken cancellationToken);
+
     Task<string?> GetJobPositionCodeAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SurveyFileAssociation>> GetFileAssociationsAsync(
         Guid storedFileId,
         CancellationToken cancellationToken);
 
-    void Remove(SurveyWorkOrder workOrder);
     void Add(SurveyWorkOrder workOrder);
     void Add(StoredFile file);
     void Add(SurveyVisitFile file);
+    void Remove(SurveyVisitFile file);
     void Add(SurveyVisit visit);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

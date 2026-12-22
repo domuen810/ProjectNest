@@ -9,6 +9,8 @@ import {
   type SetStateAction,
 } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import FileName from '../../components/FileName'
+import RegisterTitle from '../../components/RegisterTitle'
 import {
   confirmSurveyVisit,
   createSurveyVisit,
@@ -16,6 +18,7 @@ import {
   downloadSurveyFile,
   fetchSurveyWorkspace,
   getErrorMessage,
+  surveyFileDownloadUrl,
   transitionSurvey,
   updateSurveyVisit,
   updateSurveyWorkOrder,
@@ -43,6 +46,8 @@ const fileCategories = [
   'MeasurementSketch',
   'MallProvidedFile',
   'SurveyForm',
+  'SurveyFormTemplate',
+  'CompletedSurveyForm',
   'Other',
 ]
 
@@ -196,7 +201,7 @@ function FileLinks({
           <li key={file.id}>
             <span>
               {file.category && <strong>{file.category} · </strong>}
-              {file.originalFileName} · {formatDateTime(file.uploadedAt)}
+              <FileName name={file.originalFileName} previewUrl={surveyFileDownloadUrl(file.id)} /> · {formatDateTime(file.uploadedAt)}
             </span>
             <button
               className="button button-secondary button-small"
@@ -500,6 +505,7 @@ function SurveyVisitEditor({
               onClick={() => toggleAction('report')}
               type="button"
             >
+              <span aria-hidden="true" className="material-symbols-outlined">upload</span>
               Upload visit report
             </button>
           </div>
@@ -633,6 +639,7 @@ function SurveyVisitEditor({
                 <input accept="*/*" disabled={isSaving} name="file" type="file" />
               </label>
               <button className="button button-secondary button-small" disabled={isSaving} type="submit">
+                <span aria-hidden="true" className="material-symbols-outlined">upload</span>
                 Upload file
               </button>
             </form>
@@ -648,6 +655,7 @@ function SurveyVisitEditor({
                 <input disabled={isSaving} name="file" type="file" />
               </label>
               <button className="button button-secondary button-small" disabled={isSaving} type="submit">
+                <span aria-hidden="true" className="material-symbols-outlined">upload</span>
                 Upload report
               </button>
             </form>
@@ -747,7 +755,7 @@ function SurveyWorkOrderCard({
                 <span>{record.projectNumber}</span>
                 <span>Type: {visitTypeLabel(workOrder.surveyType)}</span>
               </div>
-              <h2>Survey Work Order: SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</h2>
+              <h2 className="workspace-record-title">Survey Work Order: SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</h2>
               <p>Created {formatDateTime(workOrder.createdAt)} · Current Responsible Designer: {designerName}</p>
             </div>
             <div className="stitch-order-state">
@@ -875,6 +883,7 @@ function SurveyWorkOrderCard({
                     onClick={() => setActiveAction('final-report')}
                     type="button"
                   >
+                    <span aria-hidden="true" className="material-symbols-outlined">upload</span>
                     Upload measurement report
                   </button>
                   <button
@@ -920,6 +929,7 @@ function SurveyWorkOrderCard({
                 <input disabled={isSaving} name="file" type="file" />
               </label>
               <button className="button button-primary button-small" disabled={isSaving} type="submit">
+                <span aria-hidden="true" className="material-symbols-outlined">upload</span>
                 Upload measurement report
               </button>
               <button className="button button-secondary button-small" onClick={() => setActiveAction('complete')} type="button">
@@ -1239,9 +1249,9 @@ function CreateWorkOrderForm({
               />
             </label>
           </div>
-          {selectedProject?.hasUnfinishedWorkOrder && (
+          {selectedProject?.hasNonCancelledWorkOrder && (
             <p className="inline-note">
-              This project already has an unfinished survey. Complete or cancel it before creating another.
+              This project already has a survey work order. A replacement can only be created after cancellation.
             </p>
           )}
           <p className="inline-note">
@@ -1254,7 +1264,7 @@ function CreateWorkOrderForm({
           />
           <button
             className="button button-primary"
-            disabled={isSaving || !projectId || !firstVisitPlannedDate || selectedProject?.hasUnfinishedWorkOrder}
+            disabled={isSaving || !projectId || !firstVisitPlannedDate || selectedProject?.hasNonCancelledWorkOrder}
             type="submit"
           >
             Create survey work order
@@ -1364,7 +1374,7 @@ export default function SurveyWorkspacePage() {
       ...current,
       projects: current.projects.map((project) =>
         project.id === record.projectId
-          ? { ...project, hasUnfinishedWorkOrder: true }
+          ? { ...project, hasUnfinishedWorkOrder: true, hasNonCancelledWorkOrder: true }
           : project),
       workOrders: [
         record,
@@ -1383,21 +1393,9 @@ export default function SurveyWorkspacePage() {
 
   return (
     <div className="stitch-surveys-page">
-      <div className="stitch-notices">
-        <div className="stitch-notice">
-          <span aria-hidden="true">ⓘ</span>
-          <p>Live workspace data — Survey Work Orders and Visits shown below are loaded from ProjectNest.</p>
-        </div>
-        <div className="stitch-notice stitch-notice-scope">
-          <span aria-hidden="true">✓</span>
-          <p>Authorized Scope: {user?.systemRoleCodes?.join(' / ') || 'Workspace user'} — records follow the signed-in user's project access.</p>
-        </div>
-      </div>
-
       {!isWorkOrderDetailPage && <header className="stitch-register-title-row survey-sticky-heading">
         <div>
-          <h2>Surveys ({workspace?.workOrders.length ?? '…'})</h2>
-          <p>Cross-project register of Survey Work Orders. Visits are nested sequence info, never duplicate top-level rows.</p>
+          <RegisterTitle title="Surveys" count={workspace?.workOrders.length} as="h2" />
         </div>
         <div className="stitch-register-create">
           <button
@@ -1610,7 +1608,7 @@ export default function SurveyWorkspacePage() {
           ))}
         {!isWorkOrderDetailPage && !isLoading && !error && workspace && (
           <footer className="survey-results-footer">
-            Showing 1–{workspace.workOrders.length} of {workspace.workOrders.length} Survey Work Orders
+            Showing {workspace.workOrders.length} of {workspace.workOrders.length}
           </footer>
         )}
       </section>

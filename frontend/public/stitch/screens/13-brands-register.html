@@ -208,7 +208,10 @@
 </header>
 <main class="flex-1 px-8 py-6 space-y-6 flex flex-col">
 <section class="flex flex-wrap items-center justify-between gap-4">
-<h2 class="text-headline-md font-headline-md text-on-surface">Brands</h2>
+<div class="workspace-register-heading">
+<h2 class="workspace-register-title">Brands</h2>
+<span class="workspace-record-count" id="directory-heading-count" role="status" aria-label="Brands count" hidden></span>
+</div>
 <a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" hidden id="directory-create" href="/brands/new" target="_top">
 <span class="material-symbols-outlined text-[18px]">add</span>
 <span>Create Brand</span>
@@ -246,9 +249,9 @@
 <div class="flex items-center justify-between border-t border-outline-variant px-4 py-3">
 <span class="text-body-sm text-on-surface-variant" id="directory-count" role="status">Loading…</span>
 <nav class="flex items-center gap-3 text-label-md" aria-label="Pagination">
-<button type="button" disabled>Previous</button>
+<button type="button" disabled aria-label="Previous"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span></button>
 <span id="directory-page"></span>
-<button type="button" disabled>Next</button>
+<button type="button" disabled aria-label="Next"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span></button>
 </nav>
 </div>
 </section>
@@ -257,9 +260,6 @@
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
 <div>
 <h3 class="text-title-lg font-title-lg text-on-surface" id="detail-title"></h3>
-<p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-              Brand entity metadata, brand design guideline files, and linked stores.
-            </p>
 </div>
 <div class="flex flex-wrap items-center gap-3">
 <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md font-label-md bg-emerald-50 text-emerald-700 border border-emerald-200/80" id="detail-status"></span>

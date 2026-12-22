@@ -3,9 +3,8 @@
   const clone = id => get(id).content.firstElementChild.cloneNode(true);
   const search = get('store-search');
   const [brand, mall, status, project] = ['brand','mall','status','project'].map(key => get('store-' + key));
-  const heading = document.querySelector('main h2');
+  const headingCount = get('store-heading-count');
   const body = get('stores-body');
-  const details = get('store-details');
   const count = get('stores-count');
   const pages = get('stores-pages');
   const [previous, next] = pages.querySelectorAll('button');
@@ -40,42 +39,60 @@
     return row;
   }
 
-  function select(store, row) {
-    for (const entry of body.rows) entry.classList.toggle('bg-surface-container-low/60', entry === row);
-    details.querySelector('h3').textContent = 'Store Details — ' + store.label;
-    get('detail-brand').textContent = store.brandName;
-    get('detail-mall').textContent = store.location;
-    get('detail-status').replaceChildren(row.cells[4].firstElementChild.cloneNode(true));
+  function createDetails(store, statusBadge) {
+    const details = clone('store-details-row');
+    details.id = 'store-details-' + store.id;
+    const heading = details.querySelector('h3');
+    heading.id = details.id + '-heading';
+    heading.textContent = 'Store Details — ' + store.label;
+    details.querySelector('section').setAttribute('aria-labelledby', heading.id);
+    details.querySelector('[data-detail-brand]').textContent = store.brandName;
+    details.querySelector('[data-detail-mall]').textContent = store.location;
+    details.querySelector('[data-detail-status]').append(statusBadge.cloneNode(true));
+    details.querySelector('[data-detail-type]').textContent = types[store.storeType] ?? '—';
     details.querySelector('h4').textContent = 'Linked Projects (' + store.projects.length + ')';
-    get('linked-projects-body').replaceChildren(...store.projects.map(projectRow));
+    details.querySelector('[data-linked-projects]').replaceChildren(...store.projects.map(projectRow));
+    return details;
   }
 
-  function addStore(store, index) {
+  function addStore(store) {
     const row = clone('stores-row');
+    const statusBadge = badge(statuses[store.status], ['pre-opening','open','closed'][store.status] || 'closed');
+    const details = createDetails(store, statusBadge);
     const button = document.createElement('button');
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined text-[18px]';
+    icon.setAttribute('aria-hidden', 'true');
     button.type = 'button';
-    button.textContent = store.label;
+    button.className = 'store-disclosure inline-flex items-center gap-2 text-left';
+    button.setAttribute('aria-controls', details.id);
+    button.append(icon, store.label);
+
+    function setExpanded(expanded) {
+      details.hidden = !expanded;
+      button.setAttribute('aria-expanded', String(expanded));
+      icon.textContent = expanded ? 'expand_more' : 'chevron_right';
+      row.classList.toggle('bg-surface-container-low/60', expanded);
+    }
+    setExpanded(false);
+    button.addEventListener('click', () => setExpanded(details.hidden));
     row.cells[0].append(button);
     row.cells[1].textContent = store.brandName;
     row.cells[2].textContent = store.mallName;
     row.cells[3].textContent = store.shopNumber;
-    row.cells[4].replaceChildren(badge(statuses[store.status], ['pre-opening','open','closed'][store.status] || 'closed'));
+    row.cells[4].replaceChildren(statusBadge);
+
     const url = '/api/stores/' + store.id;
-    const entries = [['View Details', async () => {
-      const current = await request(url);
-      select(store, row);
-      dialog('Store Details', [
-        [null, 'Store Code', current.storeCode], [null, 'Brand', current.brandName],
-        [null, 'Mall', current.mallName], [null, 'Shop Number', current.shopNumber],
-        [null, 'Store Type', types[current.storeType]], [null, 'Status', statuses[current.status]],
-        [null, 'Linked Projects', store.projects.map(p => p.projectNumber).join(', ') || 'None']
-      ]);
+    const entries = [['View Details', () => {
+      setExpanded(true);
+      button.focus({ preventScroll: true });
     }]];
     if (canManage) addManagement(entries, store, url);
     row.cells[5].append(actions(store.storeCode, entries));
-    row.addEventListener('click', () => select(store, row));
-    body.append(row);
-    if (index === 0) select(store, row);
+    row.addEventListener('click', event => {
+      if (!event.target.closest('button, a')) setExpanded(details.hidden);
+    });
+    body.append(row, details);
   }
 
   function render(target) {
@@ -86,15 +103,16 @@
       (!status.value || String(s.status) === status.value) &&
       (!project.value || s.projects.some(p => p.id === project.value)) &&
       (!query || s.searchText.includes(query)));
+    headingCount.textContent = matches.length;
+    headingCount.hidden = false;
     const total = Math.ceil(matches.length / pageSize);
     page = Math.max(1, Math.min(total, target));
     const start = (page - 1) * pageSize;
     const visible = matches.slice(start, start + pageSize);
     body.replaceChildren();
-    details.hidden = !visible.length;
     visible.forEach(addStore);
     count.textContent = visible.length
-      ? `Showing ${start + 1}–${start + visible.length} of ${matches.length} Stores`
+      ? `Showing ${visible.length} of ${matches.length}`
       : stores.length ? 'No matching stores.' : 'No stores recorded.';
     previous.disabled = page === 1;
     next.disabled = page >= total;
@@ -180,7 +198,6 @@
       const searchText = [label, s.shopNumber, s.brandName, location, ...items.map(p => p.projectNumber)].join(' ').toLocaleLowerCase();
       return { ...s, label, location, projects: items, searchText };
     }).sort((a,b) => a.label.localeCompare(b.label));
-    heading.textContent = 'Stores (' + stores.length + ')';
     const filters = [brand, mall, status, project];
     const previousValues = filters.map(control => control.value);
     filters.forEach(control => { control.options.length = 1; });
@@ -196,7 +213,7 @@
     catch (error) {
       stores = [];
       render(1);
-      heading.textContent = 'Stores (Unavailable)';
+      headingCount.hidden = true;
       count.textContent = 'Unable to load stores. ' + error.message;
     }
   }

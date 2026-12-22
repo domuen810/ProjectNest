@@ -52,6 +52,7 @@ The following areas are outside the initial MVP:
 * A Store requires a Brand, Mall, Shop Number and Store Type. The server generates `BrandCode-MallCode-ShopNumber`. Trim surrounding whitespace, preserve internal characters and leading zeroes, and uppercase the generated code. Both Store Code and the case-insensitive Brand, Mall and Shop Number combination must be unique across all statuses.
 * Correcting a Shop Number regenerates the Store Code. A change of Brand or Mall requires a new Store. Reopen a Closed Store to reuse its combination.
 * Select Brand and Mall before choosing a matching Store by its code. A new Project requires an active Brand, active Mall and a complete PreOpening or Open Store. The server checks all three IDs and copies the current Shop Number to an independent snapshot. A deliberate Project reassignment takes a fresh snapshot. Editing the same Project or correcting its Store does not change the snapshot.
+* At Project creation, Project Category is set by the selected Store Type. Changing a Store's type later does not rewrite historical Project categories.
 * Project Number uses `BrandCode-MallCode-YYYY-NNN`. Creation time in Pacific/Auckland determines the year. Each Brand and Mall pair starts at 001 each year. The sequence continues through 1000 and beyond. Deleting a Project never makes its number available again. Reassignment and directory changes preserve the number.
 * Directory registers use a shared vertical Actions menu. Brand and Mall actions include View Details, Edit and Activate or Deactivate. Store actions include View Details, Edit and the applicable Open, Close or Reopen transition.
 * A SavedContact belongs to one active Brand or Mall at creation. Its owner remains fixed. Name is required. Position, phone and email are optional. Administrators and managers may edit, deactivate or reactivate a contact. Staff may view it. Inactive contacts are excluded from new selections. Editing a directory contact leaves existing Project snapshots intact.
@@ -64,17 +65,20 @@ The following areas are outside the initial MVP:
 * Each Survey Work Order can contain multiple sequential Survey Visits.
 * SurveyWorkOrder statuses are `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancelled`; SurveyVisit statuses are `Planned`, `InProgress`, `Completed`, and `Cancelled`.
 * Each SurveyWorkOrder has an automatically assigned number that is unique within its Project; together with the Project number it identifies the survey.
-* A Project can have multiple Survey Work Orders but only one unfinished Work Order (`Planned`, `InProgress`, or `Paused`) at a time.
+* A Project may have one non-cancelled Survey Work Order, including a completed one. A replacement Work Order is permitted only after cancellation.
 * A SurveyWorkOrder contains one or more SurveyVisits; its first visit is created with the work order, and each visit requires a planned measurement date and at least one survey person.
 * A Work Order may have multiple `Planned` Visits and at most one `InProgress` Visit. Visits follow creation order.
-* A Visit can be started or confirmed only after all earlier Visits are completed or cancelled. Completing a Visit does not complete its parent Work Order.
+* A Visit is created as `Planned` and advances automatically to `InProgress` on or after its planned date in Auckland time, once all earlier Visits are completed or cancelled. Paused Work Orders hold planned Visits until resumed. Confirmation follows the same Visit order. Completing a Visit does not complete its parent Work Order.
 * SurveyWorkOrder creation time is system-generated; the planned measurement date is recorded on its SurveyVisit.
 * Each visit may link multiple StoredFiles, while the work order may link at most one final report StoredFile.
+* Each Visit separates the Survey Pack used before measuring from Visit Results produced on site. Blank and completed survey forms use distinct categories. A Visit Results download includes the Visit Report when available.
 * Survey personnel are recorded per SurveyVisit using name and phone; they are not Users and may differ between visits.
+* STAFF may read survey work orders and download associated files across projects. For survey maintenance, a STAFF member must be the assigned Designer or have an active Engineering assignment on the project.
+* Administrators and managers can cancel an unstarted planned work order directly from the register. Cancelled work orders and their visits remain in the history.
 * Only the project's currently assigned responsible Designer can confirm a SurveyVisit and submit the final survey report.
 * After uploading the measurement report, the responsible Designer must explicitly select `Complete Work Order`. Uploading the report or completing all Visits never automatically completes the Work Order.
 * The Work Order remains unfinished until the responsible Designer manually confirms completion, subject to the existing requirement that it has a report and no unfinished Visits.
-* If further measurement is required after a Work Order is completed, a new Work Order must be created. A completed Work Order is never reopened for subsequent measurement, and the new Work Order follows the same Visit and manual-completion rules.
+* Add re-measurement and follow-up as Visits to the existing Work Order before completing it. A completed Work Order remains closed and blocks creating another.
 * A paused work order resumes to its previous status. Cancelling a work order also cancels its unfinished visits; records are retained.
 * The signed survey pack and related survey documents can be stored with the project.
 
@@ -86,7 +90,7 @@ The Surveys register opens a creation dialog. Saving creates the numbered order 
 * DrawingStage is `InitialDesign`, `MallSigned`, `Construction`, or `ProductionOrder`; `MallSigned` represents Mall approval.
 * Users can clearly identify the current drawing used for production.
 * DrawingRevision retains ChangeReason, ChangeSummary, FeedbackOrChangeRequest, and AffectedPagesOrAreas as text; affected pages or areas are not separate entities.
-* Each DrawingRevision has at least one StoredFile, and may have several files (for example, PDF and CAD).
+* Each DrawingRevision has at least one StoredFile. Production Order drawing revisions require both a PDF and a DWG file.
 * Previous drawing revisions and change records remain accessible.
 
 ### Production Visibility
@@ -131,7 +135,7 @@ The Surveys register opens a creation dialog. Saving creates the numbered order 
 * `MANAGER` may manage all Projects, surveys, drawings, production, and Brands/Malls, but may not manage users or SystemRole assignments.
 * `STAFF` may view Project, Survey, Drawing and Production records and associated files. Editing requires the applicable project assignment and any independently granted permission.
 * Administrators and managers can assign active staff to Engineering, Factory and Quality Control within a project. Each active assignment is unique per project, stage and user. Ending an assignment retains its start, end and actors. Stage assignments are separate from the Responsible Designer.
-* The nine independently assigned milestone permissions cover design approval, production order creation, workshop assignment/progress/completion confirmation, pre-assembly inspection, final production approval, and first/final quality inspection. `ADMIN` can perform these operations without an individual grant. `MANAGER` and `STAFF` require the corresponding grant; the assigned-project restriction for `STAFF` still applies. JobPosition does not grant these permissions.
+* The eight independently assigned milestone permissions cover design approval, production order creation, workshop assignment and progress, pre-assembly inspection, final production approval, and first/final quality inspection. `ADMIN` can perform these operations without an individual grant. `MANAGER` and `STAFF` require the corresponding grant; the assigned-project restriction for `STAFF` still applies. JobPosition does not grant these permissions.
 * The fixed JobPosition catalog contains `DESIGN_MANAGER`, `DESIGNER`, `ENGINEER_MANAGER`, `ENGINEER`, and `QC_INSPECTOR`. SystemRole and JobPosition assignments are independent.
 * Administrators create internal accounts with an initial password, one job position, at least one system role and optional milestone permissions in one transaction. No email invitation is sent. Deactivation ends access and retains records. Reactivation restores the same account and its existing assignments.
 * The first administrator is created through a one-time interactive CLI that collects name, email, password, and one JobPosition, assigns ADMIN automatically, and refuses to initialize when an administrator already exists. It must not use a default or hard-coded password.

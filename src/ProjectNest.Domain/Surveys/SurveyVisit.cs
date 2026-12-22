@@ -125,6 +125,24 @@ public class SurveyVisit
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public SurveyVisitFile? RemoveFile(Guid storedFileId)
+    {
+        var association = files.Find(file => file.StoredFileId == storedFileId);
+        if (association is not null)
+        {
+            files.Remove(association);
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        return association;
+    }
+
+    public void RemoveVisitReport()
+    {
+        VisitReportFileId = null;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void UpdateFindingsAndNotes(string? findings, string? notes)
     {
         RequireUnconfirmed();

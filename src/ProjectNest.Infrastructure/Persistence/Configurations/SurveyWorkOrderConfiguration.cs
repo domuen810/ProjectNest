@@ -39,7 +39,7 @@ public sealed class SurveyWorkOrderConfiguration : IEntityTypeConfiguration<Surv
             .IsUnique();
         builder.HasIndex(order => order.ProjectId)
             .IsUnique()
-            .HasFilter("\"Status\" IN (0, 1, 4)");
+            .HasFilter($"\"Status\" <> {(int)SurveyWorkOrderStatus.Cancelled}");
 
         builder.HasOne<Project>()
             .WithMany()

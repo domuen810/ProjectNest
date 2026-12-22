@@ -197,10 +197,6 @@
 <main class="flex-1 bg-surface">
 <div class="max-w-5xl mx-auto px-8 py-6 pb-10 flex flex-col gap-6">
 <!-- Subtle Top Banner -->
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant">
-<span class="material-symbols-outlined text-on-surface text-[18px]">info</span>
-<p class="text-body-sm font-body-sm" id="project-form-notice">Static design preview; sample content is not connected to the workspace API.</p>
-</div>
 <!-- Page Header & Breadcrumb -->
 <div class="flex flex-col gap-1.5">
 <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-md font-label-md text-on-surface-variant">
@@ -227,7 +223,7 @@
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="mall-select">Mall <span class="text-error">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="mall-select" required><option disabled selected value>Loading Malls…</option></select></div>
 <div class="md:col-span-2 flex flex-col gap-1.5"><label class="text-label-lg font-label-lg text-on-surface" for="store-select">Store <span class="text-error">*</span></label><select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-container" id="store-select" required disabled><option disabled selected value>Select a matching Store</option></select>
 <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-body-sm font-body-sm text-on-surface-variant" id="store-match-message">Choose a Brand and Mall to see matching Stores.</p><button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface enabled:hover:bg-[#dc2626] enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-50" id="create-new-store-open" type="button" disabled><span aria-hidden="true">＋</span>Create New Store</button></div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Store Type is recorded on the Store only, not duplicated on the Project. Temporary Counter remains a Project option under Permanent Counter.</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Temporary Counter is available for Permanent Counter projects.</p>
 <div class="hidden items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-body-sm text-emerald-800" id="new-store-success" role="status"><span aria-hidden="true">✓</span><span>New Store created and selected for this Project.</span></div></div></div>
 <!-- Project Number (Auto-generated) -->
 <div class="flex flex-col gap-1.5">
@@ -254,10 +250,16 @@
 </div>
 <!-- Project Category -->
 <div class="flex flex-col gap-1.5">
-<span class="text-label-lg font-label-lg text-on-surface">Project Category</span>
+<div class="flex flex-col gap-1.5" id="project-category-locked">
+<label class="text-label-lg font-label-lg text-on-surface" for="project-category-display">Project Category</label>
+<input class="w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md" id="project-category-display" placeholder="Select a Store first" readonly>
+<p class="text-body-sm text-on-surface-variant">Set by the selected Store Type.</p>
+</div>
+<fieldset id="project-category-edit" disabled hidden>
+<legend class="text-label-lg font-label-lg text-on-surface">Project Category</legend>
 <div class="inline-flex p-1 bg-surface-container rounded-xl border border-outline-variant w-fit">
 <label class="cursor-pointer">
-<input checked class="sr-only peer" name="project_category" type="radio" value="Permanent Counter">
+<input class="sr-only peer" name="project_category" type="radio" value="Permanent Counter">
 <span class="block px-4 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant peer-checked:bg-surface-container-lowest peer-checked:text-on-surface peer-checked:border peer-checked:border-outline-variant transition-all">Permanent Counter</span>
 </label>
 <label class="cursor-pointer">
@@ -265,7 +267,7 @@
 <span class="block px-4 py-1.5 rounded-lg text-label-lg font-label-lg text-on-surface-variant peer-checked:bg-surface-container-lowest peer-checked:text-on-surface peer-checked:border peer-checked:border-outline-variant transition-all">Independent Beauty Room</span>
 </label>
 </div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Project Category remains an existing Project field; Store Type is not duplicated here.</p>
+</fieldset>
 </div>
 <!-- Opening Date * -->
 <div class="flex flex-col gap-1.5">
@@ -289,7 +291,6 @@
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-5" id="category-dependent-section">
 <div class="flex flex-col gap-1 border-b border-outline-variant pb-3">
 <h2 class="text-title-lg font-title-lg text-on-surface">2. Category-Dependent Fields</h2>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Shown when Project Category = Permanent Counter; Independent Beauty Room has no counter or parent-Project fields</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 <!-- Counter Type -->
@@ -309,7 +310,6 @@
 <input class="w-4 h-4 rounded border-outline text-on-surface focus:ring-primary/25" id="integrated-beauty-room" type="checkbox">
 <span class="text-label-lg font-label-lg text-on-surface">Integrated Beauty Room</span>
 </label>
-<p class="text-body-sm font-body-sm text-on-surface-variant pl-7">Shown only when Counter Type = Wall Counter</p>
 </div>
 <!-- Temporary Counter Required -->
 <div class="flex flex-col gap-1.5">
@@ -323,7 +323,6 @@
 <div class="flex flex-col gap-1.5 md:col-span-2" id="conditional-notes-field" style="display:none">
 <label class="text-label-lg font-label-lg text-on-surface" for="conditional-notes">Conditional Notes</label>
 <textarea class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-primary/20" id="conditional-notes" placeholder="Enter conditional notes..." rows="2"></textarea>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Shown when Temporary Counter Required = Yes</p>
 </div>
 </div>
 </section>
@@ -388,7 +387,6 @@
 <option value="0">Same Location</option>
 <option value="1">Relocated</option>
 </select>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Shown when Has Existing Counter = Yes</p>
 </div>
 <!-- Requires Existing Counter Removal -->
 <div class="flex flex-col gap-1.5 md:col-span-2" id="existing-counter-removal-field" style="display:none">
@@ -396,7 +394,6 @@
 <input class="w-4 h-4 rounded border-outline text-on-surface focus:ring-primary/25" id="requires-removal" type="checkbox">
 <span class="text-label-lg font-label-lg text-on-surface">Requires Existing Counter Removal</span>
 </label>
-<p class="text-body-sm font-body-sm text-on-surface-variant pl-7">Default false / Off</p>
 </div>
 <!-- Note -->
 <div class="flex flex-col gap-1.5 md:col-span-2" id="existing-counter-note-field" style="display:none">
@@ -527,12 +524,13 @@
 </form>
 <dialog aria-labelledby="new-store-title" class="w-full max-w-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-xl backdrop:bg-slate-900/40" id="new-store-dialog">
 <div class="p-6">
-<div class="mb-5 flex items-start justify-between gap-4 border-b border-outline-variant pb-4"><div><h2 class="text-title-lg font-title-lg" id="new-store-title">Create New Store</h2><p class="mt-1 text-body-sm font-body-sm text-on-surface-variant">This Store will be linked to the Brand and Mall selected on the Project.</p></div><button aria-label="Close dialog" class="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container" id="new-store-close" type="button">×</button></div>
+<div class="mb-5 flex items-start justify-between gap-4 border-b border-outline-variant pb-4"><div><h2 class="text-title-lg font-title-lg" id="new-store-title">Create New Store</h2></div><button aria-label="Close dialog" class="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container" id="new-store-close" type="button">×</button></div>
 <div class="mb-5 flex flex-wrap gap-2 rounded-lg bg-surface-container-low p-3 text-body-sm"><span class="font-medium text-on-surface-variant">Linked Brand</span><span class="rounded-md bg-white px-2 py-1 font-medium" id="new-store-brand-context">Brand</span><span class="ml-2 font-medium text-on-surface-variant">Linked Mall</span><span class="rounded-md bg-white px-2 py-1 font-medium" id="new-store-mall-context">Mall</span></div>
 <form class="grid grid-cols-1 gap-4" id="new-store-form">
-<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-code">Store Code</label><input class="w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md" id="new-store-code" placeholder="Enter a Shop Number" readonly></div>
+<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-code">Store Code</label><input class="w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md" id="new-store-code" placeholder="Generated from the Shop Number" readonly></div>
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-shop">Shop Number <span class="text-error">*</span></label><input class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-shop" placeholder="Enter Shop Number" required></div>
 <div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-type">Store Type <span class="text-error">*</span></label><select class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-type" required><option disabled selected value>Select Store Type</option><option value="Permanent Counter">Permanent Counter</option><option value="Independent Beauty Room">Independent Beauty Room</option></select></div>
+<div class="flex flex-col gap-1.5"><label class="text-label-lg font-label-lg" for="new-store-status">Status</label><select class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2 text-body-md focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="new-store-status"><option selected value="0">Pre-Opening</option><option value="1">Open</option></select></div>
 <p class="text-body-sm text-error" id="new-store-error" role="alert"></p>
 <div class="mt-2 flex justify-end gap-3 border-t border-outline-variant pt-4"><button class="rounded-xl border border-outline-variant bg-white px-4 py-2 text-label-lg font-label-lg hover:bg-surface-container" id="new-store-cancel" type="button">Cancel</button><button class="hover:bg-[#dc2626] hover:text-white rounded-xl bg-primary px-5 py-2 text-label-lg font-label-lg text-on-primary " type="submit">Create Store</button></div>
 </form></div></dialog>
@@ -543,9 +541,6 @@
 </main>
 <!-- 9. Sticky Footer & State Annotations -->
 <footer class="w-full bg-surface-container-lowest border-t border-outline-variant px-8 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0 z-10">
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-        Save validates required fields &amp; 100% cost allocation; Cancel prompts discard confirmation if form has unsaved changes.
-      </p>
 <div class="flex items-center gap-3 shrink-0">
 <button class="px-4 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-lg font-label-lg text-on-surface hover:bg-surface-container transition-colors" id="cancel-project" type="button">
           Cancel

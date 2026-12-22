@@ -1,5 +1,5 @@
 (() => {
-  const { element, request } = directory;
+  const { element, fileName, request } = directory;
   const kind = document.body.dataset.directory;
   const get = id => document.getElementById(id);
   const field = name => get('create-' + kind + '-' + name);
@@ -37,7 +37,7 @@
       remove.type = 'button';
       remove.setAttribute('aria-label', 'Remove ' + file.name);
       remove.onclick = () => { files.splice(index, 1); renderFiles(); };
-      row.append(element('span', file.name + ' · ' + Math.ceil(file.size / 1024) + ' KB', 'text-body-sm truncate'), remove);
+      row.append(fileName(file.name), element('span', Math.ceil(file.size / 1024) + ' KB', 'ml-auto shrink-0 text-body-sm'), remove);
       list.append(row);
     });
   }

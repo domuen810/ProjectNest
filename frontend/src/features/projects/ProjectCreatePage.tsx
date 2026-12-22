@@ -341,9 +341,6 @@ export default function ProjectCreatePage() {
         <div>
           <p className="eyebrow">Projects / Create</p>
           <h1>Create Project</h1>
-          <p className="page-description">
-            Create a Project under its Brand-in-Mall Store. Required fields, optional configuration and payment allocation are grouped below.
-          </p>
         </div>
         <Link className="button button-secondary" to="/projects">
           Cancel
@@ -357,7 +354,6 @@ export default function ProjectCreatePage() {
               <p className="eyebrow">01 / Project brief</p>
               <h2 id="project-details-heading">Project details</h2>
             </div>
-            <span className="required-note">Required fields marked by browser validation</span>
           </div>
           <div className="field-grid">
             <Field label="Brand">
@@ -398,7 +394,6 @@ export default function ProjectCreatePage() {
             {isCreateStoreOpen && selectedBrand && selectedMall && (
               <div className="field-grid-span-full panel compact-form">
                 <h3>Create New Store · {selectedBrand.name} · {selectedMall.name}</h3>
-                <p className="section-note">This Store will be associated with the selected Brand and Mall.</p>
                 <div className="field-grid field-grid-3">
                   <Field label="Shop Number"><input value={newShopNumber} onChange={(event) => setNewShopNumber(event.target.value)} required /></Field>
                   <Field label="Store Type">
@@ -482,7 +477,6 @@ export default function ProjectCreatePage() {
               <span className="related-record-mark" aria-hidden="true">S</span>
               <div>
                 <strong>{selectedStore.brandName} · {selectedStore.mallName}</strong>
-                <p>Brand and Mall names will be saved as project snapshots. The server assigns the Project Number on save.</p>
               </div>
               <code>{selectedStore.storeCode ?? selectedStore.id}</code>
             </div>
@@ -708,7 +702,6 @@ export default function ProjectCreatePage() {
         )}
 
         <div className="form-footer">
-          <p>Created by the development seed user. Project status starts as Active.</p>
           <div className="button-row">
             <Link className="button button-secondary" to="/projects">Cancel</Link>
             <button className="button button-primary" type="submit" disabled={isSubmitting || isLoadingStores || stores === null || stores.length === 0}>

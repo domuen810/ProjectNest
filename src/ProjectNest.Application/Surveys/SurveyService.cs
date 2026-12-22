@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using ProjectNest.Application.Files;
 using ProjectNest.Domain.Files;
 using ProjectNest.Domain.Identity;
@@ -79,10 +80,10 @@ public sealed class SurveyService(
         await EnsureUserExistsAsync(userId, cancellationToken);
 
         var parsedSurveyType = ParseEnum<SurveyType>(surveyType, "surveyType");
-        if (await repository.HasUnfinishedWorkOrderAsync(projectId, cancellationToken))
+        if (await repository.HasNonCancelledWorkOrderAsync(projectId, cancellationToken))
         {
             throw new SurveyConflictException(
-                "This project already has an unfinished survey work order.");
+                "This project already has a survey work order. A replacement can only be created after cancellation.");
         }
 
         var surveyNumber = await repository.GetNextSurveyNumberAsync(
@@ -117,7 +118,10 @@ public sealed class SurveyService(
         CancellationToken cancellationToken)
     {
         var order = await GetAuthorizedWorkOrderAsync(workOrderId, userId, canManageAllProjects, cancellationToken);
-        repository.Remove(order);
+        if (order.Status != SurveyWorkOrderStatus.Planned || order.FinalSurveyReportFileId != null ||
+            order.Visits.Any(visit => visit.Status != SurveyVisitStatus.Planned || visit.VisitReportFileId != null || visit.Files.Count > 0))
+            throw new SurveyConflictException("This action requires a planned work order without uploaded files or started visits.");
+        RunDomainAction(() => order.Cancel(userId));
         await repository.SaveChangesAsync(cancellationToken);
     }
 
@@ -127,7 +131,8 @@ public sealed class SurveyService(
         string? notes,
         Guid userId,
         bool canManageAllProjects,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        UpdateSurveyFirstVisitCommand? firstVisit = null)
     {
         var workOrder = await GetAuthorizedWorkOrderAsync(
             workOrderId,
@@ -143,6 +148,23 @@ public sealed class SurveyService(
             }
 
             workOrder.UpdateNotes(notes, userId);
+            if (firstVisit is not null)
+            {
+                var visit = workOrder.Visits.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id).FirstOrDefault();
+                if (visit?.Id != firstVisit.VisitId || visit.Status != SurveyVisitStatus.Planned)
+                {
+                    throw new InvalidOperationException("Only the first planned visit can be changed here.");
+                }
+                if (firstVisit.Personnel is null || firstVisit.Personnel.Any(person => person is null))
+                {
+                    throw new SurveyValidationException("firstVisit.personnel", "Survey personnel is required.");
+                }
+                if (visit.PlannedDate != firstVisit.PlannedDate)
+                {
+                    visit.ChangePlannedDate(firstVisit.PlannedDate);
+                }
+                visit.SetPersonnel(firstVisit.Personnel.Select(person => new SurveyPersonnel(person.Name, person.Phone)));
+            }
         }, "request");
 
         await repository.SaveChangesAsync(cancellationToken);
@@ -272,24 +294,6 @@ public sealed class SurveyService(
         return await GetWorkOrderViewAsync(workOrder.Id, cancellationToken);
     }
 
-    public Task<SurveyWorkspaceRecord> StartVisitAsync(
-        Guid workOrderId,
-        Guid visitId,
-        Guid userId,
-        bool canManageAllProjects,
-        CancellationToken cancellationToken) =>
-        ChangeVisitAsync(
-            workOrderId,
-            visitId,
-            userId,
-            canManageAllProjects,
-            (order, visit) =>
-            {
-                order.RequireCurrentVisit(visit);
-                visit.Start();
-            },
-            cancellationToken);
-
     public Task<SurveyWorkspaceRecord> CancelVisitAsync(
         Guid workOrderId,
         Guid visitId,
@@ -327,7 +331,7 @@ public sealed class SurveyService(
 
         if (!canOverrideResponsibleDesigner &&
             (!string.Equals(jobPositionCode, "DESIGNER", StringComparison.Ordinal) ||
-            !await repository.HasActiveProjectAssignmentAsync(
+            !await repository.IsResponsibleDesignerAsync(
                 workOrder.ProjectId,
                 userId,
                 cancellationToken)))
@@ -457,6 +461,137 @@ public sealed class SurveyService(
         return new SurveyFileDownload(file.OriginalFileName, file.ContentType, content);
     }
 
+    public async Task<SurveyWorkspaceRecord> DeleteFileAsync(
+        Guid workOrderId,
+        Guid? visitId,
+        Guid storedFileId,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken,
+        bool canOverrideResponsibleDesigner = false)
+    {
+        var order = await GetAuthorizedWorkOrderAsync(workOrderId, userId, canManageAllProjects, cancellationToken);
+        RunDomainAction(order.RequireActive);
+
+        if (visitId is { } id)
+        {
+            var visit = GetVisit(order, id);
+            if (visit.VisitReportFileId == storedFileId)
+            {
+                visit.RemoveVisitReport();
+            }
+            else
+            {
+                var association = visit.RemoveFile(storedFileId)
+                    ?? throw new SurveyNotFoundException("The file is not attached to this survey visit.");
+                repository.Remove(association);
+            }
+            order.RecordVisitChange(userId);
+        }
+        else
+        {
+            await EnsureResponsibleDesignerAsync(order, userId, cancellationToken, canOverrideResponsibleDesigner);
+            if (order.FinalSurveyReportFileId != storedFileId)
+            {
+                throw new SurveyNotFoundException("The file is not the current final survey report.");
+            }
+            order.RemoveFinalSurveyReport(userId);
+        }
+
+        await repository.SaveChangesAsync(cancellationToken);
+        return await GetWorkOrderViewAsync(order.Id, cancellationToken);
+    }
+
+    public async Task<SurveyFileDownload> DownloadVisitSourceFilesAsync(
+        Guid workOrderId,
+        Guid visitId,
+        string? category,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? fileIds = null,
+        string? section = null)
+    {
+        var workOrder = await GetAuthorizedWorkOrderAsync(workOrderId, userId, canManageAllProjects, cancellationToken);
+        var visit = GetVisit(workOrder, visitId);
+        var selectedCategory = ParseOptionalEnum<SurveyFileCategory>(category, "category");
+        var selectedSection = ParseOptionalEnum<SurveyVisitFileSection>(section, "section");
+        var requestedFiles = fileIds?.ToHashSet() ?? [];
+        var files = visit.Files
+            .Where(file => selectedSection is null || GetFileSection(file.Category) == selectedSection)
+            .Where(file => selectedCategory is null || file.Category == selectedCategory ||
+                (selectedCategory == SurveyFileCategory.SurveyFormTemplate && file.Category == SurveyFileCategory.SurveyForm))
+            .Where(file => requestedFiles.Count == 0 || requestedFiles.Contains(file.StoredFileId))
+            .Select(file => (Folder: (file.Category == SurveyFileCategory.SurveyForm
+                ? SurveyFileCategory.SurveyFormTemplate : file.Category).ToString(), File: file.StoredFile))
+            .ToList();
+        if (selectedSection == SurveyVisitFileSection.VisitResults && selectedCategory is null &&
+            visit.VisitReportFileId is { } reportId && (requestedFiles.Count == 0 || requestedFiles.Contains(reportId)))
+        {
+            var associations = await repository.GetFileAssociationsAsync(reportId, cancellationToken);
+            var report = associations.FirstOrDefault(item => item.ProjectId == workOrder.ProjectId)?.File
+                ?? throw new SurveyNotFoundException("The visit report could not be found.");
+            files.Add(("VisitReport", report));
+        }
+        if (requestedFiles.Count > 0 && !requestedFiles.SetEquals(files.Select(file => file.File.Id)))
+        {
+            throw new SurveyNotFoundException("A selected file is not in this visit's requested source files.");
+        }
+        if (files.Count == 0)
+        {
+            throw new SurveyNotFoundException("There are no source files to download for this visit.");
+        }
+
+        var content = new FileStream(
+            Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite,
+            FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        try
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var archive = new ZipArchive(content, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var (folder, file) in files)
+                {
+                    var name = SafeArchiveFileName(file.OriginalFileName);
+                    var entryName = $"{folder}/{name}";
+                    for (var suffix = 2; !names.Add(entryName); suffix++)
+                    {
+                        entryName = $"{folder}/{Path.GetFileNameWithoutExtension(name)} ({suffix}){Path.GetExtension(name)}";
+                    }
+                    var entry = archive.CreateEntry(entryName, CompressionLevel.Fastest);
+                    await using var destination = entry.Open();
+                    await using var source = await fileStorage.OpenReadAsync(file.StorageKey, cancellationToken);
+                    await source.CopyToAsync(destination, cancellationToken);
+                }
+            }
+            content.Position = 0;
+            var visits = workOrder.Visits.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id).ToList();
+            var visitNumber = visits.IndexOf(visit) + 1;
+            var archiveName = $"SWO-{workOrder.SurveyNumber:D3}-visit-{visitNumber}-{selectedCategory?.ToString() ?? selectedSection?.ToString() ?? "source-files"}.zip";
+            return new SurveyFileDownload(archiveName, "application/zip", content);
+        }
+        catch
+        {
+            await content.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static SurveyVisitFileSection GetFileSection(SurveyFileCategory category) => category switch
+    {
+        SurveyFileCategory.SurveyRequirement or SurveyFileCategory.SurveyFormTemplate or
+            SurveyFileCategory.SurveyForm or SurveyFileCategory.MallProvidedFile => SurveyVisitFileSection.SurveyPack,
+        _ => SurveyVisitFileSection.VisitResults
+    };
+
+    private static string SafeArchiveFileName(string originalFileName)
+    {
+        var leaf = Path.GetFileName(originalFileName.Replace('\\', '/')).Trim(' ', '.');
+        return leaf.Length == 0
+            ? "file"
+            : string.Concat(leaf.Select(character => char.IsControl(character) || "<>:\"|?*".Contains(character) ? '_' : character));
+    }
+
     private async Task<SurveyWorkspaceRecord> ChangeWorkOrderAsync(
         Guid workOrderId,
         Guid userId,
@@ -540,6 +675,7 @@ public sealed class SurveyService(
             userId,
             canManageAllProjects,
             cancellationToken);
+        RunDomainAction(workOrder.RequireActive);
         var visit = visitId.HasValue ? GetVisit(workOrder, visitId.Value) : null;
         var fileName = Path.GetFileName(upload.OriginalFileName.Replace('\\', '/'));
         if (string.IsNullOrWhiteSpace(fileName))
@@ -669,10 +805,10 @@ public sealed class SurveyService(
 
         var jobPositionCode = await repository.GetJobPositionCodeAsync(userId, cancellationToken);
         if (!string.Equals(jobPositionCode, "DESIGNER", StringComparison.Ordinal) ||
-            !await repository.HasActiveProjectAssignmentAsync(workOrder.ProjectId, userId, cancellationToken))
+            !await repository.IsResponsibleDesignerAsync(workOrder.ProjectId, userId, cancellationToken))
         {
             throw new SurveyForbiddenException(
-                "Only the project's assigned responsible Designer can submit the final report or complete the survey work order.");
+                "Only the project's assigned responsible Designer can manage the final report or complete the survey work order.");
         }
     }
 

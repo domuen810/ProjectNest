@@ -1,5 +1,5 @@
 import DrawingRegister from '../features/drawings/DrawingRegister'
-import { bindDrawingSample, projects as drawingSamples } from '../features/drawings/drawingSamples'
+import { ProjectDrawingsPage } from '../features/drawings/DrawingPages'
 import ProjectTabs, { projectLinks } from './ProjectTabs'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -8,6 +8,7 @@ import SurveyEditor from '../features/surveys/SurveyEditor'
 import SurveyPreview from '../features/surveys/SurveyPreview'
 import { surveyPreviewUrl } from '../features/surveys/surveyTypes'
 import { bindSurveyRegister } from '../features/surveys/surveyRegister'
+import { bindPopupDismissal } from '../lib/popupDismissal'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 function PreviewFrame({ src, title }: { src: string; title: string }) {
@@ -24,23 +25,36 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
     mount: HTMLElement; workspace: SurveyWorkspace; projectId: string
   } | null>(null)
   const loadId = useRef(0)
+  const cleanupPopups = useRef<() => void>(undefined)
   const showAnyway = useRef(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setStatus((current) => current === 'loading' ? 'slow' : current)
     }, 5000)
-    return () => { window.clearTimeout(timer); loadId.current += 1 }
+    return () => {
+      window.clearTimeout(timer)
+      loadId.current += 1
+      cleanupPopups.current?.()
+    }
   }, [])
 
   function handleLoad(event: SyntheticEvent<HTMLIFrameElement>) {
     const doc = event.currentTarget.contentDocument
-    setRegister(doc?.getElementById('drawing-register') ?? null)
-    const sample = url.searchParams.get('sample')
-    if (doc && sample) {
-      const project = drawingSamples.find(item => item.number === sample)
-      if (project) bindDrawingSample(doc, project)
+    cleanupPopups.current?.()
+    cleanupPopups.current = doc ? bindPopupDismissal(doc, event.currentTarget) : undefined
+    if (doc?.documentElement && doc.head && !doc.documentElement.classList.contains('workspace-embedded')) {
+      doc.documentElement.classList.add('workspace-embedded')
+      // The parent shell owns navigation and account controls for every app route.
+      for (const selector of ['body > aside, body > div > aside, body > dialog > aside', 'header']) {
+        doc.querySelector<HTMLElement>(selector)?.style.setProperty('display', 'none', 'important')
+      }
+      const stylesheet = doc.createElement('link')
+      stylesheet.rel = 'stylesheet'
+      stylesheet.href = '/stitch/workspace-actions.css'
+      doc.head.append(stylesheet)
     }
+    setRegister(doc?.getElementById('drawing-register') ?? null)
     const tabs = doc?.getElementById('project-sections')
     if (doc && tabs && projectId) {
       tabs.hidden = false
@@ -52,11 +66,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       doc.querySelectorAll<HTMLAnchorElement>('a[data-section]').forEach(link => {
         link.href = links[link.dataset.section as keyof typeof links]
         link.target = '_top'
-      })
-      doc.querySelectorAll<HTMLAnchorElement>('a[href^="/drawings/new?"]').forEach(link => {
-        const revision = new URL(link.href)
-        revision.searchParams.set('projectId', projectId)
-        link.href = revision.pathname + revision.search
       })
     }
     const mount = doc?.getElementById('survey-editor')
@@ -119,48 +128,30 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
 
 export function DrawingsPreview() {
   const params = new URLSearchParams(useLocation().search)
-  const sample = params.get('sample')
-  return params.get('projectId') || drawingSamples.some(project => project.number === sample)
-    ? <StitchScreen screen="08-project-drawings" title="08 — Project Drawings with Design Approval" />
+  const projectId = params.get('projectId')
+  return projectId
+    ? <ProjectDrawingsPage projectId={projectId} />
     : <StitchScreen screen="08a-drawings-register" title="08a — Global Drawings Register" />
-}
-
-export function ProductionPreview() {
-  const { orderId } = useParams()
-  const { search } = useLocation()
-  return orderId || new URLSearchParams(search).get('projectId')
-    ? <StitchScreen screen="11-production-detail" title="11 — Production Order Detail" />
-    : <StitchScreen screen="10-production-register" title="10 — Production Register" />
 }
 
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {
   const { search, hash } = useLocation()
-  const { projectId, orderId } = useParams()
+  const { projectId } = useParams()
   const params = new URLSearchParams(search)
   const query = new URLSearchParams()
   const surveyRegister = screen === '06-surveys-register'
-  const drawingPreview = screen === '08-project-drawings' || screen === '09-create-drawing'
   const selectedProject = params.get('projectId')
-  const sample = params.get('sample')
-  if (drawingPreview && !selectedProject && sample) query.set('sample', sample)
-  const productionPreview = screen === '11-production-detail' || screen === '10b-create-production-order'
-  if (screen === '11-production-detail' && orderId && /^PO-\d{4}-\d+$/.test(orderId)) query.set('order', orderId)
-  if ((surveyRegister || drawingPreview || productionPreview) && selectedProject) query.set('projectId', selectedProject)
+  if (surveyRegister && selectedProject) query.set('projectId', selectedProject)
   const brand = params.get('brand')
   if (screen === '03-projects-register' && brand) query.set('brand', brand)
   const editing = screen === '04-create-project' && params.has('edit')
   if (editing) query.set('edit', params.get('edit') ?? '')
   if (screen === '05-project-overview' && projectId) query.set('projectId', projectId)
-  const stage = params.get('stage')
-  if (screen === '09-create-drawing' && stage) query.set('stage', stage)
   const timeline = screen === '05-project-overview' && hash === '#timeline'
   const src = `/stitch/screens/${screen}.html${query.size ? `?${query}` : ''}${timeline ? '#timeline' : ''}`
 
   return (
     <div className="stitch-preview-screen">
-      {(drawingPreview || productionPreview) && (
-        <p className="stitch-preview-notice" role="note">Preview only — this screen includes sample content.</p>
-      )}
       <PreviewFrame key={src} src={src} title={editing ? '04 — Edit Project' : title} />
     </div>
   )

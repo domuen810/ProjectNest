@@ -92,17 +92,33 @@ public class SurveyWorkOrder
 
     public void RequireCurrentVisit(SurveyVisit visit)
     {
-        var current = visits
-            .Where(item => item.Status is SurveyVisitStatus.Planned or SurveyVisitStatus.InProgress)
-            .OrderBy(item => item.CreatedAt)
-            .ThenBy(item => item.Id)
-            .FirstOrDefault();
-        if (current?.Id != visit.Id)
+        if (FirstUnfinishedVisit()?.Id != visit.Id)
         {
-            throw new InvalidOperationException(
-                "Only the first unfinished visit can be started or confirmed.");
+            throw new InvalidOperationException("Only the first unfinished visit can be confirmed.");
         }
     }
+
+    public bool StartDueVisit(DateOnly today)
+    {
+        if (Status is not (SurveyWorkOrderStatus.Planned or SurveyWorkOrderStatus.InProgress) ||
+            visits.Any(visit => visit.Status == SurveyVisitStatus.InProgress) ||
+            FirstUnfinishedVisit() is not { Status: SurveyVisitStatus.Planned } visit ||
+            visit.PlannedDate > today)
+        {
+            return false;
+        }
+
+        visit.Start();
+        UpdatedAt = DateTime.UtcNow;
+        Version = Guid.NewGuid();
+        return true;
+    }
+
+    private SurveyVisit? FirstUnfinishedVisit() => visits
+        .Where(visit => visit.Status is SurveyVisitStatus.Planned or SurveyVisitStatus.InProgress)
+        .OrderBy(visit => visit.CreatedAt)
+        .ThenBy(visit => visit.Id)
+        .FirstOrDefault();
 
     public void AttachFinalSurveyReport(StoredFile file, Guid updatedByUserId)
     {
@@ -110,6 +126,13 @@ public class SurveyWorkOrder
         RequireActive();
         Touch(updatedByUserId);
         FinalSurveyReportFileId = file.Id;
+    }
+
+    public void RemoveFinalSurveyReport(Guid updatedByUserId)
+    {
+        RequireActive();
+        Touch(updatedByUserId);
+        FinalSurveyReportFileId = null;
     }
 
     public void ChangePlannedSurveyDate(DateOnly? plannedSurveyDate, Guid updatedByUserId)

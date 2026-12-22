@@ -8,11 +8,21 @@ public class StoredFile
     public string FileExtension { get; private set; }
     public long FileSize { get; private set; }
     public string StorageKey { get; private set; }
-    public DateTime UploadedAt { get; private set; }
-    public Guid UploadedById { get; private set; }
+    public DateTime? UploadedAt { get; private set; }
+    public Guid? UploadedById { get; private set; }
 
     public StoredFile(string originalFileName, string contentType, string fileExtension,
         long fileSize, string storageKey, Guid uploadedById)
+        : this(originalFileName, contentType, fileExtension, fileSize, storageKey, (Guid?)uploadedById)
+    {
+    }
+
+    public static StoredFile CreateWithoutUploadMetadata(string originalFileName, string contentType,
+        string fileExtension, long fileSize, string storageKey) =>
+        new(originalFileName, contentType, fileExtension, fileSize, storageKey, null);
+
+    private StoredFile(string originalFileName, string contentType, string fileExtension,
+        long fileSize, string storageKey, Guid? uploadedById)
     {
         OriginalFileName = RequiredText(originalFileName, nameof(originalFileName));
         ContentType = RequiredText(contentType, nameof(contentType));
@@ -22,11 +32,14 @@ public class StoredFile
             throw new ArgumentOutOfRangeException(nameof(fileSize), "File size cannot be negative.");
         }
         StorageKey = RequiredText(storageKey, nameof(storageKey));
-        RequireId(uploadedById, nameof(uploadedById));
+        if (uploadedById == Guid.Empty)
+        {
+            throw new ArgumentException("A non-empty identifier is required.", nameof(uploadedById));
+        }
 
         Id = Guid.NewGuid();
         FileSize = fileSize;
-        UploadedAt = DateTime.UtcNow;
+        UploadedAt = uploadedById.HasValue ? DateTime.UtcNow : null;
         UploadedById = uploadedById;
     }
 
@@ -37,13 +50,5 @@ public class StoredFile
             throw new ArgumentException("A non-empty value is required.", parameterName);
         }
         return value.Trim();
-    }
-
-    private static void RequireId(Guid value, string parameterName)
-    {
-        if (value == Guid.Empty)
-        {
-            throw new ArgumentException("A non-empty identifier is required.", parameterName);
-        }
     }
 }

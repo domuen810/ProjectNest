@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using ProjectNest.Domain.Identity;
+using ProjectNest.Domain.Drawings;
 using ProjectNest.Domain.Contacts;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Domain.Projects;
@@ -26,8 +27,12 @@ public static class ProjectEndpoints
             .WithDescription("Returns all projects.")
             .Produces<List<Project>>(StatusCodes.Status200OK);
 
-        app.MapGet("/api/projects/register", async (ProjectNestDbContext db, Guid? projectId, CancellationToken ct) =>
-            await (
+        app.MapGet("/api/projects/register", async (ProjectNestDbContext db, ClaimsPrincipal principal, Guid? projectId, CancellationToken ct) =>
+        {
+            Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
+            var productionDrawingsWithFiles = DrawingWriteEndpoints.WithProductionDrawingFiles(db.DrawingRevisions)
+                .Where(revision => revision.DrawingStage == DrawingStage.ProductionOrder);
+            return await (
                 from project in db.Projects.AsNoTracking()
                 where !projectId.HasValue || project.Id == projectId.Value
                 join user in db.ProjectUsers on project.ResponsibleDesignerId equals user.Id into designers
@@ -39,15 +44,24 @@ public static class ProjectEndpoints
                     project.CounterType, project.OpeningDate, project.Status, project.CreatedAt,
                     project.ResponsibleDesignerId,
                     ResponsibleDesignerName = designer == null ? null : designer.Name,
+                    HasEngineeringAssignment = db.ProjectStageAssignments.Any(a => a.ProjectId == project.Id &&
+                        a.Stage == ProjectStage.Engineering && a.UserId == userId && a.EndedAt == null),
+                    HasFactoryAssignment = db.ProjectStageAssignments.Any(a => a.ProjectId == project.Id &&
+                        a.Stage == ProjectStage.Factory && a.UserId == userId && a.EndedAt == null),
+                    HasQualityControlAssignment = db.ProjectStageAssignments.Any(a => a.ProjectId == project.Id &&
+                        a.Stage == ProjectStage.QualityControl && a.UserId == userId && a.EndedAt == null),
+                    HasProductionOrder = db.ProductionOrders.Any(order => order.ProjectId == project.Id),
                     Approval = (from approval in db.DesignApprovals
                                 join actor in db.ProjectUsers on approval.ApprovedByUserId equals actor.Id
                                 join revision in db.DrawingRevisions on approval.DrawingRevisionId equals revision.Id
-                                where approval.ProjectId == project.Id
+                                where approval.ProjectId == project.Id && revision.DrawingStage == DrawingStage.InitialDesign && revision.IsCurrent
                                 select new { approval.ApprovedAt, ApprovedBy = actor.Name, approval.DrawingRevisionId,
                                     revision.RevisionNumber }).FirstOrDefault(),
                     CurrentDrawings = db.DrawingRevisions.Where(r => r.ProjectId == project.Id && r.IsCurrent)
-                        .Select(r => new { r.Id, Stage = r.DrawingStage.ToString(), r.RevisionNumber }).ToList()
-                }).ToListAsync(ct))
+                        .Select(r => new { r.Id, Stage = r.DrawingStage.ToString(), r.RevisionNumber,
+                            HasProductionFiles = productionDrawingsWithFiles.Any(revision => revision.Id == r.Id) }).ToList()
+                }).ToListAsync(ct);
+        })
             .RequireAuthorization(SystemRoleCatalog.Permissions.ViewProjects)
             .WithName("GetProjectRegister");
 
@@ -258,6 +272,16 @@ public static class ProjectEndpoints
                 return CreateValidationProblem("storeId", StoreError);
             }
             var store = destination.Store;
+            var storeCategory = store.StoreType switch
+            {
+                StoreType.PermanentCounter => ProjectCategory.PermanentCounter,
+                StoreType.IndependentBeautyRoom => ProjectCategory.IndependentBeautyRoom,
+                _ => (ProjectCategory?)null
+            };
+            if (request.ProjectCategory != storeCategory)
+            {
+                return CreateValidationProblem("projectCategory", "Project Category must match the selected Store Type.");
+            }
             var validationErrors = new Dictionary<string, string[]>();
             var createdAt = DateTime.UtcNow;
             var year = ProjectNumbering.CreationYear(createdAt);

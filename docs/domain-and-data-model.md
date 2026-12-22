@@ -568,7 +568,7 @@ Relationship:
 Project 1 ───── 0..* SurveyWorkOrder
 ```
 
-`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple historical Work Orders but at most one unfinished Work Order.
+`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple cancelled Work Orders and at most one non-cancelled Work Order.
 
 Each new Visit sets the Work Order SurveyType to its own type. The latest Visit is determined by creation sequence, regardless of its planned date or cancellation. A completed Work Order cannot be reopened.
 
@@ -607,11 +607,11 @@ Planned
 InProgress
 ```
 
-Visits may be planned in advance. Within a Work Order, only the first unfinished Visit in creation order may be started or confirmed.
+Visits may be planned in advance. The first unfinished Visit of a Planned or InProgress Work Order starts automatically when its planned date is due in Auckland. Confirmation follows creation order.
 
 Each SurveyVisit requires a planned date and at least one survey person. Personnel may differ between visits. Each `SurveyPersonnel` record belongs to one `SurveyVisit` and stores only a name and phone number; it is not linked to `User`.
 
-The user selects `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey` for each Visit, including Visit 1. Previous Visits keep their selected types. Requirement files use the `SurveyRequirement` category on the relevant Visit.
+The user selects `InitialSurvey`, `ReMeasurement`, or `FollowUpSurvey` for each Visit, including Visit 1. Previous Visits keep their selected types. The Survey Pack shows historical `SurveyForm` files under Survey Form Templates alongside `SurveyFormTemplate` files. Survey Requirements and Mall Provided Files have their own groups. Visit Results groups `SitePhoto`, `MeasurementSketch`, `CompletedSurveyForm`, and `Other` files alongside the Visit Report.
 
 ---
 
@@ -656,6 +656,8 @@ MallProvidedFile
 SurveyForm
 Other
 SurveyRequirement
+SurveyFormTemplate
+CompletedSurveyForm
 ```
 
 ---
@@ -690,12 +692,12 @@ One SurveyWorkOrder
 → CreatedAt is system-generated; planned measurement dates belong to SurveyVisits
 
 One Project
-→ may have multiple historical work orders
-→ has at most one Planned, InProgress, or Paused work order
+→ retains cancelled work orders and their visits
+→ has at most one Planned, InProgress, Paused, or Completed work order
 
 Survey visits
 → multiple visits may be Planned and at most one may be InProgress
-→ earlier visits must be Completed or Cancelled before a later visit is started or confirmed
+→ a planned visit advances automatically on or after its planned date in Auckland, once earlier visits are Completed or Cancelled
 → completing a visit does not automatically complete the SurveyWorkOrder
 → the responsible Designer submits the final report and explicitly completes the work order when no visit is Planned or InProgress
 → cancelling a work order also cancels its unfinished visits
@@ -939,26 +941,10 @@ No separate Drawing Release workflow
 
 ## 6.1 ProductionOrder
 
-A Project may have multiple factory orders.
-
-`OrderNumber` is required and unique within the Project. It is entered manually in the MVP; automatic numbering is out of scope.
+A Project may have one Production Order. The authorized user enters its order number and scope. Creation requires approval of the current Initial Design and a current Production Order drawing for the same Project. The order starts as Planned with that drawing as both the initial and current basis.
 
 ```text
-Project 1 ───── 0..* ProductionOrder
-```
-
-This represents common phased ordering.
-
-Example:
-
-```text
-Project A
-├── ProductionOrder #01
-│   └── Front Counter
-├── ProductionOrder #02
-│   └── Back Counter
-└── ProductionOrder #03
-    └── Additional Components
+Project 1 ───── 0..1 ProductionOrder
 ```
 
 Model:
@@ -1055,7 +1041,7 @@ CurrentDrawingRevision
 → Production R03
 ```
 
-Different ProductionOrders may reference different DrawingRevisions.
+Uploading a new Project Drawing Revision leaves the order's drawing basis in place. An authorized user adopts the current Production Order drawing explicitly. Each adoption retains its previous and new revision, user and time.
 
 ---
 
@@ -1063,7 +1049,7 @@ Different ProductionOrders may reference different DrawingRevisions.
 
 `Workshop` is the trade/work area used to track progress independently.
 
-The MVP catalog contains these seven independent operations:
+New Production Orders use these six independent Workshop operations:
 
 ```text
 Carpentry
@@ -1071,9 +1057,10 @@ Painting
 Glass
 Metal
 Electrical
-Pre-assembly
 Packing & Shipping
 ```
+
+Pre-assembly Inspection is a separate milestone. Existing Pre-assembly Workshop records retain their original classification and associations.
 
 Model:
 
@@ -1170,7 +1157,7 @@ Production Domain
 
 ```text
 Project
-→ may have multiple ProductionOrders
+→ may have one ProductionOrder
 
 ProductionOrder
 → Scope required
@@ -1309,7 +1296,9 @@ SurveyFileCategory
 ├── MallProvidedFile
 ├── SurveyForm
 ├── Other
-└── SurveyRequirement
+├── SurveyRequirement
+├── SurveyFormTemplate
+└── CompletedSurveyForm
 
 DrawingStage
 ├── InitialDesign
@@ -1356,9 +1345,9 @@ ProductionStageStatus
 Workshop
 ```
 
-`Workshop` is reference data for the seven MVP trades. `CounterType` is a fixed Domain enum and applies only to `PermanentCounter` Projects.
+`Workshop` is reference data for the six MVP production trades and the historical Pre-assembly trade. `CounterType` is a fixed Domain enum and applies only to `PermanentCounter` Projects.
 
-Workshop names are restricted to the seven values above and cannot be renamed. The records will be initialized by database seed data in the persistence phase.
+Workshop names are fixed and seeded in the database.
 
 ---
 
@@ -1799,7 +1788,7 @@ Completing a Visit never automatically completes its Work Order. The responsible
 
 A cancelled SurveyVisit cannot subsequently be confirmed.
 
-A Re-survey after Work Order completion must create a new Work Order. Completed Work Orders are not reopened, and all new Work Orders follow the same sequential-Visit and manual-completion rules.
+Re-measurement and follow-up are additional Visits on the current Work Order before completion. A replacement Work Order requires cancellation of the previous Work Order.
 
 ---
 
@@ -1936,7 +1925,7 @@ Cancelled Projects remain in the system.
 
 SURVEY
 
-A Project may have multiple SurveyWorkOrders, but only one unfinished SurveyWorkOrder at a time.
+A Project may have only one non-cancelled SurveyWorkOrder, including a completed one.
 
 An unfinished SurveyWorkOrder can contain Visits of different types. A completed Work Order is not reopened.
 
@@ -1974,7 +1963,7 @@ Each ProductionOrder has at most one ProductionStageProgress per Workshop.
 
 Workshop progress may begin independently and overlap.
 
-The fixed MVP Workshop catalog contains Carpentry, Painting, Glass, Metal, Electrical, Pre-assembly, and Packing & Shipping; arbitrary entries cannot be created or renamed.
+New orders create progress rows for Carpentry, Painting, Glass, Metal, Electrical, and Packing & Shipping. Historical Pre-assembly Workshop progress is retained.
 
 ProductionOrder status is Planned, InProduction, Completed, or Cancelled; ProductionStageProgress also supports Blocked.
 
@@ -1987,7 +1976,7 @@ Do not record ordinary page views or button clicks as operational history.
 
 Existing generic audit fields, such as `CreatedByUserId` and `UpdatedByUserId`, are retained on Domain entities where they already exist; they are not required on every Domain entity. Audit metadata population and handling will be centralized in the Application/Infrastructure layers in a later implementation stage. This does not remove existing Domain audit fields. Actor IDs in explicit business-history records remain separate and unchanged.
 
-One Project may have multiple ProductionOrders.
+One Project may have one ProductionOrder.
 
 Each ProductionOrder has an explicit Scope.
 
@@ -1995,7 +1984,7 @@ Each order retains its initial drawing basis.
 
 Each order also identifies its current drawing basis.
 
-Different orders may reference different DrawingRevisions.
+An explicit adoption changes the current order drawing and records the previous and adopted revisions, operator and time. The original drawing basis and all attachments remain available.
 
 Workshop progress may start independently and overlap.
 

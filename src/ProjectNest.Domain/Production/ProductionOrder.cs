@@ -39,13 +39,19 @@ public class ProductionOrder
         UpdatedAt = CreatedAt;
     }
 
-    public void ChangeCurrentDrawingRevision(Guid drawingRevisionId, Guid updatedByUserId)
+    public ProductionDrawingAdoption ChangeCurrentDrawingRevision(Guid drawingRevisionId, Guid updatedByUserId)
     {
         RequireOpen();
         RequireId(drawingRevisionId, nameof(drawingRevisionId));
+        if (CurrentDrawingRevisionId == drawingRevisionId)
+        {
+            throw new InvalidOperationException("The order already uses this drawing revision.");
+        }
         Touch(updatedByUserId);
-        // The originally issued drawing reference is retained even when production adopts a newer revision.
+        var adoption = new ProductionDrawingAdoption(Id, CurrentDrawingRevisionId, drawingRevisionId,
+            UpdatedByUserId, UpdatedAt);
         CurrentDrawingRevisionId = drawingRevisionId;
+        return adoption;
     }
 
     public void Start(Guid updatedByUserId)
@@ -58,6 +64,25 @@ public class ProductionOrder
     public void RecordWorkshopChange(Guid userId)
     {
         RequireStatus(ProductionOrderStatus.InProduction);
+        Touch(userId);
+    }
+
+    public void RecordWorkshopAssignment(Guid userId)
+    {
+        RequireOpen();
+        Touch(userId);
+    }
+
+    public void RecordWorkshopScheduleChange(Guid userId)
+    {
+        RequireOpen();
+        Touch(userId);
+    }
+
+    public void RecordInspection(Guid userId)
+    {
+        if (Status == ProductionOrderStatus.Cancelled)
+            throw new InvalidOperationException("A cancelled order cannot be inspected.");
         Touch(userId);
     }
 

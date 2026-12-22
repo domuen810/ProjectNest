@@ -12,20 +12,23 @@ import { formatDateTime } from '../../lib/format'
 
 const mocks = vi.hoisted(() => ({
   fetchSurveyWorkspace: vi.fn(),
+  fetchSurveyWorkOrder: vi.fn(),
   createSurveyWorkOrder: vi.fn(),
   updateSurveyWorkOrder: vi.fn(),
-  deleteSurveyWorkOrder: vi.fn(),
   createSurveyVisit: vi.fn(),
   updateSurveyVisit: vi.fn(),
   confirmSurveyVisit: vi.fn(),
   transitionSurvey: vi.fn(),
   uploadSurveyFile: vi.fn(),
   downloadSurveyFile: vi.fn(),
+  deleteSurveyFile: vi.fn(),
+  saveSurveySourceArchive: vi.fn(),
   identityUser: null as { id: string; jobPositionCode: string } | null,
 }))
 
 vi.mock('../../lib/api', () => ({
   ...mocks,
+  surveyFileDownloadUrl: (id: string) => '/api/surveys/files/' + id + '/download',
   getErrorMessage: (error: unknown) =>
     error instanceof Error ? error.message : 'Unexpected error',
 }))
@@ -36,6 +39,7 @@ vi.mock('../identity/IdentityContext', () => ({
 
 const workspace: SurveyWorkspace = {
   canOverrideResponsibleDesigner: false,
+  canDeleteWorkOrders: true,
   projects: [
     {
       id: 'project-1',
@@ -56,6 +60,8 @@ const workspace: SurveyWorkspace = {
       mallCity: 'Harbour City',
       mallAddress: '100 Example Road',
       hasUnfinishedWorkOrder: false,
+      hasNonCancelledWorkOrder: false,
+      canManageSurveys: true,
     },
     {
       id: 'project-2',
@@ -76,6 +82,8 @@ const workspace: SurveyWorkspace = {
       mallCity: 'North City',
       mallAddress: '200 Other Road',
       hasUnfinishedWorkOrder: false,
+      hasNonCancelledWorkOrder: false,
+      canManageSurveys: true,
     },
     {
       id: 'project-3',
@@ -96,6 +104,8 @@ const workspace: SurveyWorkspace = {
       mallCity: 'West City',
       mallAddress: '300 Another Road',
       hasUnfinishedWorkOrder: false,
+      hasNonCancelledWorkOrder: false,
+      canManageSurveys: true,
     },
   ],
   workOrders: [],
@@ -151,6 +161,7 @@ describe('SurveyWorkspacePage', () => {
     cleanup()
     sessionStorage.clear()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
   })
 
   function loadSurveyFrame(title: string, name: string) {
@@ -249,6 +260,7 @@ describe('SurveyWorkspacePage', () => {
     expect((editor.getByLabelText('Person 1 name') as HTMLInputElement).value).toBe('Alex Surveyor')
     fireEvent.change(editor.getByLabelText('Person 1 phone'), { target: { value: '555-0110' } })
     const files = [new File(['abc'], 'brief.pdf'), new File(['abc'], 'floor.pdf')]
+    fireEvent.change(editor.getByLabelText('Survey Pack File Category'), { target: { value: 'SurveyFormTemplate' } })
     fireEvent.change(editor.getByLabelText('Upload files or drag and drop'), { target: { files } })
     mocks.uploadSurveyFile.mockResolvedValueOnce(createdRecord).mockRejectedValueOnce(new Error('Upload interrupted')).mockResolvedValueOnce(createdRecord)
     fireEvent.click(editor.getByRole('button', { name: 'Create Work Order' }))
@@ -262,7 +274,27 @@ describe('SurveyWorkspacePage', () => {
     expect(await screen.findByText('Survey Work Order: SWO-001')).toBeTruthy()
     expect(mocks.createSurveyWorkOrder).toHaveBeenCalledTimes(1)
     expect(mocks.uploadSurveyFile).toHaveBeenCalledTimes(3)
-    expect(mocks.uploadSurveyFile).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/files/SurveyRequirement', files[1])
+    expect(mocks.uploadSurveyFile).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/files/SurveyFormTemplate', files[1])
+  })
+
+  it('lets read-only staff switch between survey work orders without exposing write controls', async () => {
+    const completed = { ...createdRecord, workOrder: {
+      ...createdRecord.workOrder, id: 'older-order', surveyNumber: 2, status: 'Completed',
+    } }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace, canDeleteWorkOrders: false,
+      projects: workspace.projects.map(project => ({ ...project, canManageSurveys: false })),
+      workOrders: [createdRecord, completed],
+    })
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1&edit=1']}>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} /></Routes>
+    </MemoryRouter>)
+    const history = await screen.findByLabelText('Work Order History')
+    expect(screen.queryByRole('button', { name: 'Edit Work Order' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Create Visit/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.change(history, { target: { value: 'older-order' } })
+    expect(await screen.findByRole('heading', { name: 'Survey Work Order: SWO-002' })).toBeTruthy()
   })
 
   it('edits requirements in preview and derives the work order type from the new visit', async () => {
@@ -274,16 +306,24 @@ describe('SurveyWorkspacePage', () => {
     mocks.createSurveyVisit.mockResolvedValue({ ...record, workOrder: { ...order, visits: [
       first, { ...first, status: 'Planned', id: 'visit-2', surveyType: 'ReMeasurement' },
     ] } })
-    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1&edit=1']}>
+    render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1']}>
       <Routes><Route path="/surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="Survey preview" />} /></Routes>
     </MemoryRouter>)
     const doc = loadSurveyFrame('Survey preview', '07-survey-detail')
     const ui = within(doc.body)
+    fireEvent.click(await ui.findByRole('button', { name: 'Work Order Actions' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Edit Work Order' }))
     const requirements = await ui.findByLabelText('Survey Requirements')
+    expect(ui.getByText('Project Information')).toBeTruthy()
+    expect(ui.getByText('Initial Survey', { selector: 'p' })).toBeTruthy()
+    fireEvent.change(ui.getByLabelText('Planned Date *'), { target: { value: '2026-12-12' } })
     fireEvent.change(requirements, { target: { value: 'New brief' } })
     fireEvent.click(ui.getByRole('button', { name: 'Save' }))
     expect(await ui.findByText('New brief')).toBeTruthy()
-    expect(mocks.updateSurveyWorkOrder).toHaveBeenCalledWith(order.id, { notes: 'New brief', plannedSurveyDate: null })
+    expect(mocks.updateSurveyWorkOrder).toHaveBeenCalledWith(order.id, {
+      notes: 'New brief', plannedSurveyDate: null,
+      firstVisit: { visitId: first.id, plannedDate: '2026-12-12', personnel: first.personnel },
+    })
     expect(ui.queryByText(/Return to Surveys Register|Open Project →/)).toBeNull()
     const addVisit = ui.getByRole('button', { name: '+ Create Visit' })
     expect(addVisit.className).toContain('hover:bg-[#dc2626]')
@@ -294,31 +334,35 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.change(ui.getByLabelText('Planned Date *'), { target: { value: '2026-12-08' } })
     fireEvent.change(ui.getByLabelText('Survey Personnel *'), { target: { value: '0' } })
     fireEvent.click(ui.getByRole('button', { name: 'Create Visit' }))
-    expect(await ui.findByText('Type: Re-measurement')).toBeTruthy()
+    const workOrder = within(ui.getByRole('region', { name: 'Survey Work Order: SWO-001' }))
+    expect(await workOrder.findByText('Re-measurement')).toBeTruthy()
     expect(mocks.createSurveyVisit).toHaveBeenCalledWith(order.id, 'ReMeasurement', '2026-12-08', first.personnel)
     expect(ui.getByText('Visit 1 — Initial Survey')).toBeTruthy()
-    expect(ui.getByText('Visit 2 Detail — Planned')).toBeTruthy()
+    expect(within(ui.getByRole('button', { name: /^Visit 2 — Re-measurement/, expanded: true })).getByText('Planned')).toBeTruthy()
     expect(ui.queryByText(/Findings|No Result Reason/)).toBeNull()
     const secondVisit = { ...first, status: 'Planned', id: 'visit-2', surveyType: 'ReMeasurement', notes: 'Check fitting' }
     mocks.updateSurveyVisit.mockResolvedValueOnce({
       ...record, workOrder: { ...order, visits: [first, secondVisit] },
     })
-    fireEvent.change(ui.getByLabelText('Notes'), { target: { value: 'Check fitting' } })
-    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
-    await waitFor(() => expect(ui.queryByRole('button', { name: 'Save Notes' })).toBeNull())
+    expect(ui.queryByRole('textbox', { name: 'Notes' })).toBeNull()
+    fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Edit Visit' }))
+    const editVisit = within(ui.getByRole('dialog', { name: 'Edit Visit' }))
+    fireEvent.change(editVisit.getByLabelText('Notes'), { target: { value: 'Check fitting' } })
+    fireEvent.click(editVisit.getByRole('button', { name: 'Save' }))
+    expect(await ui.findByText('Check fitting')).toBeTruthy()
     expect(mocks.updateSurveyVisit).toHaveBeenCalledWith(order.id, 'visit-2', {
       plannedDate: first.plannedDate, actualVisitDate: null, personnel: first.personnel, findings: null, notes: 'Check fitting',
     })
-    expect((ui.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Check fitting')
     expect((ui.getByRole('button', { name: '+ Create Visit' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
-    expect((ui.getByRole('button', { name: 'Start Visit' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((ui.getByRole('button', { name: 'Confirm Visit' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
+    expect((ui.getByRole('button', { name: 'Complete Visit' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(ui.getByText('Visit 1 — Initial Survey'))
     expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
     fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
-    expect((ui.getByRole('button', { name: 'Start Visit' }) as HTMLButtonElement).disabled).toBe(false)
-    expect((ui.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('')
+    expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
+    expect(ui.queryByText('Check fitting')).toBeNull()
   })
 
   function renderVisitPreview() {
@@ -328,12 +372,285 @@ describe('SurveyWorkspacePage', () => {
     return within(loadSurveyFrame('Survey preview', '07-survey-detail').body)
   }
 
+  it('opens the file picker from the upload category menu and uses the chosen category', async () => {
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
+    mocks.uploadSurveyFile.mockResolvedValueOnce(createdRecord)
+    const ui = renderVisitPreview()
+    const upload = await ui.findByRole('button', { name: 'Upload to Visit Results' })
+    const uploadPack = ui.getByRole('button', { name: 'Upload to Survey Pack' })
+    fireEvent.click(uploadPack)
+    const packMenu = within(ui.getByRole('group', { name: 'Survey Pack upload categories' }))
+    expect(packMenu.getByRole('button', { name: 'Survey Form Templates' })).toBeTruthy()
+    expect(packMenu.queryByRole('button', { name: 'Site Photos' })).toBeNull()
+    const input = upload.ownerDocument.querySelector<HTMLInputElement>('input[type="file"][hidden]')!
+    const openPicker = vi.spyOn(input, 'click')
+    fireEvent.click(upload)
+    expect(ui.queryByRole('combobox', { name: 'File category' })).toBeNull()
+    expect(openPicker).not.toHaveBeenCalled()
+    fireEvent.click(ui.getByRole('heading', { name: 'Visit Results' }))
+    expect(ui.queryByRole('group', { name: 'Visit Results upload categories' })).toBeNull()
+    fireEvent.click(upload)
+    const menu = within(ui.getByRole('group', { name: 'Visit Results upload categories' }))
+    expect(menu.getByRole('button', { name: 'Completed Survey Forms' })).toBeTruthy()
+    expect(menu.getByRole('button', { name: 'Visit Report' })).toBeTruthy()
+    expect(menu.queryByRole('button', { name: 'Survey Form Templates' })).toBeNull()
+    fireEvent.click(menu.getByRole('button', { name: 'Site Photos' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    expect(ui.queryByRole('group', { name: 'Visit Results upload categories' })).toBeNull()
+    const image = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })
+    fireEvent.change(input, { target: { files: [image] } })
+    expect(mocks.uploadSurveyFile).toHaveBeenCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/files/SitePhoto', image)
+    await waitFor(() => expect(upload).toHaveProperty('disabled', false))
+  })
+
+  it('selects files from a single category before downloading', async () => {
+    const file = {
+      id: 'sketch', originalFileName: 'sketch.pdf', contentType: 'application/pdf',
+      fileSize: 1200, uploadedAt: '2026-12-10T00:00:00Z',
+    }
+    const visit = { ...createdRecord.workOrder.visits[0], files: [
+      { category: 'MeasurementSketch', file },
+      { category: 'MeasurementSketch', file: { ...file, id: 'floor', originalFileName: 'floor.pdf' } },
+      { category: 'SitePhoto', file: { ...file, id: 'photo', originalFileName: 'shop.jpg' } },
+      { category: 'SurveyFormTemplate', file: { ...file, id: 'template', originalFileName: 'blank.pdf' } },
+      { category: 'SurveyForm', file: { ...file, id: 'legacy', originalFileName: 'existing.pdf' } },
+      { category: 'CompletedSurveyForm', file: { ...file, id: 'completed', originalFileName: 'measured.pdf' } },
+    ], visitReportFile: { ...file, id: 'report', originalFileName: 'visit-report.pdf' } }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [
+      { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } },
+    ] })
+    const ui = renderVisitPreview()
+    const archivePath = '/api/surveys/work-orders/work-order-1/visits/visit-1/source-files/download'
+    const all = await ui.findByRole('button', { name: 'Download all from Visit Results' })
+    const pack = within(ui.getByRole('region', { name: 'Survey Pack' }))
+    const results = within(ui.getByRole('region', { name: 'Visit Results' }))
+    const templates = within(pack.getByRole('region', { name: 'Survey Form Templates' }))
+    expect(templates.getByText('blank.pdf')).toBeTruthy()
+    expect(templates.getByText('existing.pdf')).toBeTruthy()
+    expect(pack.queryByText('measured.pdf')).toBeNull()
+    expect(results.getByText('measured.pdf')).toBeTruthy()
+    expect(results.getByText('visit-report.pdf')).toBeTruthy()
+    expect(results.queryByText('blank.pdf')).toBeNull()
+    const sketches = within(ui.getByRole('region', { name: 'Measurement Sketches' }))
+    expect(ui.queryByRole('button', { name: 'Download sketch.pdf' })).toBeNull()
+    const category = sketches.getByRole<HTMLButtonElement>('button', { name: 'Download category: Measurement Sketches' })
+    expect(category.disabled).toBe(false)
+    expect(ui.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(category)
+    expect(sketches.getByRole<HTMLButtonElement>('button', { name: 'Download selected files' }).disabled).toBe(true)
+    expect(ui.queryByRole('checkbox', { name: 'shop.jpg' })).toBeNull()
+    fireEvent.click(sketches.getByRole('checkbox', { name: 'sketch.pdf' }))
+    expect(sketches.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    fireEvent.click(ui.getByRole('heading', { name: 'Visit Results' }))
+    expect(ui.queryByRole('checkbox')).toBeNull()
+    expect(mocks.downloadSurveyFile).not.toHaveBeenCalled()
+
+    fireEvent.click(category)
+    fireEvent.click(sketches.getByRole('checkbox', { name: 'sketch.pdf' }))
+    fireEvent.click(sketches.getByRole('button', { name: 'Download selected files' }))
+    expect(mocks.downloadSurveyFile).toHaveBeenCalledWith(file.id, file.originalFileName)
+    expect(ui.queryByRole('checkbox')).toBeNull()
+    expect(ui.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(category.disabled).toBe(false))
+
+    const doc = all.ownerDocument
+    fireEvent.click(all)
+    expect(mocks.saveSurveySourceArchive).toHaveBeenCalledWith(archivePath + '?section=VisitResults', 'SWO-001-visit-1-visit-results.zip', doc.defaultView)
+    await waitFor(() => expect(category.disabled).toBe(false))
+    fireEvent.click(pack.getByRole('button', { name: 'Download all from Survey Pack' }))
+    expect(mocks.saveSurveySourceArchive).toHaveBeenLastCalledWith(archivePath + '?section=SurveyPack', 'SWO-001-visit-1-survey-pack.zip', doc.defaultView)
+    await waitFor(() => expect(category.disabled).toBe(false))
+
+    const captured = vi.fn()
+    doc.addEventListener('click', event => {
+      const link = event.target as HTMLAnchorElement
+      if (link.matches('a[download]')) {
+        event.preventDefault()
+        captured(link.getAttribute('href'))
+      }
+    })
+    fireEvent.click(category)
+    fireEvent.click(sketches.getByRole('checkbox', { name: 'sketch.pdf' }))
+    fireEvent.click(sketches.getByRole('checkbox', { name: 'floor.pdf' }))
+    fireEvent.click(sketches.getByRole('button', { name: 'Download selected files' }))
+    expect(captured).toHaveBeenCalledWith(archivePath + '?category=MeasurementSketch&fileIds=sketch&fileIds=floor')
+  })
+
+  it('previews an image from its filename without changing the download selection', async () => {
+    const photo = { id: 'photo', originalFileName: 'shop.jpg', contentType: 'image/jpeg',
+      fileSize: 1200, uploadedAt: '2026-12-10T00:00:00Z' }
+    const visit = { ...createdRecord.workOrder.visits[0], files: [{ category: 'SitePhoto', file: photo }] }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [
+      { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } },
+    ] })
+    const request = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(['image']) })
+    const createObjectURL = vi.fn().mockReturnValue('blob:preview')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('fetch', request)
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL
+      static revokeObjectURL = revokeObjectURL
+    })
+
+    const ui = renderVisitPreview()
+    fireEvent.click(await ui.findByRole('button', { name: 'Download category: Site Photos' }))
+    const checkbox = ui.getByRole<HTMLInputElement>('checkbox', { name: photo.originalFileName })
+    fireEvent.click(checkbox)
+    fireEvent.click(ui.getByRole('button', { name: 'Preview shop.jpg' }))
+    const photoDialog = within(await ui.findByRole('dialog', { name: photo.originalFileName }))
+    expect((await photoDialog.findByRole('img', { name: photo.originalFileName })).getAttribute('src')).toBe('blob:preview')
+    expect(request).toHaveBeenCalledWith('/api/surveys/files/photo/download', { signal: expect.any(AbortSignal) })
+    expect(checkbox.checked).toBe(true)
+    expect(mocks.downloadSurveyFile).not.toHaveBeenCalled()
+    fireEvent.click(photoDialog.getByRole('button', { name: 'Close image preview' }))
+    expect(ui.queryByRole('dialog')).toBeNull()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+  })
+
+  it('removes an uploaded visit file after the manager confirms deletion', async () => {
+    const visit = createdRecord.workOrder.visits[0]
+    const file = {
+      id: 'template', originalFileName: 'blank.pdf', contentType: 'application/pdf',
+      fileSize: 1200, uploadedAt: '2026-12-10T00:00:00Z',
+    }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [{
+      ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [{
+        ...visit, files: [{ category: 'SurveyFormTemplate', file }],
+      }] },
+    }] })
+    mocks.deleteSurveyFile.mockResolvedValueOnce(createdRecord)
+    const ui = renderVisitPreview()
+    const remove = await ui.findByRole('button', { name: 'Delete blank.pdf' })
+    expect(remove.className).toContain('survey-file-remove')
+    fireEvent.click(remove)
+    const prompt = ui.getByRole<HTMLDialogElement>('dialog', { name: 'Delete file?' })
+    expect(mocks.deleteSurveyFile).not.toHaveBeenCalled()
+    prompt.close = value => {
+      prompt.returnValue = value ?? ''
+      prompt.open = false
+      prompt.dispatchEvent(new Event('close'))
+    }
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(ui.queryByText('blank.pdf')).toBeNull())
+    expect(mocks.deleteSurveyFile).toHaveBeenCalledWith(createdRecord.workOrder.id, file.id, visit.id)
+  })
+
+  it('omits the file removal control for a read-only user', async () => {
+    const visit = createdRecord.workOrder.visits[0]
+    const file = {
+      id: 'template', originalFileName: 'blank.pdf', contentType: 'application/pdf',
+      fileSize: 1200, uploadedAt: '2026-12-10T00:00:00Z',
+    }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace,
+      projects: workspace.projects.map(project => ({ ...project, canManageSurveys: false })),
+      workOrders: [{ ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [{
+        ...visit, files: [{ category: 'SurveyFormTemplate', file }],
+      }] } }],
+    })
+    const ui = renderVisitPreview()
+    expect(await ui.findByText('blank.pdf')).toBeTruthy()
+    expect(ui.queryByRole('button', { name: 'Delete blank.pdf' })).toBeNull()
+  })
+
+  it('offers final report upload, replacement and download through icon controls', async () => {
+    const order = {
+      ...createdRecord.workOrder, status: 'InProgress', notes: 'Verify the store footprint',
+      visits: createdRecord.workOrder.visits.map(visit => ({ ...visit, status: 'Completed' })),
+    }
+    const record = { ...createdRecord, workOrder: order }
+    const finalReport = {
+      id: 'final-report', originalFileName: 'Final measurements.pdf',
+      contentType: 'application/pdf', fileSize: 1200, uploadedAt: '2026-12-10T00:00:00Z',
+    }
+    const replacement = { ...finalReport, id: 'revised-report', originalFileName: 'Revised measurements.pdf' }
+    mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
+    mocks.uploadSurveyFile
+      .mockResolvedValueOnce({ ...record, workOrder: { ...order, finalSurveyReportFile: finalReport } })
+      .mockResolvedValueOnce({ ...record, workOrder: { ...order, finalSurveyReportFile: replacement } })
+    const ui = renderVisitPreview()
+    const panel = within(await ui.findByRole('region', { name: 'Survey Work Order: SWO-001' }))
+    expect(panel.getByText('PRJ-001')).toBeTruthy()
+    expect(panel.getByText('Brand One · Mall One')).toBeTruthy()
+    expect(panel.getByText('In Progress')).toBeTruthy()
+    expect(panel.getByText('Responsible Designer')).toBeTruthy()
+    expect(panel.getByText('Verify the store footprint')).toBeTruthy()
+    expect(panel.getByText('1 of 1')).toBeTruthy()
+    expect(panel.getByRole('heading', { name: 'Final Survey Report' })).toBeTruthy()
+    expect(panel.getByLabelText('Upload Final Report')).toBeTruthy()
+    expect(panel.queryByRole('button', { name: 'Download Final Report' })).toBeNull()
+    const trigger = panel.getByRole('button', { name: 'Work Order Actions' })
+    expect(panel.queryByRole('button', { name: 'Complete Work Order' })).toBeNull()
+    fireEvent.click(trigger)
+    const actions = within(panel.getByRole('group', { name: 'Work order actions' })).getAllByRole<HTMLButtonElement>('button')
+    expect(actions.map(button => button.textContent?.trim())).toEqual([
+      'Pause Work Order', 'Cancel Work Order', 'Complete Work Order',
+    ])
+    expect(new Set(actions.map(button => button.className)).size).toBe(1)
+    expect(actions[2].disabled).toBe(true)
+    expect(panel.getByText('To complete the work order, upload the final report.')).toBeTruthy()
+
+    const file = new File(['measurements'], finalReport.originalFileName, { type: finalReport.contentType })
+    fireEvent.change(panel.getByLabelText('Upload Final Report'), { target: { files: [file] } })
+    expect((await panel.findByText(finalReport.originalFileName)).closest('.workspace-file-name')).toBeTruthy()
+    expect(mocks.uploadSurveyFile).toHaveBeenCalledWith('/surveys/work-orders/work-order-1/final-report', file)
+    expect(panel.getByLabelText('Replace Final Report')).toBeTruthy()
+    expect(panel.queryByText(/^To complete the work order/)).toBeNull()
+    if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
+    expect(actions[2].disabled).toBe(false)
+    const revisedFile = new File(['revised'], replacement.originalFileName, { type: replacement.contentType })
+    fireEvent.change(panel.getByLabelText('Replace Final Report'), { target: { files: [revisedFile] } })
+    expect(await panel.findByText(replacement.originalFileName)).toBeTruthy()
+    expect(panel.queryByText(finalReport.originalFileName)).toBeNull()
+    expect(mocks.uploadSurveyFile).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/final-report', revisedFile)
+    fireEvent.click(panel.getByRole('button', { name: 'Download Final Report' }))
+    expect(mocks.downloadSurveyFile).toHaveBeenCalledWith(replacement.id, replacement.originalFileName)
+  })
+
+  it('expands each visit detail directly under its own summary', async () => {
+    const first = createdRecord.workOrder.visits[0]
+    const visits = [
+      first,
+      { ...first, id: 'visit-2', surveyType: 'ReMeasurement' },
+      { ...first, id: 'visit-3', surveyType: 'FollowUpSurvey' },
+    ]
+    mocks.fetchSurveyWorkspace.mockResolvedValue({
+      ...workspace,
+      workOrders: [{ ...createdRecord, workOrder: { ...createdRecord.workOrder, visits } }],
+    })
+    const ui = renderVisitPreview()
+    const summaries = [
+      await ui.findByRole('button', { name: /^Visit 1 — Initial Survey/ }),
+      ui.getByRole('button', { name: /^Visit 2 — Re-measurement/ }),
+      ui.getByRole('button', { name: /^Visit 3 — Follow-up Survey/ }),
+    ]
+    for (const [index, summary] of summaries.entries()) {
+      if (index > 0) fireEvent.click(summary)
+      const detail = ui.getByText('Notes')
+      expect(summary.nextElementSibling?.contains(detail)).toBe(true)
+      expect(summary.nextElementSibling?.id).toBe(summary.getAttribute('aria-controls'))
+      expect(within(summary).queryByText(/^Planned:/)).toBeNull()
+      expect(within(summary).queryByText('Alex Surveyor')).toBeNull()
+      expect(within(summary).queryByText(/^Report:/)).toBeNull()
+      for (const other of summaries.filter(item => item !== summary)) {
+        expect(within(other).getByText(/^Planned:/)).toBeTruthy()
+        expect(within(other).getByText('Alex Surveyor')).toBeTruthy()
+        expect(within(other).getByText(/^Report:/)).toBeTruthy()
+      }
+      expect(summaries.map(item => item.getAttribute('aria-expanded')))
+        .toEqual(summaries.map(item => String(item === summary)))
+    }
+    fireEvent.click(summaries[2])
+    expect(ui.queryByText('Notes')).toBeNull()
+    expect(within(summaries[2]).getByText(/^Planned:/)).toBeTruthy()
+  })
+
   it('shows visit and mall details, expands on hover and confirms each action before changing the visit', async () => {
     const visit = { ...createdRecord.workOrder.visits[0], actualVisitDate: '2026-12-11' }
     const record = { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } }
     const withStatus = (status: string) => ({ ...record, workOrder: { ...record.workOrder, visits: [{ ...visit, status }] } })
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, canOverrideResponsibleDesigner: true, workOrders: [record] })
-    mocks.transitionSurvey.mockResolvedValueOnce(withStatus('InProgress')).mockResolvedValueOnce(withStatus('Cancelled'))
+    mocks.transitionSurvey.mockResolvedValueOnce(withStatus('Cancelled'))
     const ui = renderVisitPreview()
     const actions = await ui.findByRole('button', { name: 'Actions' })
     expect(ui.getByText('2026-12-10')).toBeTruthy()
@@ -343,19 +660,26 @@ describe('SurveyWorkspacePage', () => {
     expect(ui.getByText('Morgan Mall · Leasing Manager 555-0199 morgan@example.test')).toBeTruthy()
     expect(ui.queryByRole('button', { name: 'Start Visit' })).toBeNull()
     fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
-    expect(ui.getByRole('group', { name: 'Visit actions' }).querySelectorAll('button')).toHaveLength(4)
+    const menu = ui.getByRole('group', { name: 'Visit actions' })
+    expect(within(menu).getAllByRole('button')).toHaveLength(3)
+    fireEvent.pointerOut(actions, { pointerType: 'mouse', relatedTarget: within(menu).getByRole('button', { name: 'Complete Visit' }) })
+    expect(menu.hidden).toBe(false)
     fireEvent.pointerLeave(actions, { pointerType: 'mouse' })
-    expect(actions.getAttribute('aria-expanded')).toBe('false')
+    expect(menu.hidden).toBe(true)
+    fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
     fireEvent.click(actions)
+    fireEvent.pointerLeave(actions, { pointerType: 'mouse' })
+    expect(menu.hidden).toBe(false)
     fireEvent.keyDown(actions, { key: 'Escape' })
-    expect(actions.getAttribute('aria-expanded')).toBe('false')
+    expect(menu.hidden).toBe(true)
 
     function choose(name: string) {
       fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
       fireEvent.click(ui.getByRole('button', { name: name + ' Visit' }))
-      return within(ui.getByRole('dialog', { name: name + ' Visit 1?' }))
+      return within(ui.getByRole('dialog', { name: name === 'Complete' ? 'Complete Visit 1' : 'Cancel Visit 1?' }))
     }
-    for (const name of ['Start', 'Edit', 'Cancel', 'Confirm']) {
+    expect(ui.queryByText('Statuses:')).toBeNull()
+    for (const name of ['Cancel', 'Complete']) {
       const dialog = choose(name)
       fireEvent.click(dialog.getByRole('button', { name: 'Back' }))
       expect(ui.queryByRole('dialog')).toBeNull()
@@ -364,18 +688,14 @@ describe('SurveyWorkspacePage', () => {
     expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
     expect(mocks.updateSurveyVisit).not.toHaveBeenCalled()
 
-    fireEvent.click(choose('Start').getByRole('button', { name: 'Confirm' }))
-    expect(await ui.findByText('Visit 1 Detail — In Progress')).toBeTruthy()
-    expect(mocks.transitionSurvey).toHaveBeenCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/start')
     fireEvent.pointerEnter(actions, { pointerType: 'mouse' })
-    const started = ui.getByRole<HTMLButtonElement>('button', { name: 'Start Visit' })
-    expect(started.disabled).toBe(true)
-    expect(started.className).toContain('disabled:text-gray-400')
-    fireEvent.click(choose('Edit').getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Edit Visit' }))
+    expect(ui.queryByRole('dialog', { name: 'Edit Visit 1?' })).toBeNull()
     const editor = within(ui.getByRole('dialog', { name: 'Edit Visit' }))
     fireEvent.click(editor.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(choose('Cancel').getByRole('button', { name: 'Confirm' }))
-    expect(await ui.findByText('Visit 1 Detail — Cancelled')).toBeTruthy()
+    const visitSummary = ui.getByRole('button', { name: /^Visit 1 — Initial Survey/, expanded: true })
+    expect(await within(visitSummary).findByText('Cancelled')).toBeTruthy()
     expect(mocks.transitionSurvey).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/cancel')
     expect(ui.queryByRole('button', { name: 'Actions' })).toBeNull()
   })
@@ -384,7 +704,7 @@ describe('SurveyWorkspacePage', () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
     const ui = renderVisitPreview()
     fireEvent.click(await ui.findByRole('button', { name: 'Actions' }))
-    const confirm = ui.getByRole<HTMLButtonElement>('button', { name: 'Confirm Visit' })
+    const confirm = ui.getByRole<HTMLButtonElement>('button', { name: 'Complete Visit' })
     expect(confirm.disabled).toBe(true)
     fireEvent.click(confirm)
     expect(ui.queryByRole('dialog')).toBeNull()
@@ -399,18 +719,22 @@ describe('SurveyWorkspacePage', () => {
     })
     const ui = renderVisitPreview()
     fireEvent.click(await ui.findByRole('button', { name: 'Actions' }))
-    fireEvent.click(ui.getByRole('button', { name: 'Confirm Visit' }))
-    const dialog = within(ui.getByRole('dialog', { name: 'Confirm Visit 1?' }))
+    fireEvent.click(ui.getByRole('button', { name: 'Complete Visit' }))
+    const dialog = within(ui.getByRole('dialog', { name: 'Complete Visit 1' }))
     expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
-    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Confirm without results' }).disabled).toBe(true)
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirm with results' }))
-    expect(await ui.findByText('Visit 1 Detail — Completed')).toBeTruthy()
+    const complete = dialog.getByRole<HTMLButtonElement>('button', { name: 'Complete Visit' })
+    expect(complete.disabled).toBe(true)
+    fireEvent.click(dialog.getByRole('radio', { name: 'Results obtained' }))
+    expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
+    fireEvent.click(complete)
+    const visitSummary = ui.getByRole('button', { name: /^Visit 1 — Initial Survey/, expanded: true })
+    expect(await within(visitSummary).findByText('Completed')).toBeTruthy()
     expect(mocks.confirmSurveyVisit).toHaveBeenCalledWith(record.workOrder.id, visit.id, {
       hasMeasurementResult: true, noResultReason: null,
     })
   })
 
-  it('keeps existing findings and uses saved Notes for confirmation without results', async () => {
+  it('keeps visit notes and records a separate reason when there are no results', async () => {
     const visit = { ...createdRecord.workOrder.visits[0], findings: 'Previous observation' }
     const record = { ...createdRecord, workOrder: { ...createdRecord.workOrder, visits: [visit] } }
     const saved = { ...record, workOrder: { ...record.workOrder, visits: [{ ...visit, notes: 'No access' }] } }
@@ -420,26 +744,37 @@ describe('SurveyWorkspacePage', () => {
       ...saved, workOrder: { ...saved.workOrder, visits: [{ ...saved.workOrder.visits[0], status: 'Completed' }] },
     })
     const ui = renderVisitPreview()
-    const notes = await ui.findByLabelText<HTMLTextAreaElement>('Notes')
+    fireEvent.click(await ui.findByRole('button', { name: 'Actions' }))
+    expect(ui.queryByRole('textbox', { name: 'Notes' })).toBeNull()
+    fireEvent.click(ui.getByRole('button', { name: 'Edit Visit' }))
+    const editor = within(ui.getByRole('dialog', { name: 'Edit Visit' }))
+    const notes = editor.getByLabelText<HTMLTextAreaElement>('Notes')
     fireEvent.change(notes, { target: { value: 'No access' } })
-    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Save' }))
     expect(await ui.findByText('Save failed')).toBeTruthy()
     expect(notes.value).toBe('No access')
-    fireEvent.click(ui.getByRole('button', { name: 'Save Notes' }))
-    await waitFor(() => expect(ui.queryByRole('button', { name: 'Save Notes' })).toBeNull())
+    fireEvent.click(editor.getByRole('button', { name: 'Save' }))
+    expect(await ui.findByText('No access')).toBeTruthy()
     expect(mocks.updateSurveyVisit).toHaveBeenLastCalledWith(record.workOrder.id, visit.id,
       expect.objectContaining({ findings: visit.findings, notes: 'No access' }))
     fireEvent.click(ui.getByRole('button', { name: 'Actions' }))
-    fireEvent.click(ui.getByRole('button', { name: 'Confirm Visit' }))
-    expect(ui.getByRole('dialog', { name: 'Confirm Visit 1?' })).toBeTruthy()
+    fireEvent.click(ui.getByRole('button', { name: 'Complete Visit' }))
+    const dialog = within(ui.getByRole('dialog', { name: 'Complete Visit 1' }))
+    const complete = dialog.getByRole<HTMLButtonElement>('button', { name: 'Complete Visit' })
     expect(mocks.confirmSurveyVisit).not.toHaveBeenCalled()
-    expect(ui.getByRole<HTMLButtonElement>('button', { name: 'Confirm with results' }).disabled).toBe(true)
-    fireEvent.click(ui.getByRole('button', { name: 'Confirm without results' }))
-    expect(await ui.findByText('Visit 1 Detail — Completed')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('radio', { name: 'Results obtained' }))
+    expect(complete.disabled).toBe(true)
+    expect(dialog.getByText(/Enter the actual visit date/)).toBeTruthy()
+    fireEvent.click(dialog.getByRole('radio', { name: 'No results obtained' }))
+    expect(complete.disabled).toBe(true)
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Mall was closed' } })
+    fireEvent.click(complete)
+    const visitSummary = ui.getByRole('button', { name: /^Visit 1 — Initial Survey/, expanded: true })
+    expect(await within(visitSummary).findByText('Completed')).toBeTruthy()
     expect(mocks.confirmSurveyVisit).toHaveBeenCalledWith(record.workOrder.id, visit.id, {
-      hasMeasurementResult: false, noResultReason: 'No access',
+      hasMeasurementResult: false, noResultReason: 'Mall was closed',
     })
-    expect(notes.readOnly).toBe(true)
+    expect(ui.queryByRole('textbox', { name: 'Notes' })).toBeNull()
   })
 
   it('loads and filters real work orders inside the original register template', async () => {
@@ -453,7 +788,8 @@ describe('SurveyWorkspacePage', () => {
       })),
     })
     await bindSurveyRegister(doc, null)
-    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys (6)')
+    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys')
+    expect(doc.getElementById('survey-count')?.textContent).toBe('6')
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(5)
     expect(doc.querySelector('tbody')?.textContent).toContain('Alex Surveyor')
     doc.querySelector<HTMLButtonElement>('#survey-pagination button:last-child')!.click()
@@ -577,16 +913,23 @@ describe('SurveyWorkspacePage', () => {
     menu.querySelector('button')!.click()
     expect(dialog.open).toBe(true)
     const save = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
-    expect(mocks.deleteSurveyWorkOrder).not.toHaveBeenCalled()
-    mocks.deleteSurveyWorkOrder.mockRejectedValueOnce(new Error('Forbidden'))
+    expect(mocks.transitionSurvey).not.toHaveBeenCalled()
+    mocks.transitionSurvey.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce({
+      ...createdRecord,
+      workOrder: {
+        ...createdRecord.workOrder, status: 'Cancelled',
+        visits: createdRecord.workOrder.visits.map(visit => ({ ...visit, status: 'Cancelled' })),
+      },
+    })
     save()
     await waitFor(() => expect(dialog.textContent).toContain('Forbidden'))
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
     save()
     await waitFor(() => expect(dialog.open).toBe(false))
-    expect(mocks.deleteSurveyWorkOrder).toHaveBeenCalledWith('work-order-1')
-    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys (0)')
-    expect(doc.querySelectorAll('tbody tr')).toHaveLength(0)
+    expect(mocks.transitionSurvey).toHaveBeenCalledWith('/surveys/work-orders/work-order-1/cancel')
+    expect(doc.querySelector('main h2')?.textContent).toBe('Surveys')
+    expect(doc.getElementById('survey-count')?.textContent).toBe('1')
+    expect(doc.querySelector('tbody tr')?.textContent).toContain('Cancelled')
   })
 
   it('renders a work order detail page from its direct route', async () => {
@@ -690,8 +1033,9 @@ describe('SurveyWorkspacePage', () => {
     await waitFor(() => expect((createButton as HTMLButtonElement).disabled).toBe(false))
     expect(createButton.closest('.survey-sticky-heading')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Site surveys' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Surveys' })).toBeNull()
-    expect(screen.getByText('Showing 1–0 of 0 Survey Work Orders').closest('.survey-results-footer')).toBeTruthy()
+    expect(screen.getAllByRole('heading', { name: 'Surveys' })).toHaveLength(1)
+    expect(screen.getByRole('status', { name: 'Surveys count' }).textContent).toBe('0')
+    expect(screen.getByText('Showing 0 of 0').closest('.survey-results-footer')).toBeTruthy()
     expect(screen.getByLabelText('Project Number')).toBeTruthy()
     expect(screen.getByLabelText('Visit Type')).toBeTruthy()
     expect(screen.getByLabelText('Work Order Status')).toBeTruthy()
@@ -868,11 +1212,11 @@ describe('SurveyWorkspacePage', () => {
     })
   })
 
-  it('blocks new surveys for projects with unfinished work orders even when records are filtered', async () => {
+  it('blocks new surveys for projects with a completed work order even when records are filtered', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
       projects: workspace.projects.map((project) =>
-        project.id === 'project-1' ? { ...project, hasUnfinishedWorkOrder: true } : project),
+        project.id === 'project-1' ? { ...project, hasNonCancelledWorkOrder: true } : project),
       workOrders: [],
     })
     render(
@@ -891,7 +1235,7 @@ describe('SurveyWorkspacePage', () => {
       target: { value: '2026-12-10' },
     })
     expect(createOrder.disabled).toBe(true)
-    expect(dialog.getByText(/This project already has an unfinished survey/)).toBeTruthy()
+    expect(dialog.getByText(/This project already has a survey work order/)).toBeTruthy()
     fireEvent.change(projectSelect, { target: { value: 'project-2' } })
     expect(createOrder.disabled).toBe(false)
     fireEvent.change(projectSelect, { target: { value: 'project-1' } })
@@ -1228,6 +1572,7 @@ describe('SurveyWorkspacePage', () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
       canOverrideResponsibleDesigner: true,
+      canDeleteWorkOrders: true,
       workOrders: [createdRecord],
     })
     render(<MemoryRouter><SurveyWorkspacePage /></MemoryRouter>)

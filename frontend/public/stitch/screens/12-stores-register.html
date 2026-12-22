@@ -208,27 +208,17 @@
 </div>
 </header>
 <main class="flex-1 px-8 py-6 space-y-6">
-<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant flex-1">
-<span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">info</span>
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-            Stores and linked projects use live workspace data.
-          </p>
+<section class="flex flex-wrap items-center justify-between gap-4">
+<div class="workspace-register-heading">
+<h2 class="workspace-register-title">Stores</h2>
+<span class="workspace-record-count" id="store-heading-count" role="status" aria-label="Stores count" hidden></span>
 </div>
-<button id="directory-create" type="button" class="directory-primary" hidden>+ Create Store</button>
-</div>
-<section class="flex flex-col gap-2">
-<div class="flex flex-wrap items-baseline justify-between gap-4">
-<h2 class="text-headline-md font-headline-md text-on-surface">Stores (—)</h2>
-<span class="text-label-md font-label-md text-on-surface-variant bg-surface-container-low px-3 py-1 rounded-lg border border-outline-variant">
-            Pre-Opening → Open ↔ Closed
-          </span>
-</div>
-<p class="text-body-md font-body-md text-on-surface-variant max-w-3xl">
-          Cross-project Stores register tracking Brand–Mall locations, operational lifecycle status, and linked project deliverables.
-        </p>
+<button class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" hidden id="directory-create" type="button">
+<span aria-hidden="true" class="material-symbols-outlined text-[18px]">add</span>
+<span>Create Store</span>
+</button>
 </section>
-<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
 <div class="md:col-span-4 relative">
 <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
@@ -255,10 +245,6 @@
 </select>
 </div>
 </div>
-<div class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant pt-1">
-<span class="material-symbols-outlined text-[16px]">history</span>
-<span>Select a store to see its linked projects.</span>
-</div>
 </section>
 <section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
 <div class="overflow-x-auto data-table-scroll" tabindex="0" role="region" aria-label="Scrollable data table; scroll horizontally to view all columns"><table class="w-full text-left border-collapse data-table" style="width:max-content;min-width:100%;table-layout:auto">
@@ -278,35 +264,37 @@
 <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border-t border-outline-variant">
 <div id="stores-count" class="text-body-sm font-body-sm text-on-surface-variant" role="status">Loading stores…</div>
 <nav id="stores-pages" aria-label="Pagination" class="flex items-center gap-1">
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>
-              Previous
-            </button>
-<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled>
-              Next
-            </button>
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled aria-label="Previous"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span></button>
+<button class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150" type="button" disabled aria-label="Next"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span></button>
 </nav>
 </div>
 </section>
-<section hidden id="store-details" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
+</main>
+</div>
+<template id="store-details-row">
+<tr data-store-details hidden>
+<td colspan="6" class="bg-surface-container-low p-4">
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
 <div>
 <h3 class="text-title-lg font-title-lg text-on-surface">Store Details</h3>
-<p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
-              Read-only relationship summary and linked project history.
-            </p>
 </div>
 <div class="flex flex-wrap items-center gap-4 text-body-md font-body-md">
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Brand:</span>
-<span class="font-medium text-on-surface" id="detail-brand"></span>
+<span class="font-medium text-on-surface" data-detail-brand></span>
 </div>
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Mall:</span>
-<span class="font-medium text-on-surface" id="detail-mall"></span>
+<span class="font-medium text-on-surface" data-detail-mall></span>
 </div>
 <div class="flex items-center gap-1.5">
 <span class="text-on-surface-variant">Store Status:</span>
-<span id="detail-status"></span>
+<span data-detail-status></span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="text-on-surface-variant">Store Type:</span>
+<span data-detail-type></span>
 </div>
 </div>
 </div>
@@ -322,15 +310,16 @@
 <th class="py-2.5 px-4 text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider min-w-[180px] whitespace-nowrap">Project Status</th>
 </tr>
 </thead>
-<tbody id="linked-projects-body" class="divide-y divide-outline-variant"></tbody>
+<tbody data-linked-projects class="divide-y divide-outline-variant"></tbody>
 </table>
 </div>
 </div>
 </section>
-</main>
-</div>
+</td>
+</tr>
+</template>
 <template id="stores-row">
-<tr class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
+<tr data-store-row class="hover:bg-surface-container-low transition-colors duration-150 cursor-pointer">
 <td class="py-3.5 px-4 text-body-md font-body-md font-medium text-on-surface min-w-[300px] whitespace-nowrap"></td>
 <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface min-w-[180px] whitespace-nowrap"></td>
 <td class="py-3.5 px-4 text-body-md font-body-md text-on-surface-variant min-w-[230px] whitespace-nowrap"></td>

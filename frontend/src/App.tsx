@@ -1,12 +1,16 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
 import AppShell from './layout/AppShell'
 import ModulePreviewPage from './features/previews/ModulePreviewPage'
 import LoginPage from './features/identity/LoginPage'
-import StitchScreen, { DrawingsPreview, ProductionPreview } from './components/StitchScreen'
+import StitchScreen, { DrawingsPreview } from './components/StitchScreen'
+import { CreateDrawingRevisionPage } from './features/drawings/DrawingPages'
+import { CreateProductionOrderPage, ProductionOrderDetailPage, ProductionRegisterPage } from './features/production/ProductionPages'
 import DevelopmentEnvironmentIndicator from './components/DevelopmentEnvironmentIndicator'
 import StoresPage from './features/stores/StoresPage'
 import DirectoryPage from './features/directory/DirectoryPage'
 import { IdentityProvider } from './features/identity/IdentityContext'
+import { bindPopupDismissal } from './lib/popupDismissal'
 import {
   RequireAdministrator,
   RequireDirectoryManager,
@@ -26,7 +30,6 @@ function NotFoundPage() {
       <div className="empty-state panel">
         <span className="empty-state-mark" aria-hidden="true">?</span>
         <h1>Page not found</h1>
-        <p>This workspace does not have a page at this address.</p>
         <Link className="button button-primary button-small" to="/">Return to overview</Link>
       </div>
     </div>
@@ -34,6 +37,8 @@ function NotFoundPage() {
 }
 
 export default function App() {
+  useEffect(() => bindPopupDismissal(document), [])
+
   return (
     <IdentityProvider>
       <BrowserRouter>
@@ -67,10 +72,10 @@ export default function App() {
               <Route path="surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="07 — Survey Work Order Detail" />} />
               <Route path="surveys" element={<StitchScreen screen="06-surveys-register" title="06 — Surveys Register" />} />
               <Route path="drawings" element={<DrawingsPreview />} />
-              <Route path="drawings/new" element={<StitchScreen screen="09-create-drawing" title="09 — Create Drawing Revision" />} />
-              <Route path="production" element={<ProductionPreview />} />
-              <Route path="production/new" element={<StitchScreen screen="10b-create-production-order" title="10b — Create Production Order" />} />
-              <Route path="production/:orderId" element={<ProductionPreview />} />
+              <Route path="drawings/new" element={<CreateDrawingRevisionPage />} />
+              <Route path="production" element={<ProductionRegisterPage />} />
+              <Route path="production/new" element={<CreateProductionOrderPage />} />
+              <Route path="production/:orderId" element={<ProductionOrderDetailPage />} />
               <Route element={<RequireAdministrator />}>
                 <Route path="organization" element={<StitchScreen screen="16-administration" title="16 — Administration" />} />
                 <Route path="organization/new" element={<StitchScreen screen="16b-invite-user" title="16b — Create User" />} />

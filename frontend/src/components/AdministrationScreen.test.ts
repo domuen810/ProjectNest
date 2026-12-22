@@ -64,13 +64,13 @@ describe('Administration screen', () => {
   it('paginates actual users at 25 per page and filters the full list', async () => {
     const { frameDocument } = setup()
     const page = within(frameDocument.body)
-    await waitFor(() => expect(page.getByText('Showing 1–25 of 26 users')).toBeTruthy())
+    await waitFor(() => expect(page.getByText('Showing 25 of 26')).toBeTruthy())
     expect(frameDocument.querySelectorAll('#users-tbody tr')).toHaveLength(25)
     fireEvent.click(page.getByRole('button', { name: 'Next' }))
     expect(page.getByText('User 26')).toBeTruthy()
-    expect(page.getByText('Showing 26–26 of 26 users')).toBeTruthy()
+    expect(page.getByText('Showing 1 of 26')).toBeTruthy()
     fireEvent.input(page.getByPlaceholderText(/search/i), { target: { value: 'User 26' } })
-    expect(page.getByText('Showing 1–1 of 1 users')).toBeTruthy()
+    expect(page.getByText('Showing 1 of 1')).toBeTruthy()
     expect(page.getByText('User 26')).toBeTruthy()
   })
 

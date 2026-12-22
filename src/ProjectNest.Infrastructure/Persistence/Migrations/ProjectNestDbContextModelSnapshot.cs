@@ -218,16 +218,16 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("DrawingRevisionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("ApprovedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("ApprovedByUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("DrawingRevisionId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("ProjectId");
+                    b.HasKey("ProjectId", "DrawingRevisionId");
 
                     b.HasIndex("ApprovedByUserId");
 
@@ -365,10 +365,10 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("UploadedAt")
+                    b.Property<DateTime?>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UploadedById")
+                    b.Property<Guid?>("UploadedById")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -522,6 +522,75 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionDrawingAdoption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AdoptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AdoptedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AdoptedRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PreviousRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdoptedByUserId");
+
+                    b.HasIndex("AdoptedRevisionId");
+
+                    b.HasIndex("PreviousRevisionId");
+
+                    b.HasIndex("ProductionOrderId");
+
+                    b.ToTable("ProductionDrawingAdoptions");
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionMilestone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("ProductionOrderId", "Type")
+                        .IsUnique()
+                        .HasFilter("\"Type\" <> 0");
+
+                    b.ToTable("ProductionMilestones");
+                });
+
             modelBuilder.Entity("ProjectNest.Domain.Production.ProductionOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -568,10 +637,10 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("InitialDrawingRevisionId");
 
-                    b.HasIndex("UpdatedByUserId");
-
-                    b.HasIndex("ProjectId", "OrderNumber")
+                    b.HasIndex("ProjectId")
                         .IsUnique();
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.ToTable("ProductionOrders", (string)null);
                 });
@@ -590,6 +659,9 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("NewStatus")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
 
                     b.Property<int>("PreviousStatus")
                         .HasColumnType("integer");
@@ -612,7 +684,22 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ActualStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("ExpectedCompletionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ResponsibleUserId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
@@ -623,12 +710,66 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ResponsibleUserId");
+
                     b.HasIndex("WorkshopId");
 
                     b.HasIndex("ProductionOrderId", "WorkshopId")
                         .IsUnique();
 
                     b.ToTable("ProductionStageProgress", (string)null);
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionWorkshopEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductionStageProgressId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("AssigneeId");
+
+                    b.HasIndex("ProductionStageProgressId");
+
+                    b.ToTable("ProductionWorkshopEvents");
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionWorkshopPhoto", b =>
+                {
+                    b.Property<Guid>("StoredFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductionStageProgressId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReworkRecordId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("StoredFileId");
+
+                    b.HasIndex("ProductionStageProgressId");
+
+                    b.HasIndex("ReworkRecordId");
+
+                    b.ToTable("ProductionWorkshopPhotos");
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Production.ReworkRecord", b =>
@@ -1116,7 +1257,7 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProjectId")
                         .IsUnique()
-                        .HasFilter("\"Status\" IN (0, 1, 4)");
+                        .HasFilter("\"Status\" <> 3");
 
                     b.HasIndex("UpdatedByUserId");
 
@@ -1380,8 +1521,8 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.HasOne("ProjectNest.Domain.Projects.Project", null)
-                        .WithOne()
-                        .HasForeignKey("ProjectNest.Domain.Drawings.DesignApproval", "ProjectId")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1444,8 +1585,7 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                     b.HasOne("ProjectNest.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("UploadedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ProjectNest.Domain.Identity.User", b =>
@@ -1463,6 +1603,48 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .WithMany("MilestonePermissions")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionDrawingAdoption", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AdoptedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Drawings.DrawingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("AdoptedRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Drawings.DrawingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Production.ProductionOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionMilestone", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Production.ProductionOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1522,9 +1704,54 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ProjectNest.Domain.Production.Workshop", null)
                         .WithMany()
                         .HasForeignKey("WorkshopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionWorkshopEvent", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProjectNest.Domain.Production.ProductionStageProgress", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionStageProgressId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectNest.Domain.Production.ProductionWorkshopPhoto", b =>
+                {
+                    b.HasOne("ProjectNest.Domain.Production.ProductionStageProgress", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionStageProgressId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProjectNest.Domain.Production.ReworkRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ReworkRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProjectNest.Domain.Files.StoredFile", null)
+                        .WithOne()
+                        .HasForeignKey("ProjectNest.Domain.Production.ProductionWorkshopPhoto", "StoredFileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

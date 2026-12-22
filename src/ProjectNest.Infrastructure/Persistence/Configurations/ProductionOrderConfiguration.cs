@@ -25,7 +25,7 @@ public sealed class ProductionOrderConfiguration : IEntityTypeConfiguration<Prod
         builder.Property(order => order.UpdatedByUserId).IsRequired();
         builder.Property(order => order.UpdatedAt).IsRequired();
 
-        builder.HasIndex(order => new { order.ProjectId, order.OrderNumber }).IsUnique();
+        builder.HasIndex(order => order.ProjectId).IsUnique();
 
         builder.HasOne<Project>()
             .WithMany()

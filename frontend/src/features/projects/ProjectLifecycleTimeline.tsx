@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import FileName from '../../components/FileName'
 import { formatDate, formatDateTime } from '../../lib/format'
-import { downloadSurveyFile, getErrorMessage } from '../../lib/api'
+import { downloadSurveyFile, getErrorMessage, surveyFileDownloadUrl } from '../../lib/api'
 import type {
   DrawingRevision,
   Project,
@@ -59,7 +60,8 @@ function FileMetadata({
   return (
     <li className="timeline-file">
       {category && <span className="timeline-file-category">{category}</span>}
-      <strong>{file.originalFileName}</strong>
+      <strong><FileName name={file.originalFileName} contentType={file.contentType}
+        previewUrl={downloadable ? surveyFileDownloadUrl(file.id) : undefined} /></strong>
       <span>{file.contentType} · {Math.ceil(file.fileSize / 1024)} KB</span>
       <time dateTime={file.uploadedAt}>Uploaded {formatDateTime(file.uploadedAt)}</time>
       {downloadable && (
@@ -87,14 +89,6 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
   if (workOrders.length === 0) {
     return <p className="timeline-empty">No survey work orders are recorded for this project.</p>
   }
-
-  const hasFiles = workOrders.some(
-    (workOrder) =>
-      workOrder.finalSurveyReportFile ||
-      workOrder.visits.some(
-        (visit) => visit.visitReportFile || visit.files.length > 0,
-      ),
-  )
 
   return (
     <div className="timeline-record-list">
@@ -180,7 +174,6 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
           )}
         </article>
       ))}
-      {hasFiles && <p className="inline-note">Survey source files and reports can be downloaded here.</p>}
     </div>
   )
 }
@@ -211,9 +204,6 @@ function DrawingDetails({ revisions }: { revisions: DrawingRevision[] }) {
           <DrawingRevisionRecord key={revision.id} revision={revision} />
         ))}
       </div>
-      <p className="inline-note">
-        Drawing file uploads and downloads are not available in the current API.
-      </p>
     </>
   )
 }
@@ -439,7 +429,6 @@ export default function ProjectLifecycleTimeline({
           <p className="eyebrow">Project progress</p>
           <h2 id="project-lifecycle-title">Project Lifecycle Timeline</h2>
         </div>
-        <p className="lifecycle-hint">Select a stage to view its records and details.</p>
       </div>
       <ol className="lifecycle-list">
         {stages.map((stage, index) => {

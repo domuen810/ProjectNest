@@ -15,6 +15,7 @@
   const createStoreButton = byId('create-new-store-open');
   const editId = new URLSearchParams(window.location?.search).get('edit');
   const editing = editId !== null;
+  const storeCategories = ['Permanent Counter', 'Independent Beauty Room'];
   const counterTypes = ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter'];
   let originalProject = null;
   let stores = [];
@@ -55,7 +56,7 @@
     store.disabled = !canChoose;
     createStoreButton.disabled = !canChoose || !brandCodes.has(brand.value) || !mallCodes.has(mall.value);
     if (selectedId) store.value = selectedId;
-    syncShopNumber();
+    syncStoreFields();
     byId('store-match-message').textContent = !canChoose
       ? 'Choose a Brand and Mall to see matching Stores.'
       : matched.length ? 'Showing Stores that match the selected Brand and Mall.'
@@ -63,10 +64,16 @@
     byId('new-store-success').classList.add('hidden');
   }
 
-  function syncShopNumber() {
+  function syncStoreFields() {
     const selected = stores.find((item) => item.id === store.value);
     byId('shop-number').value = originalProject && selected?.id === originalProject.storeId
       ? originalProject.shopNumber ?? '' : selected?.shopNumber ?? '';
+    if (!editing) {
+      const category = storeCategories[selected?.storeType] ?? '';
+      byId('project-category-display').value = category;
+      for (const option of form.elements.project_category) option.checked = option.value === category;
+      updateConditions();
+    }
   }
 
   function populateProject(project) {
@@ -86,7 +93,7 @@
     byId('project-number-display').textContent = project.projectNumber;
     byId('project-status-display').textContent = ['Active', 'Paused', 'Cancelled', 'Completed'][project.status] ?? '—';
     form.elements.project_nature.value = ['New', 'Renovation'][project.projectNature];
-    form.elements.project_category.value = ['Permanent Counter', 'Independent Beauty Room'][project.projectCategory];
+    form.elements.project_category.value = storeCategories[project.projectCategory];
     form.elements.has_existing_counter.value = project.hasExistingCounter ? 'Yes' : 'No';
     byId('counter-type').value = counterTypes[project.counterType] ?? '';
     byId('integrated-beauty-room').checked = Boolean(project.hasIntegratedBeautyRoom);
@@ -166,7 +173,6 @@
   }
 
   function projectPayload() {
-    const permanent = form.elements.project_category.value === 'Permanent Counter';
     const existing = form.elements.has_existing_counter.value === 'Yes';
     const counterType = counterTypes.indexOf(byId('counter-type').value);
     const openingDate = text('opening-date');
@@ -180,6 +186,8 @@
     if (store.value !== originalProject?.storeId && (!selectedStore.storeCode || !selectedStore.shopNumber || selectedStore.storeType == null)) {
       throw new Error('Complete the Store Code, Shop Number and Store Type before saving the Project.');
     }
+    const category = editing ? form.elements.project_category.value : storeCategories[selectedStore.storeType];
+    const permanent = category === 'Permanent Counter';
     if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== openingDate) {
       throw new Error('Enter a valid opening date in YYYY-MM-DD format.');
     }
@@ -231,7 +239,7 @@
       syncStores();
     });
   }
-  store.addEventListener('change', syncShopNumber);
+  store.addEventListener('change', syncStoreFields);
   openingDateInput.addEventListener('click', () => {
     if (typeof openingDateInput.showPicker === 'function') openingDateInput.showPicker();
   });
@@ -246,8 +254,10 @@
   openingDateInput.addEventListener('drop', (event) => event.preventDefault());
   form.addEventListener('input', () => { dirty = true; updateConditions(); updateAllocation(); });
   form.addEventListener('change', () => { dirty = true; updateConditions(); });
-  byId('cancel-project').addEventListener('click', () => {
-    if (!dirty || saved || window.confirm('Discard unsaved changes?')) window.top.location.assign('/projects');
+  byId('cancel-project').addEventListener('click', async () => {
+    if (!dirty || saved || await (window.projectNestPopup
+      ? window.projectNestPopup.confirm('Discard changes?', 'Any unsaved Project changes will be lost.', 'Discard Changes')
+      : window.confirm('Discard unsaved changes?'))) window.top.location.assign('/projects');
   });
   function previewStoreCode() {
     const shop = text('new-store-shop');
@@ -284,7 +294,8 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           brandId: brand.value, mallId: mall.value, shopNumber: text('new-store-shop'),
-          storeType: byId('new-store-type').value === 'Permanent Counter' ? 0 : 1
+          storeType: byId('new-store-type').value === 'Permanent Counter' ? 0 : 1,
+          status: Number(byId('new-store-status').value)
         })
       });
       stores.push(created);
@@ -392,10 +403,12 @@
 
   save.disabled = true;
   if (editing) {
+    byId('project-category-locked').hidden = true;
+    byId('project-category-edit').hidden = false;
+    byId('project-category-edit').disabled = false;
     document.title = 'Edit Project — ProjectNest';
     byId('project-form-heading').textContent = 'Edit Project';
     byId('project-form-breadcrumb').textContent = 'Edit Project';
-    byId('project-form-notice').textContent = 'Save changes to this Project.';
     byId('project-number-note').textContent = 'The Project Number stays the same.';
     byId('project-status-note').hidden = true;
     byId('project-status-display').textContent = '—';

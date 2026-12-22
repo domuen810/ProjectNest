@@ -194,12 +194,6 @@
 </div>
 </header>
 <!-- Subtle Top Banner -->
-<div class="bg-surface-container-low border-b border-outline-variant px-8 py-2 flex items-center gap-2 shrink-0">
-<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">info</span>
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-          Static design preview; sample content is not connected to the workspace API.
-        </p>
-</div>
 <!-- Scrollable Main Content Canvas -->
 <main class="flex-1 bg-surface">
 <div class="max-w-5xl mx-auto px-8 py-6 pb-28 flex flex-col gap-6">
@@ -232,10 +226,6 @@
 <span>Responsible Designer: <span class="text-on-surface" data-designer>Sophie Chen</span></span>
 </div>
 </div>
-<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant text-body-sm font-body-sm text-on-surface-variant">
-<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">lock</span>
-<span>Project fixed from current context; global entry selects Project first</span>
-</div>
 </div>
 <!-- Project Sub-navigation Tabs -->
 <div class="flex items-center gap-2 border-t border-outline-variant pt-4 -mb-1 overflow-x-auto">
@@ -249,15 +239,6 @@
 <!-- Page Title -->
 <div class="flex flex-col gap-1">
 <h3 class="text-headline-sm font-headline-sm text-on-surface">Create Drawing Revision</h3>
-<p class="text-body-md font-body-md text-on-surface-variant">Register a new drawing revision, define scope and change rationale, and attach required files.</p>
-</div>
-<!-- 1. Initial Design Prerequisite Notice -->
-<div class="bg-primary-fixed/40 border border-outline-variant rounded-xl px-4 py-3 flex items-start gap-3">
-<span class="material-symbols-outlined text-on-surface mt-0.5">warning</span>
-<div class="flex flex-col gap-0.5">
-<p class="text-label-lg font-label-lg text-on-surface">[Successful Measurement Report — unavailable / Pending Product Decision]</p>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Required prerequisite for Initial Design stage when defined.</p>
-</div>
 </div>
 <!-- Form -->
 <form class="flex flex-col gap-6" id="create-revision-form" onsubmit="return false;">
@@ -293,9 +274,6 @@
                     Revision Number <span class="text-error">*</span>
 </label>
 <input class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="revision-number" placeholder="Rev 2.2" type="text">
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-                    Unique per Project + Stage · Generation mode: [Manual vs generated — Pending Product Decision]
-                  </p>
 </div>
 <div class="flex flex-col gap-1.5">
 <label class="text-label-lg font-label-lg text-on-surface" for="change-reason">
@@ -337,16 +315,6 @@
 </div>
 <input class="w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-[#18181b] focus:outline-none focus:ring-2 focus:ring-primary/20" id="affected-pages" placeholder="Affected Pages / Areas" type="text">
 </div>
-</div>
-<!-- Current Revision Selection (Read-only info row) -->
-<div class="rounded-xl bg-surface-container-low border border-outline-variant px-4 py-3 flex flex-col gap-1">
-<div class="flex flex-wrap items-center justify-between gap-2">
-<span class="text-label-lg font-label-lg text-on-surface">Current Revision Selection</span>
-<span class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-lowest px-2.5 py-0.5 rounded-lg border border-outline-variant">selection rule pending</span>
-</div>
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-                  Creating a revision does not auto-replace the current revision or imply historical revisions can be edited.
-                </p>
 </div>
 </section>
 <!-- 3. Change Details Card -->
@@ -473,9 +441,6 @@
 <!-- 5. Sticky Bottom Form Footer -->
 <footer class="bg-surface-container-lowest border-t border-outline-variant px-8 py-4 shrink-0">
 <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4">
-<p class="text-body-sm font-body-sm text-on-surface-variant">
-            Save validates required fields and at-least-one file; Cancel returns to Drawings.
-          </p>
 <div class="flex items-center gap-3">
 <a data-section="Drawings" href="/drawings" target="_top" class="px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface text-label-lg font-label-lg transition-colors duration-150">
               Cancel

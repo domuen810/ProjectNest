@@ -10,8 +10,8 @@ public sealed class DesignApprovalConfiguration : IEntityTypeConfiguration<Desig
 {
     public void Configure(EntityTypeBuilder<DesignApproval> builder)
     {
-        builder.HasKey(item => item.ProjectId);
-        builder.HasOne<Project>().WithOne().HasForeignKey<DesignApproval>(item => item.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(item => new { item.ProjectId, item.DrawingRevisionId });
+        builder.HasOne<Project>().WithMany().HasForeignKey(item => item.ProjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(item => item.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DrawingRevision>().WithMany().HasForeignKey(item => item.DrawingRevisionId).OnDelete(DeleteBehavior.Restrict);
     }

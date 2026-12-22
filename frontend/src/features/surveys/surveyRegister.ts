@@ -18,6 +18,10 @@ function registerRows(workspace: SurveyWorkspace) {
     const number = surveyNumber(workOrder.surveyNumber)
     return {
       id: workOrder.id, projectId, projectNumber, number,
+      canEdit: projects.get(projectId)?.canManageSurveys === true &&
+        !['Completed', 'Cancelled', 'Paused'].includes(workOrder.status),
+      canCancel: workspace.canDeleteWorkOrders && workOrder.status === 'Planned' && !workOrder.finalSurveyReportFile &&
+        workOrder.visits.every(item => item.status === 'Planned' && !item.visitReportFile && item.files.length === 0),
       brand: brandNameSnapshot,
       mall: mallNameSnapshot,
       designer: projects.get(projectId)?.responsibleDesignerName || 'Unassigned',
@@ -89,14 +93,18 @@ export function bindSurveyRegister(
   let page = 1
   const pageSize = 5
   let workspace: SurveyWorkspace
-  const toggleActions = surveyActions(doc, id => {
-    const remaining = workspace.workOrders.filter(record => record.workOrder.id !== id)
-    const openProjects = new Set(remaining.filter(record =>
-      !['Completed', 'Cancelled'].includes(record.workOrder.status)).map(record => record.projectId))
-    workspace = { ...workspace, workOrders: remaining, projects: workspace.projects.map(project =>
-      ({ ...project, hasUnfinishedWorkOrder: openProjects.has(project.id) })) }
+  const toggleActions = surveyActions(doc, cancelled => {
+    const workOrders = workspace.workOrders.map(record =>
+      record.workOrder.id === cancelled.workOrder.id ? cancelled : record)
+    const projectOrders = workOrders.filter(record => record.projectId === cancelled.projectId)
+    const projects = workspace.projects.map(project => project.id === cancelled.projectId ? {
+      ...project,
+      hasUnfinishedWorkOrder: projectOrders.some(record =>
+        !['Completed', 'Cancelled'].includes(record.workOrder.status)),
+      hasNonCancelledWorkOrder: projectOrders.some(record => record.workOrder.status !== 'Cancelled'),
+    } : project)
+    workspace = { ...workspace, workOrders, projects }
     rows = registerRows(workspace)
-    count.textContent = String(rows.length)
     draw()
   })
 
@@ -143,12 +151,14 @@ export function bindSurveyRegister(
       selects.every(field => !field.value || row[field.name as keyof SurveyRow] === field.value)
       && (!plannedDate.value || row.plannedDate === plannedDate.value)
       && [row.number, row.projectNumber, row.brand, row.mall].some(value => value.toLocaleLowerCase().includes(query)))
+    count.textContent = String(matches.length)
+    count.hidden = false
     page = Math.min(page, Math.max(1, Math.ceil(matches.length / pageSize)))
     const offset = (page - 1) * pageSize
     const visible = matches.slice(offset, offset + pageSize)
     body.replaceChildren(...visible.map(row => renderRow(template, row, toggleActions)))
     summary.textContent = matches.length
-      ? `Showing ${offset + 1}–${offset + visible.length} of ${matches.length} Survey Work Orders`
+      ? `Showing ${visible.length} of ${matches.length}`
       : 'No Survey Work Orders match your current filters'
     const pages = Math.ceil(matches.length / pageSize)
     previous.disabled = page === 1
@@ -180,7 +190,6 @@ export function bindSurveyRegister(
           : 'Project Surveys'
       }
       rows = registerRows(workspace)
-      count.textContent = String(rows.length)
       const optionsByField: Record<string, Map<string, string>> = {}
       function choices(values: string[]) {
         return new Map(values.map(value => [value, value]))
@@ -194,7 +203,7 @@ export function bindSurveyRegister(
       optionsByField.mall = choices(workspace.projects.map(project => project.mallNameSnapshot))
       optionsByField.designer = choices(workspace.projects.map(project => project.responsibleDesignerName || 'Unassigned'))
       for (const select of selects) {
-        const key = select.name as keyof SurveyRow
+        const key = select.name as keyof Omit<SurveyRow, 'canEdit' | 'canCancel'>
         const options = optionsByField[key]
         for (const row of rows) options.set(row[key], key === 'projectId' ? row.projectNumber : row[key])
         if (key === 'projectId' && projectId && !options.has(projectId)) options.set(projectId, 'Selected project')
@@ -207,14 +216,15 @@ export function bindSurveyRegister(
         }
         if (key === 'projectId' && projectId) select.value = projectId
       }
-      create.disabled = !onCreate
+      create.hidden = !workspace.projects.some(project => project.canManageSurveys)
+      create.disabled = !onCreate || create.hidden
       create.onclick = () => onCreate?.(workspace, projectId || projectFilter.value)
       previous.onclick = () => { page--; draw() }
       next.onclick = () => { page++; draw() }
       search.oninput = filters.onchange = filterChanged
       draw()
     } catch {
-      count.textContent = '—'
+      count.hidden = true
       summary.textContent = 'Unable to load survey work orders.'
       const retry = normal.cloneNode(false) as HTMLButtonElement
       retry.textContent = 'Retry'

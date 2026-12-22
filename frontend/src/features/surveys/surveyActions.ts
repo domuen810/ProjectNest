@@ -1,11 +1,13 @@
-import { deleteSurveyWorkOrder, getErrorMessage } from '../../lib/api'
+import { getErrorMessage, transitionSurvey } from '../../lib/api'
+import { dismissWorkspaceMenus } from '../../lib/popupDismissal'
 import { surveyPreviewUrl } from './surveyTypes'
+import type { SurveyWorkspaceRecord } from '../../types'
 import type { SurveyRow } from './surveyRegister'
 
-export function surveyActions(doc: Document, onDelete: (id: string) => void) {
+export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspaceRecord) => void) {
   const menu = doc.getElementById('survey-actions')!
   const [view, edit] = menu.querySelectorAll('a')
-  const remove = menu.querySelector('button')!
+  const cancelOrder = menu.querySelector('button')!
   const dialog = doc.querySelector<HTMLDialogElement>('#survey-dialog')!
   const form = dialog.querySelector('form')!
   const title = doc.getElementById('survey-title')!
@@ -23,6 +25,7 @@ export function surveyActions(doc: Document, onDelete: (id: string) => void) {
     const target = event.target as Node
     if (active && !menu.contains(target) && !active.contains(target)) closeMenu()
   })
+  doc.addEventListener(dismissWorkspaceMenus, closeMenu)
   doc.addEventListener('keydown', event => {
     if (event.key === 'Escape' && active) {
       active.focus()
@@ -32,10 +35,10 @@ export function surveyActions(doc: Document, onDelete: (id: string) => void) {
   doc.addEventListener('scroll', closeMenu, true)
   doc.defaultView?.addEventListener('resize', closeMenu)
 
-  function confirmDelete(row: SurveyRow) {
+  function confirmCancellation(row: SurveyRow) {
     active?.focus()
     closeMenu()
-    title.textContent = `Delete · ${row.projectNumber} / ${row.number}`
+    title.textContent = `Cancel · ${row.projectNumber} / ${row.number}`
     error.hidden = true
     cancel.onclick = () => dialog.close()
     dialog.oncancel = event => { if (submit.disabled) event.preventDefault() }
@@ -45,8 +48,8 @@ export function surveyActions(doc: Document, onDelete: (id: string) => void) {
       submit.disabled = cancel.disabled = true
       error.hidden = true
       try {
-        await deleteSurveyWorkOrder(row.id)
-        onDelete(row.id)
+        const record = await transitionSurvey(`/surveys/work-orders/${row.id}/cancel`)
+        onCancelled(record)
         dialog.close()
       } catch (reason) {
         error.textContent = getErrorMessage(reason)
@@ -66,7 +69,9 @@ export function surveyActions(doc: Document, onDelete: (id: string) => void) {
     trigger.setAttribute('aria-expanded', 'true')
     view.href = surveyPreviewUrl(row.id)
     edit.href = surveyPreviewUrl(row.id, true)
-    remove.onclick = () => confirmDelete(row)
+    edit.hidden = !row.canEdit
+    cancelOrder.hidden = !row.canCancel
+    cancelOrder.onclick = () => confirmCancellation(row)
     menu.hidden = false
     const rect = trigger.getBoundingClientRect()
     const above = rect.bottom + menu.offsetHeight + 8 > doc.documentElement.clientHeight

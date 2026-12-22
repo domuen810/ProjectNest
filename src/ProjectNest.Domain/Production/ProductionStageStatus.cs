@@ -5,5 +5,6 @@ public enum ProductionStageStatus
     NotStarted,
     InProgress,
     Completed,
-    Blocked
+    Blocked,
+    NotApplicable
 }

@@ -4,6 +4,7 @@ import type {
   CreateStoreRequest,
   IdentityUser,
   DrawingRevisionRecord,
+  DesignApprovalRecord,
   ProductionOrderRecord,
   RegisterProject,
   JobPosition,
@@ -328,7 +329,8 @@ export async function fetchSurveyWorkspace(
     !isRecord(value) ||
     !isArrayOf(value.projects, isSurveyProjectOption) ||
     !isArrayOf(value.workOrders, isSurveyWorkspaceRecord) ||
-    typeof value.canOverrideResponsibleDesigner !== 'boolean'
+    typeof value.canOverrideResponsibleDesigner !== 'boolean' ||
+    typeof value.canDeleteWorkOrders !== 'boolean'
   ) {
     throw new Error('The surveys API returned an invalid response.')
   }
@@ -340,7 +342,15 @@ export async function fetchSurveyWorkspace(
       ? value.personnelNames.filter((name): name is string => typeof name === 'string')
       : [],
     canOverrideResponsibleDesigner: value.canOverrideResponsibleDesigner,
+    canDeleteWorkOrders: value.canDeleteWorkOrders,
   }
+}
+
+export async function fetchSurveyWorkOrder(
+  workOrderId: string,
+  signal?: AbortSignal,
+): Promise<SurveyWorkspaceRecord> {
+  return parseSurveyWorkspaceRecord(await getJson(`/surveys/work-orders/${workOrderId}`, signal))
 }
 
 function isSurveyProjectOption(value: unknown): value is SurveyWorkspace['projects'][number] {
@@ -363,7 +373,9 @@ function isSurveyProjectOption(value: unknown): value is SurveyWorkspace['projec
     isNullableString(value.mallContactEmail) &&
     typeof value.mallCity === 'string' &&
     typeof value.mallAddress === 'string' &&
-    typeof value.hasUnfinishedWorkOrder === 'boolean'
+    typeof value.hasUnfinishedWorkOrder === 'boolean' &&
+    typeof value.hasNonCancelledWorkOrder === 'boolean' &&
+    typeof value.canManageSurveys === 'boolean'
   )
 }
 
@@ -403,7 +415,11 @@ export async function deleteSurveyWorkOrder(workOrderId: string): Promise<void> 
 
 export async function updateSurveyWorkOrder(
   workOrderId: string,
-  request: { plannedSurveyDate: string | null; notes: string | null },
+  request: {
+    plannedSurveyDate: string | null
+    notes: string | null
+    firstVisit?: { visitId: string; plannedDate: string; personnel: SurveyPersonnel[] }
+  },
 ): Promise<SurveyWorkspaceRecord> {
   return surveyJsonRequest(`/surveys/work-orders/${workOrderId}`, 'PUT', request)
 }
@@ -476,13 +492,20 @@ export async function uploadSurveyFile(
   return parseSurveyWorkspaceRecord(await response.json())
 }
 
+export function surveyFileDownloadUrl(storedFileId: string) {
+  return `${API_BASE_URL}/surveys/files/${encodeURIComponent(storedFileId)}/download`
+}
+
+export function deleteSurveyFile(workOrderId: string, fileId: string, visitId?: string): Promise<SurveyWorkspaceRecord> {
+  const path = `/surveys/work-orders/${encodeURIComponent(workOrderId)}/files/${encodeURIComponent(fileId)}`
+  return surveyJsonRequest(visitId ? path + '?visitId=' + encodeURIComponent(visitId) : path, 'DELETE')
+}
+
 export async function downloadSurveyFile(
   storedFileId: string,
   originalFileName: string,
 ): Promise<void> {
-  const response = await fetch(
-    `${API_BASE_URL}/surveys/files/${storedFileId}/download`,
-  )
+  const response = await fetch(surveyFileDownloadUrl(storedFileId))
   if (!response.ok) {
     throw new Error((await getApiErrorMessages(response)).join(' '))
   }
@@ -497,9 +520,39 @@ export async function downloadSurveyFile(
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
 }
 
+export async function saveSurveySourceArchive(url: string, suggestedName: string, view: Window): Promise<void> {
+  const pickerWindow = view as Window & {
+    showSaveFilePicker?: (options: {
+      suggestedName: string
+      types: { description: string; accept: Record<string, string[]> }[]
+    }) => Promise<FileSystemFileHandle>
+  }
+  if (!pickerWindow.showSaveFilePicker) {
+    throw new Error('This browser cannot choose a save location here. Open this page in a browser that supports the save picker.')
+  }
+
+  let file: FileSystemFileHandle
+  try {
+    file = await pickerWindow.showSaveFilePicker({
+      suggestedName,
+      types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
+    })
+  } catch (error) {
+    if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return
+    throw error
+  }
+
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error((await getApiErrorMessages(response)).join(' '))
+  }
+  if (!response.body) throw new Error('The source file archive was empty.')
+  await response.body.pipeTo(await file.createWritable())
+}
+
 async function surveyJsonRequest(
   path: string,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'DELETE',
   body?: unknown,
 ): Promise<SurveyWorkspaceRecord> {
   const token = await fetchRequestAntiforgeryToken()
@@ -587,6 +640,16 @@ export async function fetchDrawingRevisions(projectId?: string, signal?: AbortSi
   return value
 }
 
+export async function fetchDesignApprovals(projectId: string, signal?: AbortSignal): Promise<DesignApprovalRecord[]> {
+  const value = await getJson(`/projects/${encodeURIComponent(projectId)}/design-approval`, signal)
+  if (!Array.isArray(value) || !value.every(item => isRecord(item) &&
+    typeof item.drawingRevisionId === 'string' && typeof item.revisionNumber === 'string' &&
+    typeof item.approvedBy === 'string' && typeof item.approvedAt === 'string')) {
+    throw new Error('The Design Approvals API returned an invalid response.')
+  }
+  return value as DesignApprovalRecord[]
+}
+
 export async function fetchDrawingRevision(id: string, signal?: AbortSignal): Promise<DrawingRevisionRecord> {
   const value = await getJson(`/drawings/${encodeURIComponent(id)}`, signal)
   if (!isDrawingRevisionRecord(value)) throw new Error('The Drawings API returned an invalid revision.')
@@ -638,7 +701,8 @@ export async function openDrawingFile(revisionId: string, fileId: string, fileNa
 function isProductionOrderRecord(value: unknown): value is ProductionOrderRecord {
   return isRecord(value) && typeof value.id === 'string' && typeof value.projectId === 'string' &&
     typeof value.projectNumber === 'string' && typeof value.orderNumber === 'string' &&
-    typeof value.status === 'string' && Array.isArray(value.workshops)
+    typeof value.status === 'string' && Array.isArray(value.workshops) &&
+    (value.drawingAdoptions === undefined || Array.isArray(value.drawingAdoptions))
 }
 
 export async function fetchProductionOrders(projectId?: string, signal?: AbortSignal): Promise<ProductionOrderRecord[]> {
@@ -652,6 +716,14 @@ export async function fetchProductionOrder(id: string, signal?: AbortSignal): Pr
   const value = await getJson(`/production/orders/${encodeURIComponent(id)}`, signal)
   if (!isProductionOrderRecord(value)) throw new Error('The Production API returned an invalid order.')
   return value
+}
+
+export async function fetchWorkshopAssignees(projectId: string, orderId: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]> {
+  const path = `/projects/${encodeURIComponent(projectId)}/production/${encodeURIComponent(orderId)}/assignees`
+  const value = await getJson(path, signal)
+  if (!Array.isArray(value) || !value.every(item => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string'))
+    throw new Error('The Production API returned invalid workshop assignees.')
+  return value as { id: string; name: string }[]
 }
 
 export async function createProject(request: CreateProjectRequest): Promise<Response> {
@@ -863,13 +935,28 @@ export async function fetchRegister(projectId?: string, signal?: AbortSignal): P
 }
 
 export async function postRecord(path: string, data: object): Promise<{ id: string }> {
+  const headers: Record<string, string> = { RequestVerificationToken: await fetchRequestAntiforgeryToken() }
+  const multipart = data instanceof FormData
+  if (!multipart) headers['Content-Type'] = 'application/json'
   const response = await fetch(API_BASE_URL + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', RequestVerificationToken: await fetchRequestAntiforgeryToken() },
-    body: JSON.stringify(data),
+    headers,
+    body: multipart ? data : JSON.stringify(data),
   })
   if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
   const record = await response.json()
   window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
   return record
+}
+
+export async function uploadWorkshopPhoto(path: string, file: File, updatedAt: string): Promise<void> {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('updatedAt', updatedAt)
+  const response = await fetch(API_BASE_URL + path, {
+    method: 'POST',
+    headers: { RequestVerificationToken: await fetchRequestAntiforgeryToken() },
+    body: form,
+  })
+  if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
 }

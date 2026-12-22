@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Api.Authorization;
+using ProjectNest.Api.BackgroundServices;
 using ProjectNest.Application.Contacts;
 using ProjectNest.Infrastructure.Contacts;
 using ProjectNest.Api.Development;
@@ -101,6 +102,7 @@ builder.Services.AddScoped<IStoreCreationRepository, EfStoreCreationRepository>(
 builder.Services.AddScoped<StoreCreationService>();
 builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
 builder.Services.AddScoped<ISurveyService, SurveyService>();
+builder.Services.AddHostedService<SurveyVisitScheduler>();
 builder.Services.AddSingleton<IStoredFileStorage>(_ =>
 {
     var storagePath = builder.Configuration["FileStorage:RootPath"];
@@ -149,6 +151,16 @@ if (args is ["identity:init-admin"])
     return;
 }
 
+if (args is ["development:survey-review"])
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Survey review data requires Development.");
+    using var scope = app.Services.CreateScope();
+    var seed = ActivatorUtilities.CreateInstance<DevelopmentWorkflowSeed>(scope.ServiceProvider);
+    Console.WriteLine(await seed.AddSurveyReviewOrderAsync());
+    return;
+}
+
 if (args is ["development:workflow", var documents])
 {
     if (!app.Environment.IsDevelopment())
@@ -156,6 +168,16 @@ if (args is ["development:workflow", var documents])
     using var scope = app.Services.CreateScope();
     var seed = ActivatorUtilities.CreateInstance<DevelopmentWorkflowSeed>(scope.ServiceProvider);
     Console.WriteLine(await seed.RunAsync(documents));
+    return;
+}
+
+if (args is ["development:workflow-users"])
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Workflow test users require Development.");
+    using var scope = app.Services.CreateScope();
+    var seed = ActivatorUtilities.CreateInstance<DevelopmentWorkflowUsers>(scope.ServiceProvider);
+    await seed.RunAsync(app.Configuration["DevelopmentSeed:WorkflowUserPassword"], CancellationToken.None);
     return;
 }
 

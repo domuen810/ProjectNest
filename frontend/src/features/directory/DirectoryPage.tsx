@@ -77,7 +77,6 @@ export default function DirectoryPage() {
       <PageHeading
         eyebrow="Work management / Reference records"
         title="Business directory"
-        description="All Brands and Malls, including those without a Store."
         actions={<Link className="button button-secondary" to="/stores">View Stores</Link>}
       />
 
@@ -85,14 +84,6 @@ export default function DirectoryPage() {
       {error && <div className="alert alert-error" role="alert">Directory could not be loaded: {error}</div>}
       {!isLoading && !error && (
         <>
-          <div className="directory-intro">
-            <div>
-              <p className="eyebrow">Relationship model</p>
-              <h2>One Brand and one Mall per Store</h2>
-              <p>Stores represent a Brand location in a Mall. A Store may have multiple Projects over time.</p>
-            </div>
-            <span className="directory-relationship" aria-hidden="true">Brand <b>↔</b> Mall <b>→</b> Store</span>
-          </div>
           <div className="split-panels">
             <DirectoryTable title="Brands" entries={brands} idLabel="Brand Code" />
             <DirectoryTable title="Malls" entries={malls} idLabel="Mall Code" />
@@ -101,7 +92,7 @@ export default function DirectoryPage() {
           {stores.length > 0 && (
             <section className="panel">
               <div className="panel-toolbar">
-                <div><p className="eyebrow">Live source records</p><h2>Store locations</h2></div>
+                <h2>Store locations</h2>
                 <span className="count-chip">{stores.length} Stores</span>
               </div>
               <div className="table-scroll">

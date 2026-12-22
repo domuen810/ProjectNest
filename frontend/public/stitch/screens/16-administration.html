@@ -190,9 +190,6 @@
 <section class="flex flex-wrap items-start justify-between gap-4">
 <div class="flex flex-col gap-1.5">
 <h2 class="text-headline-md font-headline-md text-on-surface">Users, Roles &amp; Permissions</h2>
-<p class="text-body-md font-body-md text-on-surface-variant max-w-3xl">
-            Manage workspace members, assign operational roles, and review permission boundaries across Projects, Surveys, Drawings, and Production.
-          </p>
 </div>
 <a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150 shrink-0" href="../invite-user/index.html">
 <span class="material-symbols-outlined text-[18px]">person_add</span>
@@ -270,9 +267,9 @@
 <section id="users-pagination" class="flex items-center justify-between px-4 py-3 bg-surface-container-lowest border-t border-outline-variant">
 <span id="users-page-summary" class="text-label-md font-label-md text-on-surface-variant">Loading users…</span>
 <div class="inline-flex items-center gap-2">
-<button id="users-previous" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button">Previous</button>
+<button id="users-previous" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button" aria-label="Previous"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span></button>
 <span id="users-page-number" class="px-2 text-label-md font-label-md text-on-surface-variant"></span>
-<button id="users-next" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button">Next</button>
+<button id="users-next" class="px-3 py-1.5 rounded-lg text-label-md font-label-md text-on-surface bg-surface-container-lowest border border-outline-variant hover:bg-surface-container transition-colors duration-150 disabled:opacity-50" type="button" aria-label="Next"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span></button>
 </div>
 </section>
 </main>
@@ -352,9 +349,7 @@
       );
       tbody.rows[i].cells[5].append(directory.actions(user.name, entries));
     });
-    summary.textContent = filtered.length
-      ? `Showing ${start + 1}–${Math.min(start + pageSize, filtered.length)} of ${filtered.length} users`
-      : 'Showing 0 users';
+    summary.textContent = `Showing ${visible.length} of ${filtered.length}`;
     pageNumber.textContent = `Page ${page} of ${pageCount}`;
     previous.disabled = page <= 1;
     next.disabled = page >= pageCount;

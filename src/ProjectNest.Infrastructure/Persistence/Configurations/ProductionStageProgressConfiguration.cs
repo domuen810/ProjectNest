@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ProjectNest.Domain.Identity;
 using ProjectNest.Domain.Production;
 
 namespace ProjectNest.Infrastructure.Persistence.Configurations;
@@ -14,6 +15,8 @@ public sealed class ProductionStageProgressConfiguration : IEntityTypeConfigurat
         builder.Property(progress => progress.ProductionOrderId).IsRequired();
         builder.Property(progress => progress.WorkshopId).IsRequired();
         builder.Property(progress => progress.Status).IsRequired();
+        builder.HasOne<User>().WithMany().HasForeignKey(progress => progress.ResponsibleUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(progress => new { progress.ProductionOrderId, progress.WorkshopId })
             .IsUnique();
