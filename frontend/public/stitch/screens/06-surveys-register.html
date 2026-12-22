@@ -129,7 +129,7 @@
 .data-table{width:max-content;min-width:100%;table-layout:auto}
 .data-table th,.data-table td{white-space:nowrap;vertical-align:middle}
 </style><link rel="stylesheet" href="/stitch/project-sections.css"/>
-</head>
+<style>#create-survey[hidden],#survey-actions [hidden]{display:none!important}</style></head>
 <body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
 <div class="flex min-h-screen w-full">
 <!-- Persistent Left SideNavBar -->
@@ -208,7 +208,10 @@
 <div id="project-sections" hidden></div>
 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
 <div class="flex flex-col gap-1">
-<h2 class="text-headline-md font-headline-md text-on-surface">Surveys (<span id="survey-count">…</span>)</h2>
+<div class="workspace-register-heading">
+<h2 class="workspace-register-title">Surveys</h2>
+<span class="workspace-record-count" id="survey-count" role="status" aria-label="Surveys count" hidden></span>
+</div>
 </div>
 <div class="flex flex-col items-start sm:items-end gap-1 shrink-0">
 <button type="button" disabled id="create-survey" aria-haspopup="dialog" class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-label-lg font-label-lg transition-colors duration-150">
@@ -342,18 +345,14 @@
 <div id="survey-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-surface-container-low border-t border-outline-variant">
 <span class="text-body-sm font-body-sm text-on-surface-variant">Loading…</span>
 <div class="flex items-center gap-1.5">
-<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">
-                Previous
-              </button>
+<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button" aria-label="Previous"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span></button>
 <button class="px-3 py-1.5 rounded-lg text-label-md font-label-md font-semibold text-[#09090b] bg-[#e4e4e7]/75 border border-[#d4d4d8]" type="button">
                 1
               </button>
 <button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">
                 2
               </button>
-<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">
-                Next
-              </button>
+<button class="px-3 py-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button" aria-label="Next"><span class="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span></button>
 </div>
 </div>
 </section>
@@ -363,17 +362,17 @@
 <div id="survey-editor"></div>
 <div id="survey-actions" hidden class="fixed z-50 w-40 rounded-xl border border-outline-variant bg-surface-container-lowest py-1 text-left shadow-sm">
 <a target="_top" class="block w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">View</a>
-<a target="_top" class="block w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
-<button type="button" class="w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Delete</button>
+<a data-workspace-action target="_top" class="block w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
+<button type="button" class="w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Cancel Work Order</button>
 </div>
 <dialog id="survey-dialog" aria-labelledby="survey-title" class="m-auto rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface w-full max-w-lg p-6 backdrop:bg-black/30">
 <form class="space-y-4 text-body-sm">
 <h2 id="survey-title" class="text-title-lg font-title-lg"></h2>
-<p>Delete this survey work order and all its visits? This cannot be undone.</p>
+<p>Cancel this survey work order and its unfinished visits? The records will remain in the survey history.</p>
 <p role="alert" class="text-error" hidden></p>
 <div class="flex justify-end gap-2">
-<button type="button" class="rounded-xl border border-outline-variant px-4 py-2">Cancel</button>
-<button type="submit" class="rounded-xl bg-primary text-on-primary px-4 py-2">Delete</button>
+<button type="button" class="rounded-xl border border-outline-variant px-4 py-2">Back</button>
+<button type="submit" class="rounded-xl bg-primary text-on-primary px-4 py-2">Cancel Work Order</button>
 </div>
 </form>
 </dialog>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { projectLinks } from '../../components/ProjectTabs'
+import RegisterTitle from '../../components/RegisterTitle'
 import { fetchRegister } from '../../lib/api'
 import type { RegisterProject } from '../../types'
 import { useIdentity } from '../identity/IdentityContext'
@@ -34,7 +35,9 @@ function Register({ records }: { records: RegisterProject[] }) {
   })).sort((a,b) => b.created.localeCompare(a.created))
   const editable = projects.filter(p => p.editable)
   const [params, setParams] = useSearchParams()
-  const [expanded, setExpanded] = useState(true)
+  const registerSearch = params.toString()
+  const returnState = { drawingRegister: registerSearch ? `/drawings?${registerSearch}` : '/drawings' }
+  const [expanded, setExpanded] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const navigate = useNavigate()
   const query = normalize(params.get('q')?.trim() ?? '')
@@ -59,7 +62,7 @@ function Register({ records }: { records: RegisterProject[] }) {
   }
   return <>
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-headline-md font-headline-md">Drawings ({filtered.length})</h2>
+      <RegisterTitle title="Drawings" count={filtered.length} as="h2" />
       <button disabled={!editable.length} className={primary + ' disabled:opacity-50'} onClick={() => {
         const modal = dialog.current!
         const form = modal.querySelector('form')!
@@ -67,7 +70,7 @@ function Register({ records }: { records: RegisterProject[] }) {
         form.querySelector<HTMLSelectElement>('select[name=project]')!.value = filtered.length === 1 && filtered[0].editable ? filtered[0].id : ''
         modal.showModal()
       }} aria-haspopup="dialog">
-        <span className="material-symbols-outlined" aria-hidden="true">add</span>Add Revision
+        <span className="material-symbols-outlined" aria-hidden="true">add</span>Create Project Drawing
       </button>
     </div>
     <section className={panel + ' p-5 space-y-4'} aria-label="Search and filters">
@@ -79,7 +82,7 @@ function Register({ records }: { records: RegisterProject[] }) {
             onChange={e => update('q', e.target.value)} />
         </div>
         <button className={secondary + ' flex items-center gap-2 aria-expanded:bg-zinc-100'} aria-expanded={expanded}
-          aria-controls="drawing-filters" onClick={() => setExpanded(!expanded)}>
+          aria-controls="drawing-filters" onClick={() => setExpanded(current => !current)}>
           <span aria-hidden="true" className="material-symbols-outlined">tune</span>Filters
         </button>
       </div>
@@ -113,10 +116,11 @@ function Register({ records }: { records: RegisterProject[] }) {
             const to = projectLinks(project.id).Drawings
             return <tr key={project.number} className="border-t border-outline-variant hover:bg-surface-container-low cursor-pointer"
               onClick={event => {
-                if (!(event.target as Element).closest('a') && event.currentTarget.ownerDocument.getSelection()?.isCollapsed !== false) navigate(to)
+                if (!(event.target as Element).closest('a') && event.currentTarget.ownerDocument.getSelection()?.isCollapsed !== false)
+                  navigate(to, { state: returnState })
               }}>
               <td className="pl-5 pr-2 py-4">
-                <Link to={to} className="text-body-md font-medium hover:underline">{project.number}</Link>
+                <Link to={to} state={returnState} className="text-body-md font-medium hover:underline">{project.number}</Link>
                 <div className="mt-1 text-label-md text-on-surface-variant">{project.brand} · {project.mall}</div>
               </td>
               <td className="px-2">{project.designer}</td>
@@ -132,27 +136,27 @@ function Register({ records }: { records: RegisterProject[] }) {
       </div>
       {!rows.length ? <p role="status" className="p-8 text-center border-t border-outline-variant">{projects.length ? 'No projects match your filters.' : 'No projects yet.'}</p> :
         <div className="border-t border-outline-variant px-5 py-3.5 flex flex-wrap gap-3 items-center justify-between">
-          <span role="status" className="text-body-sm text-on-surface-variant">Showing {offset + 1}–{offset + rows.length} of {filtered.length} projects</span>
+          <span role="status" className="text-body-sm text-on-surface-variant">Showing {rows.length} of {filtered.length}</span>
           <nav aria-label="Drawing pages" className="flex gap-1.5">
-            <button className={secondary} disabled={page === 1} onClick={() => update('page', String(page - 1))}>Previous</button>
+            <button className={secondary} type="button" aria-label="Previous" disabled={page === 1} onClick={() => update('page', String(page - 1))}>
+              <span className="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span>
+            </button>
             {Array.from({ length: pages }, (_, i) => <button key={i} className={page === i + 1
               ? 'rounded-lg bg-zinc-200 border border-zinc-300 px-3 text-label-md font-semibold' : secondary}
               aria-current={page === i + 1 ? 'page' : undefined} onClick={() => update('page', String(i + 1))}>{i + 1}</button>)}
-            <button className={secondary} disabled={page === pages} onClick={() => update('page', String(page + 1))}>Next</button>
+            <button className={secondary} type="button" aria-label="Next" disabled={page === pages} onClick={() => update('page', String(page + 1))}>
+              <span className="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span>
+            </button>
           </nav>
         </div>}
     </section>
-    <p className="flex gap-2 items-center text-body-sm text-on-surface-variant">
-      <span className="material-symbols-outlined" aria-hidden="true">info</span>
-      Each stage shows its current revision. A dash means no revision has been added.
-    </p>
     <dialog ref={dialog} className="!m-auto w-[440px] rounded-xl p-6 backdrop:bg-black/30" aria-labelledby="revision-heading">
       <form className="space-y-5" onSubmit={event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
-        navigate(revisionUrl(String(data.get('project')), String(data.get('stage'))))
+        navigate(revisionUrl(String(data.get('project')), String(data.get('stage'))), { state: returnState })
       }}>
-        <h2 id="revision-heading" className="text-title-lg">Add Revision</h2>
+        <h2 id="revision-heading" className="text-title-lg">Create Project Drawing</h2>
         <label className="block text-label-lg">Project
           <select name="project" required className={input + ' mt-2'}>
             <option value="">Select project</option>

@@ -126,6 +126,8 @@ export type SurveyProjectOption = {
   mallCity: string
   mallAddress: string
   hasUnfinishedWorkOrder: boolean
+  hasNonCancelledWorkOrder: boolean
+  canManageSurveys: boolean
 }
 
 export type SurveyWorkspaceRecord = {
@@ -141,6 +143,7 @@ export type SurveyWorkspace = {
   projects: SurveyProjectOption[]
   workOrders: SurveyWorkspaceRecord[]
   canOverrideResponsibleDesigner: boolean
+  canDeleteWorkOrders: boolean
 }
 
 export type DrawingRevisionFile = {
@@ -204,14 +207,40 @@ export type ProjectBrandOption = { id: string; name: string; code: string }
 export type ProjectMallOption = { id: string; name: string; code: string; city: string }
 
 export type DrawingFileRecord = { id: string; fileName: string; contentType: string; fileSize: number; role: string }
+export type DesignApprovalRecord = { approvedBy: string; approvedAt: string; drawingRevisionId: string; revisionNumber: string }
 export type DrawingRevisionRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   stage: string; revisionNumber: string; changeScope: string; changeReason: string
   changeSummary: string | null; feedbackOrChangeRequest: string | null; affectedPagesOrAreas: string | null
   isCurrent: boolean; createdByUserId: string; createdByName: string; createdAt: string; files: DrawingFileRecord[]
 }
-export type ReworkRecordView = { progressId: string; reason: string; note: string | null; recordedByUserId: string; recordedAt: string }
-export type WorkshopProgressRecord = { progressId: string; productionOrderId: string; workshopName: string; status: string; reworkHistory: ReworkRecordView[]; history: { previousStatus: string; newStatus: string; changedAt: string; changedBy: string }[] }
+export type ReworkRecordView = {
+  id: string; progressId: string; reason: string; note: string | null
+  recordedByUserId: string; recordedByName: string; recordedAt: string; photos?: WorkshopPhoto[]
+}
+export type WorkshopProgressRecord = {
+  progressId: string; productionOrderId: string; workshopName: string; status: string
+  responsibleUserId: string | null; responsibleUserName: string | null; notes: string | null; confirmedAt: string | null
+  actualStartedAt: string | null; expectedCompletionDate: string | null; photos: WorkshopPhoto[]
+  reworkHistory: ReworkRecordView[]
+  history: { id: string; previousStatus: string; newStatus: string; changedAt: string; changedBy: string; notes: string | null }[]
+  events: { id: string; type: string; actor: string; assignee: string | null; recordedAt: string }[]
+}
+export type WorkshopPhoto = {
+  id: string; fileName: string; contentType: string; fileSize: number
+}
+export type ProductionMilestone = {
+  id: string; type: 'Preassembly' | 'FirstQuality' | 'FinalQuality' | 'FinalApproval'
+  outcome: 'Passed' | 'Failed' | 'Completed' | 'Approved'; recordedByName: string; recordedAt: string; note: string | null
+}
+export type ProductionReadiness = {
+  preassemblyReady: boolean; preassemblyPassed: boolean; allWorkshopsAccounted: boolean
+  finalQualityCompleted: boolean; canApproveFinal: boolean
+}
+export type ProductionDrawingAdoption = {
+  id: string; previousRevisionId: string; previousRevisionNumber: string; adoptedRevisionId: string
+  adoptedRevisionNumber: string; adoptedByName: string; adoptedAt: string
+}
 export type ProductionOrderRecord = {
   id: string; projectId: string; projectNumber: string; brandName: string; mallName: string
   orderNumber: string; scope: string; status: string
@@ -219,6 +248,9 @@ export type ProductionOrderRecord = {
   initialDrawingRevisionNumber: string; initialDrawingStage: string
   currentDrawingRevisionNumber: string; currentDrawingStage: string
   createdAt: string; updatedAt: string; workshops: WorkshopProgressRecord[]
+  drawingAdoptions: ProductionDrawingAdoption[]
+  milestones?: ProductionMilestone[]
+  readiness?: ProductionReadiness | null
 }
 
 export type CreateProjectRequest = {
@@ -296,6 +328,10 @@ export type UpdateIdentityUserRequest = {
 export type RegisterProject = Pick<Project, 'id' | 'projectNumber' | 'brandNameSnapshot' | 'mallNameSnapshot' |
   'responsibleDesignerId' | 'status' | 'openingDate' | 'shopNumber' | 'createdAt'> & {
   responsibleDesignerName: string | null
-  approval: { approvedBy: string; approvedAt: string; drawingRevisionId: string; revisionNumber: string } | null
-  currentDrawings: { id: string; stage: string; revisionNumber: string }[]
+  approval: DesignApprovalRecord | null
+  hasEngineeringAssignment: boolean
+  hasFactoryAssignment: boolean
+  hasQualityControlAssignment: boolean
+  hasProductionOrder: boolean
+  currentDrawings: { id: string; stage: string; revisionNumber: string; hasProductionFiles: boolean }[]
 }

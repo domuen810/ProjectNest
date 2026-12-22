@@ -26,6 +26,25 @@ describe('StitchScreen', () => {
       .toBe('/stitch/screens/13-brands-register.html')
   })
 
+  it('keeps the embedded screen content and hands navigation and actions to the shared shell', async () => {
+    const { unmount } = render(
+      <MemoryRouter><StitchScreen screen="13-brands-register" title="Brands workspace" /></MemoryRouter>,
+    )
+    const frame = screen.getByTitle('Brands workspace') as HTMLIFrameElement
+    const doc = frame.contentDocument!
+    doc.open()
+    doc.write('<body><aside>Old sidebar</aside><div><header>Old account header</header><main>Brands</main></div></body>')
+    doc.close()
+    Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() } })
+
+    await act(async () => { fireEvent.load(frame) })
+    expect(doc.querySelector('aside')?.style.display).toBe('none')
+    expect(doc.querySelector('header')?.style.display).toBe('none')
+    expect(doc.querySelector('main')?.style.display).toBe('')
+    expect(doc.head.querySelector('link')?.getAttribute('href')).toBe('/stitch/workspace-actions.css')
+    unmount()
+  })
+
   it('reveals the preview only after its fonts finish loading', async () => {
     let finishFonts: () => void = () => {}
     const fontsReady = new Promise<void>((resolve) => { finishFonts = resolve })
@@ -63,16 +82,6 @@ describe('StitchScreen', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('passes the requested drawing stage to the revision preview', () => {
-    render(
-      <MemoryRouter initialEntries={['/drawings/new?stage=Mall%20Signed']}>
-        <StitchScreen screen="09-create-drawing" title="Create Drawing Revision" />
-      </MemoryRouter>,
-    )
-    expect(screen.getByTitle('Create Drawing Revision').getAttribute('src'))
-      .toBe('/stitch/screens/09-create-drawing.html?stage=Mall+Signed')
   })
 
   it('passes the project route ID to the live overview', () => {

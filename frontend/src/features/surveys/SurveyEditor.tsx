@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import FileName from '../../components/FileName'
 import {
   createSurveyVisit, createSurveyWorkOrder, getErrorMessage,
   updateSurveyVisit, updateSurveyWorkOrder, uploadSurveyFile,
 } from '../../lib/api'
+import { confirmWorkspaceAction } from '../../lib/popupDismissal'
 import type { SurveyPersonnel, SurveyVisit, SurveyWorkspace, SurveyWorkspaceRecord } from '../../types'
-import { surveyNumber, surveyPreviewUrl, visitTypeLabel, visitTypes } from './surveyTypes'
+import { surveyNumber, surveyPackCategories, surveyPreviewUrl, visitTypeLabel, visitTypes } from './surveyTypes'
 
 const field = 'mt-1 w-full rounded-xl border-outline-variant text-body-sm text-on-surface px-3 py-2 focus:border-on-surface focus:ring-0'
 const secondary = 'rounded-xl border border-outline-variant px-4 py-2 text-label-lg font-label-lg hover:bg-surface-container'
@@ -12,6 +14,7 @@ const primary = 'rounded-xl bg-primary text-on-primary px-4 py-2 text-label-lg f
 const group = 'space-y-4 border-t border-outline-variant pt-5'
 const grid = 'grid grid-cols-1 sm:grid-cols-2 gap-4'
 const emptyPerson = () => ({ name: '', phone: '' })
+type PackCategory = keyof typeof surveyPackCategories
 
 type Target =
   | { mode: 'create'; projectId: string }
@@ -48,8 +51,11 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
   const dialog = useRef<HTMLDialogElement>(null)
   const dirty = useRef(false)
   const order = target.mode === 'create' ? null : target.record.workOrder
-  const visit = target.mode === 'visit' ? target.visit : null
-  const [projectId, setProjectId] = useState(target.mode === 'create' ? target.projectId : target.record.projectId)
+  const visit = target.mode === 'visit' ? target.visit : target.mode === 'order' ? target.record.workOrder.visits[0] : null
+  const canEditFirstVisit = target.mode !== 'order' || visit?.status === 'Planned'
+  const [projectId, setProjectId] = useState(target.mode === 'create'
+    ? workspace.projects.find(project => project.id === target.projectId && project.canManageSurveys)?.id ?? ''
+    : target.record.projectId)
   const [query, setQuery] = useState('')
   const [notes, setNotes] = useState(order?.notes ?? '')
   const [type, setType] = useState(visit?.surveyType ?? '')
@@ -58,17 +64,18 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
   const [visitNotes, setVisitNotes] = useState(visit?.notes ?? '')
   const [people, setPeople] = useState(visit?.personnel ?? [emptyPerson()])
   const choices = useMemo(() => personnelOptions(workspace, order), [workspace, order])
-  const [files, setFiles] = useState<File[]>([])
+  const [fileCategory, setFileCategory] = useState<PackCategory>('SurveyRequirement')
+  const [files, setFiles] = useState<{ file: File; category: PackCategory }[]>([])
   const [saved, setSaved] = useState<SurveyWorkspaceRecord | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const project = workspace.projects.find(item => item.id === projectId)
   const projects = workspace.projects.filter(item =>
-    [item.projectNumber, item.brandNameSnapshot, item.mallNameSnapshot, item.shopNumber]
+    item.canManageSurveys && [item.projectNumber, item.brandNameSnapshot, item.mallNameSnapshot, item.shopNumber]
       .some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())))
-  const blocked = target.mode === 'create' && project?.hasUnfinishedWorkOrder
+  const blocked = target.mode === 'create' && project?.hasNonCancelledWorkOrder
   const existing = blocked && workspace.workOrders.find(item =>
-    item.projectId === projectId && !['Completed', 'Cancelled'].includes(item.workOrder.status))
+    item.projectId === projectId && item.workOrder.status !== 'Cancelled')
   const titles = { create: 'Create Survey Work Order', add: 'Create Visit', visit: 'Edit Visit', order: 'Edit Work Order' }
 
   useEffect(() => {
@@ -77,29 +84,39 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
     return () => element.close()
   }, [])
 
-  function close() {
-    if (busy) return
+  async function close() {
+    if (busy || !dialog.current) return
+    const doc = dialog.current.ownerDocument
     if (saved) {
-      if (window.confirm('Your changes were saved. Continue without the remaining files?')) onSaved(saved)
-    } else if (!dirty.current || window.confirm('Discard your unsaved changes?')) onClose()
+      if (await confirmWorkspaceAction(doc, 'Continue without the remaining files?',
+        'Your changes were saved. Any files still pending will be skipped.', 'Continue')) onSaved(saved)
+    } else if (!dirty.current || await confirmWorkspaceAction(doc, 'Discard changes?',
+      'Any unsaved Survey changes will be lost.', 'Discard Changes')) onClose()
   }
 
   function addFiles(items: FileList) {
     dirty.current = true
-    const selection = Array.from(items)
-    setFiles(current => [...current, ...selection].filter((file, index, all) =>
-      index === all.findIndex(other => file.name === other.name && file.size === other.size && file.lastModified === other.lastModified)))
+    const selection = Array.from(items, file => ({ file, category: fileCategory }))
+    setFiles(current => [...current, ...selection].filter(({ file, category }, index, all) =>
+      index === all.findIndex(other => category === other.category && file.name === other.file.name &&
+        file.size === other.file.size && file.lastModified === other.file.lastModified)))
   }
 
   async function saveRecord() {
+    const personnel = people.map(person => ({ name: person.name.trim(), phone: person.phone.trim() }))
+    const firstVisitChanged = target.mode === 'order' && visit && canEditFirstVisit &&
+      (planned !== visit.plannedDate || personnel.length !== visit.personnel.length ||
+        personnel.some((person, index) =>
+          person.name !== visit.personnel[index]?.name || person.phone !== visit.personnel[index]?.phone))
+    if ((target.mode !== 'order' || firstVisitChanged) &&
+      (!type || !planned || personnel.some(person => !person.name || !person.phone))) {
+      throw new Error('Select a visit type and date and provide a name and phone number for each person.')
+    }
     if (target.mode === 'order') {
       return updateSurveyWorkOrder(target.record.workOrder.id, {
         plannedSurveyDate: target.record.workOrder.plannedSurveyDate, notes: notes.trim() || null,
+        ...(firstVisitChanged ? { firstVisit: { visitId: visit.id, plannedDate: planned, personnel } } : {}),
       })
-    }
-    const personnel = people.map(person => ({ name: person.name.trim(), phone: person.phone.trim() }))
-    if (!type || !planned || personnel.some(person => !person.name || !person.phone)) {
-      throw new Error('Select a visit type and date and provide a name and phone number for each person.')
     }
     if (target.mode === 'create') {
       if (!project || blocked) throw new Error('Select a project without an unfinished work order.')
@@ -122,14 +139,14 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
     setBusy(true)
     let result = saved
     try {
-      if (files.some(file => !file.size || !/\.[^.]+$/.test(file.name))) {
+      if (files.some(({ file }) => !file.size || !/\.[^.]+$/.test(file.name))) {
         throw new Error('Remove empty files or files without an extension before saving.')
       }
       result ??= await saveRecord()
       const id = visit?.id ?? result.workOrder.visits.at(-1)?.id
-      for (const file of files) {
+      for (const { file, category } of files) {
         if (!id) throw new Error('The saved visit could not be located.')
-        result = await uploadSurveyFile(`/surveys/work-orders/${result.workOrder.id}/visits/${id}/files/SurveyRequirement`, file)
+        result = await uploadSurveyFile(`/surveys/work-orders/${result.workOrder.id}/visits/${id}/files/${category}`, file)
         setFiles(remaining => remaining.slice(1))
       }
       onSaved(result)
@@ -142,7 +159,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="editor-title" onCancel={event => { event.preventDefault(); close() }}
+    <dialog ref={dialog} aria-labelledby="editor-title" onCancel={event => { event.preventDefault(); void close() }}
       className="m-auto w-[min(760px,94vw)] max-w-none rounded-2xl bg-surface-container-lowest text-on-surface shadow-xl backdrop:bg-black/35">
       <form onSubmit={submit} onChange={() => { dirty.current = true }} className="flex flex-col max-h-[90vh] text-body-sm">
         <div className="flex items-center justify-between border-b border-outline-variant px-6 py-4">
@@ -151,9 +168,9 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
         </div>
         <div className="overflow-y-auto px-6 py-5 space-y-5">
           <fieldset disabled={busy || !!saved} className="space-y-5">
-            {target.mode === 'create' ? <section className="space-y-3">
+            {(target.mode === 'create' || target.mode === 'order') ? <section className="space-y-3">
               <h3 className="text-title-md font-title-md">Project Information</h3>
-              <div className={grid}>
+              {target.mode === 'create' ? <div className={grid}>
                 <label>Search projects<input type="search" className={field} placeholder="Project No., Brand, Mall or Store"
                   value={query} onChange={event => { setQuery(event.target.value); setProjectId('') }} /></label>
                 <label>Project *<select required className={field} value={projectId} onChange={event => setProjectId(event.target.value)}>
@@ -162,7 +179,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
                     {item.projectNumber} · {item.brandNameSnapshot} · {item.mallNameSnapshot}
                   </option>)}
                 </select></label>
-              </div>
+              </div> : <p>{target.record.projectNumber} · {surveyNumber(target.record.workOrder.surveyNumber)}</p>}
               {project && <dl className="grid grid-cols-2 gap-3 rounded-xl bg-surface-container-low p-4">
                 {Object.entries({
                   Brand: project.brandNameSnapshot, Mall: project.mallNameSnapshot,
@@ -173,7 +190,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
                   'Mall Contact': [project.mallContactName, project.mallContactPhone].filter(Boolean).join(' · '),
                 }).map(([key, value]) => <div key={key}><dt className="text-on-surface-variant text-label-sm">{key}</dt><dd>{value || '—'}</dd></div>)}
               </dl>}
-              {blocked && <p role="alert" className="text-error">This project already has an unfinished survey work order.{' '}
+              {blocked && <p role="alert" className="text-error">This project already has a survey work order. A replacement can only be created after cancellation.{' '}
                 {existing && <a className="underline" target="_top" href={surveyPreviewUrl(existing.workOrder.id)}>Open work order</a>}</p>}
             </section> : <p>{target.record.projectNumber} · {surveyNumber(target.record.workOrder.surveyNumber)}</p>}
             {(target.mode === 'create' || target.mode === 'order') && <section className={group}>
@@ -183,7 +200,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
               </div>
               <label className="block">Survey Requirements<textarea rows={2} className={field} value={notes} onChange={event => setNotes(event.target.value)} /></label>
             </section>}
-            {target.mode !== 'order' && <section className={group}>
+            {(target.mode !== 'order' || visit) && <section className={group}>
               <h3 className="text-title-md font-title-md">Visit {visit && order ? order.visits.findIndex(item => item.id === visit.id) + 1 : (order?.visits.length ?? 0) + 1}</h3>
               <div className={grid}>
                 {visit ? <div>Visit Type<p className="mt-3">{visitTypeLabel(type)}</p></div> :
@@ -191,10 +208,11 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
                     <option value="">Select visit type</option>
                     {Object.entries(visitTypes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                   </select></label>}
-                <label>Planned Date *<input type="date" required className={field} value={planned}
-                  readOnly={!!visit && visit.status !== 'Planned'} onChange={event => setPlanned(event.target.value)} /></label>
+                {canEditFirstVisit ? <label>Planned Date *<input type="date" required className={field} value={planned}
+                  readOnly={!!visit && visit.status !== 'Planned'} onChange={event => setPlanned(event.target.value)} /></label> :
+                  <div>Planned Date<p className="mt-3">{planned}</p></div>}
               </div>
-              <div className="space-y-2">
+              {canEditFirstVisit ? <div className="space-y-2">
                 <label className="block">Survey Personnel *
                   <select value="" className={field} onChange={event => {
                     const person = choices[Number(event.target.value)]
@@ -215,24 +233,42 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
                     onClick={() => setPeople(people.length === 1 ? [emptyPerson()] : people.filter((_, i) => i !== index))}>×</button>
                 </div>)}
                 <button type="button" className="font-label-lg hover:underline" onClick={() => setPeople([...people, emptyPerson()])}>+ Add Personnel</button>
-              </div>
-              {visit && <div className="space-y-3">
+              </div> : <div>Survey Personnel<ul className="mt-1">
+                {people.map((person, index) => <li key={index}>{person.name} · {person.phone}</li>)}
+              </ul></div>}
+              {target.mode === 'visit' && visit && <div className="space-y-3">
                 <label className="block">Actual Visit Date<input type="date" className={field} value={actual} required={!!visit.actualVisitDate} onChange={event => setActual(event.target.value)} /></label>
                 <label className="block">Notes<textarea rows={2} className={field} value={visitNotes} onChange={event => setVisitNotes(event.target.value)} /></label>
               </div>}
             </section>}
           </fieldset>
-          {target.mode !== 'order' && <div className="space-y-2">
-            <p>Survey Requirement Files</p>
-            <label className="block rounded-xl border border-dashed border-outline-variant p-4 text-center cursor-pointer hover:bg-surface-container-low focus-within:ring-1"
+          {(target.mode !== 'order' || visit) && <div className="space-y-2">
+            <p className="font-semibold">Survey Pack</p>
+            {target.mode === 'order' && visit?.files.filter(file => Object.hasOwn(surveyPackCategories, file.category) || file.category === 'SurveyForm')
+              .map(({ file }) => <p key={file.id}><FileName name={file.originalFileName} /></p>)}
+            {canEditFirstVisit && <>
+              <label className="block">Survey Pack File Category
+                <select className={field} value={fileCategory} disabled={busy} onChange={event => setFileCategory(event.target.value as PackCategory)}>
+                  {Object.entries(surveyPackCategories).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+                </select>
+              </label>
+              <label className="block rounded-xl border border-dashed border-outline-variant p-4 text-center cursor-pointer focus-within:ring-1"
               onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (!busy) addFiles(event.dataTransfer.files) }}>
-              <input type="file" multiple disabled={busy} className="sr-only" onChange={event => {
+              <input type="file" multiple disabled={busy} aria-label="Upload files or drag and drop" className="sr-only" onChange={event => {
                 if (event.target.files) addFiles(event.target.files)
                 event.target.value = ''
-              }} />Upload files or drag and drop
-            </label>
-            {files.map((file, index) => <div key={index} className="flex items-center justify-between gap-3 break-all">
-              {file.name}<button type="button" disabled={busy} onClick={() => setFiles(files.filter(item => item !== file))}>Remove</button>
+              }} />
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="material-symbols-outlined">upload</span>
+                Upload files or drag and drop
+              </span>
+              </label>
+            </>}
+            {files.map(({ file, category }, index) => <div key={index} className="flex flex-wrap items-center gap-3">
+              <FileName name={file.name} />
+              <span className="text-on-surface-variant">{surveyPackCategories[category]}</span>
+              <button type="button" className="ml-auto" disabled={busy}
+                onClick={() => setFiles(files.filter((_, fileIndex) => index !== fileIndex))}>Remove</button>
             </div>)}
           </div>}
         </div>
