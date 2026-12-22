@@ -1,5 +1,5 @@
 (() => {
-  const { actions, dialog, element, request } = directory;
+  const { actions, dialog, element, fileName, request } = directory;
   const kind = document.body.dataset.directory;
   const label = kind === 'brand' ? 'Brand' : 'Mall';
   const endpoint = '/api/' + kind + 's';
@@ -8,6 +8,7 @@
   const search = get(kind + '-search');
   const status = get(kind + '-status-filter');
   const count = get('directory-count');
+  const headingCount = get('directory-heading-count');
   const [previous, next] = document.querySelectorAll('main nav button');
   const columns = [['name', label + ' Name'], ['code', label + ' Code']];
   if (kind === 'mall') columns.push(['city', 'City'], ['address', 'Address']);
@@ -41,8 +42,8 @@
       if (kind === 'mall') files.append(element('div', row.siteAccess || 'No site access instructions.', card));
       for (const file of resources.files) {
         const link = element('a', null, card + ' hover:underline');
-        link.append(element('span', 'description', 'material-symbols-outlined'),
-          element('span', file.originalFileName + ' · ' + Math.ceil(file.fileSize / 1024) + ' KB'));
+        link.append(fileName(file.originalFileName),
+          element('span', Math.ceil(file.fileSize / 1024) + ' KB', 'shrink-0'));
         link.href = url + '/files/' + file.id;
         link.download = file.originalFileName;
         files.append(link);
@@ -120,6 +121,8 @@
     const matches = records.filter(row =>
       (status.value === 'all' || status.value === statusText(row)) &&
       columns.some(([key]) => row[key].toLocaleLowerCase().includes(query)));
+    headingCount.textContent = matches.length;
+    headingCount.hidden = false;
     const total = Math.ceil(matches.length / 25);
     page = Math.max(1, Math.min(target, total));
     const start = (page - 1) * 25;
@@ -136,7 +139,7 @@
     previous.parentElement.hidden = total <= 1;
     get('directory-page').textContent = page + ' / ' + total;
     count.textContent = matches.length
-      ? `Showing ${start + 1}–${start + body.rows.length} of ${matches.length} ${label}s`
+      ? `Showing ${visible.length} of ${matches.length}`
       : 'No matching ' + label.toLowerCase() + 's.';
   }
   async function refresh() {
@@ -148,6 +151,7 @@
       records = [];
       requestId++;
       get('directory-details').hidden = true;
+      headingCount.hidden = true;
       count.textContent = 'Unable to load ' + label.toLowerCase() + 's. ' + error.message;
     }
   }

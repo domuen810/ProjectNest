@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import StatusBadge from '../../components/StatusBadge'
+import RegisterTitle from '../../components/RegisterTitle'
 import { fetchProjects, fetchStores, getErrorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import type { Project, Store } from '../../types'
@@ -176,10 +177,7 @@ export default function ProjectsPage() {
       {storeError && <p className="page-footnote" role="status">Store details are unavailable: {storeError}</p>}
 
       <div className="stitch-projects-heading">
-        <div>
-          <h1>Projects ({isLoading ? '—' : projectError ? 'Unavailable' : visibleProjects.length})</h1>
-          <p>Operational register of store counters, beauty rooms, and renovation deliverables.</p>
-        </div>
+        <RegisterTitle title="Projects" count={isLoading || projectError ? undefined : visibleProjects.length} />
         <Link className="stitch-create-project" to="/projects/new">+ Create Project</Link>
       </div>
 
@@ -330,13 +328,17 @@ export default function ProjectsPage() {
             </div>
             <div className="stitch-projects-footer">
               <div>
-                <p>Showing {(visiblePage - 1) * pageSize + 1}–{Math.min(visiblePage * pageSize, filteredRows.length)} of {filteredRows.length} projects</p>
+                <p>Showing {visibleRows.length} of {filteredRows.length}</p>
                 <small>Records are loaded from the current workspace API.</small>
               </div>
               <nav aria-label="Pagination">
-                <button disabled={visiblePage === 1} onClick={() => setCurrentPage((page) => page - 1)} type="button">Previous</button>
+                <button aria-label="Previous" disabled={visiblePage === 1} onClick={() => setCurrentPage((page) => page - 1)} type="button">
+                  <span className="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_left</span>
+                </button>
                 <button className="active" aria-current="page" type="button">{visiblePage}</button>
-                <button disabled={visiblePage >= pageCount} onClick={() => setCurrentPage((page) => page + 1)} type="button">Next</button>
+                <button aria-label="Next" disabled={visiblePage >= pageCount} onClick={() => setCurrentPage((page) => page + 1)} type="button">
+                  <span className="material-symbols-outlined pagination-arrow" aria-hidden="true">chevron_right</span>
+                </button>
               </nav>
             </div>
           </>

@@ -3,6 +3,7 @@
   const pageSize = 5;
   const body = get('contacts-body');
   const count = get('contacts-count');
+  const headingCount = get('contacts-heading-count');
   const search = get('contacts-search');
   const [role, association, status] = document.querySelectorAll('main select');
   const pages = get('contacts-pages');
@@ -61,6 +62,8 @@
       (!association.value || association.value === c.association) &&
       (!status.value || status.value === (c.isActive ? 'Active' : 'Inactive')) &&
       (!query || [c.name, c.phone, c.email, c.association].some(value => value?.toLocaleLowerCase().includes(query))));
+    headingCount.textContent = matches.length;
+    headingCount.hidden = false;
     const total = Math.ceil(matches.length / pageSize);
     page = Math.max(1, Math.min(target, total));
     const start = (page - 1) * pageSize;
@@ -68,9 +71,7 @@
     body.replaceChildren();
 
     visible.forEach(addRow);
-    count.textContent = visible.length
-      ? `Showing ${start + 1}–${start + visible.length} of ${matches.length} Saved Contacts`
-      : 'Showing 0 of 0 Saved Contacts';
+    count.textContent = `Showing ${visible.length} of ${matches.length}`;
     previous.disabled = page === 1;
     next.disabled = page >= total;
     pages.querySelectorAll('[data-page]').forEach(button => button.remove());
@@ -94,13 +95,13 @@
       canManage = user.permissions.includes('directory.manage');
       get('add-contact').hidden = !canManage;
       filters();
-      get('contacts-heading').textContent = `Saved Contacts (${contacts.length})`;
       previous.addEventListener('click', () => render(page - 1));
       next.addEventListener('click', () => render(page + 1));
       search.addEventListener('input', () => render(1));
       for (const select of [role, association, status]) select.addEventListener('change', () => render(1));
       render(1);
     } catch (error) {
+      headingCount.hidden = true;
       count.textContent = 'Unable to load Saved Contacts. ' + error.message;
       const retry = directory.element('button', 'Retry', 'ml-3 underline');
       retry.onclick = () => { retry.remove(); void load(); };

@@ -20,6 +20,15 @@ const directory = (() => {
     return node;
   }
 
+  function fileName(name) {
+    const label = element('span', null, 'workspace-file-name');
+    label.dataset.fileName = name;
+    const icon = element('span', null, 'material-symbols-outlined workspace-file-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    label.append(icon, element('span', name));
+    return label;
+  }
+
   const menu = element('div', null, 'directory-menu');
   menu.setAttribute('role', 'menu');
   menu.hidden = true;
@@ -34,6 +43,7 @@ const directory = (() => {
   document.addEventListener('click', event => {
     if (!menu.contains(event.target)) closeMenu();
   });
+  document.addEventListener('projectnest:dismiss-workspace-menus', () => closeMenu());
   document.addEventListener('focusin', event => {
     if (!menu.contains(event.target) && event.target !== trigger) closeMenu();
   });
@@ -122,7 +132,7 @@ const directory = (() => {
     cancel.onclick = () => modal.close();
     footer.append(cancel);
     if (save) {
-      const submit = element('button', submitLabel);
+      const submit = element('button', submitLabel, 'bg-primary text-on-primary transition-colors duration-150');
       submit.type = 'submit';
       footer.append(submit);
       modal.oncancel = event => { if (submit.disabled) event.preventDefault(); };
@@ -151,5 +161,5 @@ const directory = (() => {
     const token = await request('/api/directory/antiforgery');
     return request(url, method, data, { RequestVerificationToken: token.requestToken });
   }
-  return { request, actions, dialog, element, contactWrite };
+  return { request, actions, dialog, element, fileName, contactWrite };
 })();

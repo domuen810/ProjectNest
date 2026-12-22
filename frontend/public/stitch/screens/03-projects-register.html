@@ -202,18 +202,13 @@
 </header>
 <!-- Scrollable Main Canvas -->
 <main class="flex-1 px-8 py-6 space-y-6">
-<!-- Subtle Illustrative Placeholder Banner -->
-<div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant">
-<span class="material-symbols-outlined text-on-surface" data-icon="info">info</span>
-<p class="text-body-sm font-body-sm">
-          Project records and pagination use live workspace data.
-        </p>
-</div>
 <!-- Page Header -->
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div>
-<h2 id="projects-heading" class="text-headline-md font-headline-md text-on-surface">Projects (—)</h2>
-<p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Operational register of store counters, beauty rooms, and renovation deliverables.</p>
+<div class="workspace-register-heading">
+<h2 id="projects-heading" class="workspace-register-title">Projects</h2>
+<span class="workspace-record-count" id="projects-heading-count" role="status" aria-label="Projects count" hidden></span>
+</div>
 </div>
 <a class="hover:bg-[#dc2626] hover:text-white inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container text-on-primary-container text-label-lg font-label-lg transition-colors duration-150" href="/projects/new" target="_top">
 <span>+ Create Project</span>
@@ -337,10 +332,7 @@
 <!-- Pagination Bar -->
 <p id="projects-status" class="px-4 py-3 text-body-sm text-on-surface-variant" role="status">Loading projects…</p>
 <div id="projects-footer" class="px-4 py-3.5 bg-surface-container-lowest border-t border-outline-variant flex flex-wrap items-center justify-between gap-4" style="display:none" hidden>
-<div class="space-y-0.5">
 <p id="projects-count" class="text-body-sm font-body-sm text-on-surface-variant"></p>
-<p class="text-label-sm font-label-sm text-on-surface-variant">Records are loaded from the workspace API.</p>
-</div>
 <nav aria-label="Pagination" class="flex items-center gap-1.5">
 </nav>
 </div>
@@ -348,7 +340,7 @@
 </main>
 </div>
 <div id="project-actions" hidden class="fixed z-50 w-40 rounded-xl border border-outline-variant bg-surface-container-lowest py-1 text-left shadow-sm">
-<a id="project-edit" target="_top" class="block px-3.5 py-2 text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
+<a data-workspace-action id="project-edit" target="_top" class="block px-3.5 py-2 text-body-sm text-on-surface hover:bg-surface-container">Edit</a>
 <button id="project-delete" type="button" class="w-full px-3.5 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container">Delete</button>
 </div>
 <script src="../projects-register.js"></script>

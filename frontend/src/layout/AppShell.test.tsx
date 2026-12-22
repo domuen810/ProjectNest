@@ -21,12 +21,15 @@ vi.mock('../lib/api', () => ({
 
 vi.mock('../features/identity/IdentityContext', () => ({
   useIdentity: () => ({
-    user: { id: 'user-1', name: 'Test user', permissions: mocks.permissions },
+    user: { id: 'user-1', name: 'Test user', permissions: mocks.permissions, systemRoleCodes: ['ADMIN'] },
     signOut: vi.fn(),
   }),
 }))
 
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
+    matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }))
   mocks.fetchProjects.mockResolvedValue([{}, {}])
   mocks.fetchStores.mockResolvedValue([{}])
   mocks.fetchSurveyWorkspace.mockResolvedValue({ workOrders: [{}, {}, {}] })
@@ -37,20 +40,40 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  window.localStorage.removeItem('projectnest:sidebar-collapsed')
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
   mocks.permissions = []
 })
 
 describe('AppShell navigation', () => {
-  it('uses the signed-in profile and shared header controls on the Brands & Malls page', () => {
+  it('places the signed-in account in the sidebar and gives the desktop page a single heading area', () => {
     const { container } = render(<MemoryRouter initialEntries={['/directory']}><AppShell /></MemoryRouter>)
 
-    expect(screen.getByText('Test user')).toBeTruthy()
+    expect(within(screen.getByRole('complementary')).getByLabelText('Account menu for Test user')).toBeTruthy()
     expect(screen.queryByText('Admin User')).toBeNull()
-    expect(screen.getByText('Project Workspace')).toBeTruthy()
-    expect(container.querySelector('.breadcrumb strong')?.textContent).toBe('Brands & Malls')
+    expect(container.querySelector('.projectnest-wordmark')?.textContent).toBe('ProjectNest')
+    expect(screen.queryByText('Project Workspace')).toBeNull()
+    expect(screen.getByRole('main', { name: 'Brands & Malls' })).toBeTruthy()
+    expect(container.querySelector('.topbar')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
+  })
+
+  it('places Administration directly above the account footer for an admin', async () => {
+    mocks.permissions = ['identity.users.manage']
+    render(<MemoryRouter initialEntries={['/organization']}><AppShell /></MemoryRouter>)
+
+    const sidebar = within(screen.getByRole('complementary'))
+    const nav = sidebar.getByRole('navigation', { name: 'Main navigation' })
+    const administration = within(nav).getByRole('link', { name: /Administration/ })
+    const account = sidebar.getByLabelText('Account menu for Test user')
+    expect(within(nav).getAllByRole('link').at(-1)).toBe(administration)
+    expect(account.closest('.sidebar-account-footer')?.previousElementSibling).toBe(nav)
+    expect(administration.getAttribute('aria-current')).toBe('page')
+    expect(sidebar.queryByText('ADMIN')).toBeNull()
+    expect(sidebar.queryByText('Test user')).toBeNull()
+    await waitFor(() => expect(administration.textContent).toContain('4 records'))
   })
 
   it.each([
@@ -58,6 +81,11 @@ describe('AppShell navigation', () => {
     '/projects',
     '/projects/project-1',
     '/projects/new',
+    '/stores',
+    '/brands',
+    '/brands/new',
+    '/malls',
+    '/contacts',
     '/surveys/work-orders/work-order-1',
     '/drawings',
     '/drawings/new',
@@ -65,11 +93,54 @@ describe('AppShell navigation', () => {
     '/production/new',
     '/production/order-1',
     '/organization',
-  ])('skips the live application shell for static preview route %s', (path) => {
+  ])('shows the same main navigation on %s', async (path) => {
     render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>)
 
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
-    expect(mocks.fetchProjects).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('navigation', { name: 'Main navigation' })).toHaveLength(1)
+    await waitFor(() => expect(screen.getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
+  })
+
+  it('keeps the current reference data section selected on its creation page', async () => {
+    render(<MemoryRouter initialEntries={['/brands/new']}><AppShell /></MemoryRouter>)
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
+    const directory = within(navigation).getByRole('group', { name: 'Reference data' })
+    expect(within(directory).getByRole('link', { name: 'Brands' }).getAttribute('aria-current')).toBe('page')
+    expect(within(directory).getByRole('link', { name: 'Malls' }).getAttribute('href')).toBe('/malls')
+    expect(within(directory).getByRole('link', { name: 'Saved Contacts' }).getAttribute('href')).toBe('/contacts')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
+  })
+
+  it('toggles from blank space, preserves navigation links and remembers the compact state', async () => {
+    const views = (path: string) => render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>)
+    const first = views('/brands')
+
+    const sidebar = screen.getByRole('complementary')
+    expect(sidebar.getAttribute('aria-label')).toContain('expanded')
+    expect(within(sidebar).queryByRole('button', { name: 'Collapse sidebar' })).toBeNull()
+    fireEvent.click(within(sidebar).getByRole('navigation', { name: 'Main navigation' }))
+    expect(first.container.querySelector('.app-shell')?.classList.contains('sidebar-collapsed')).toBe(true)
+    expect(sidebar.getAttribute('aria-label')).toContain('collapsed')
+    const mark = sidebar.querySelector('.projectnest-mark')!
+    expect(mark).toBeTruthy()
+    fireEvent.click(mark)
+    expect(sidebar.getAttribute('aria-label')).toContain('collapsed')
+    expect(sidebar.querySelector('.projectnest-wordmark')?.textContent).toBe('ProjectNest')
+    expect(sidebar.querySelector('.projectnest-accent-j')?.textContent).toBe('j')
+    const brands = within(sidebar).getByRole('link', { name: 'Brands' })
+    expect(brands.querySelector('svg')).toBeTruthy()
+    expect(brands.getAttribute('title')).toBe('Brands')
+    fireEvent.click(brands)
+    expect(sidebar.getAttribute('aria-label')).toContain('collapsed')
+    await waitFor(() => expect(within(sidebar).getByText('2 records')).toBeTruthy())
+    first.unmount()
+
+    const next = views('/production')
+    const restoredSidebar = screen.getByRole('complementary')
+    expect(restoredSidebar.getAttribute('aria-label')).toContain('collapsed')
+    fireEvent.keyDown(restoredSidebar, { key: ' ' })
+    expect(next.container.querySelector('.app-shell')?.classList.contains('sidebar-collapsed')).toBe(false)
+    expect(restoredSidebar.getAttribute('aria-label')).toContain('expanded')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
   })
 
   it('shows icon navigation without group headings and keeps restricted links hidden', () => {
@@ -86,9 +157,14 @@ describe('AppShell navigation', () => {
 
   it('retains the permission-controlled link and closes the mobile menu on navigation', () => {
     mocks.permissions = ['identity.users.manage']
+    vi.mocked(window.matchMedia).mockReturnValue({
+      matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList)
     render(<MemoryRouter initialEntries={['/future']}><AppShell /></MemoryRouter>)
 
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+    fireEvent.click(screen.getByRole('complementary'))
+    expect(window.localStorage.getItem('projectnest:sidebar-collapsed')).toBeNull()
     expect(screen.getByRole('button', { name: 'Close navigation' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: /Administration/ }))
     expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull()

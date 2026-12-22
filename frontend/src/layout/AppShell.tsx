@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import ProjectNestBrand from '../components/ProjectNestBrand'
 import { useIdentity } from '../features/identity/IdentityContext'
 import {
   fetchIdentityUsers,
@@ -34,47 +35,65 @@ const pageNames: Record<string, string> = {
   '/projects/new': 'Create Project',
   '/stores': 'Reference Data / Stores',
   '/directory': 'Brands & Malls',
-  '/contacts': 'Contacts',
+  '/brands': 'Reference Data / Brands',
+  '/brands/new': 'Create Brand',
+  '/malls': 'Reference Data / Malls',
+  '/malls/new': 'Create Mall',
+  '/contacts': 'Reference Data / Saved Contacts',
+  '/contacts/new': 'Add Saved Contact',
   '/surveys': 'Global Surveys Register',
-  '/drawings': 'Project Drawings',
-  '/production': 'Global Production Register',
+  '/drawings': 'Drawings Register',
+  '/production': 'Production Register',
+  '/production/new': 'Create Production Order',
   '/organization': 'Users & access',
   '/organization/new': 'Create User',
   '/future': 'Later phases',
 }
 
+const referenceLinks = [
+  { to: '/stores', label: 'Stores', icon: <><path d="M4 10v10h16V10M3 10l2-5h14l2 5M3 10h18M9 20v-6h6v6" /></> },
+  { to: '/brands', label: 'Brands', icon: <><path d="M4 4h8l8 8-8 8-8-8z" /><circle cx="8.5" cy="8.5" r="1" /></> },
+  { to: '/malls', label: 'Malls', icon: <><path d="M3 21h18M5 21V8h8v13M13 21V4h6v17M8 11h2m-2 4h2m6-7h1m-1 4h1m-1 4h1" /></> },
+  { to: '/contacts', label: 'Saved Contacts', icon: <><rect x="5" y="3" width="15" height="18" rx="2" /><circle cx="12" cy="9" r="2" /><path d="M8 17v-1a4 4 0 0 1 8 0v1M3 8h4m-4 7h4" /></> },
+]
+
+const sidebarPreference = 'projectnest:sidebar-collapsed'
+const desktopSidebarQuery = '(min-width: 721px)'
+
 export default function AppShell() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(desktopSidebarQuery).matches)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try { return window.localStorage.getItem(sidebarPreference) === 'true' }
+    catch { return false }
+  })
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const { user, signOut } = useIdentity()
   const location = useLocation()
   const [counts, setCounts] = useState<NavigationCounts>({})
   const canManageUsers = Boolean(user?.permissions.includes('identity.users.manage'))
-  const stitchPage = [
-    '/',
-    '/projects',
-    '/projects/new',
-    '/project',
-    '/stores',
-    '/brands',
-    '/brands/new',
-    '/malls',
-    '/malls/new',
-    '/contacts',
-    '/contacts/new',
-    '/surveys',
-    '/drawings',
-    '/drawings/new',
-    '/production',
-    '/organization',
-    '/organization/new',
-  ].includes(location.pathname)
-    || /^\/projects\/[^/]+$/.test(location.pathname)
-    || /^\/surveys\/work-orders\/[^/]+$/.test(location.pathname)
-    || /^\/production\/[^/]+$/.test(location.pathname)
+  const referencePage = location.pathname === '/directory' || referenceLinks.some(({ to }) =>
+    location.pathname === to || location.pathname.startsWith(to + '/'))
+  const sidebarLabel = isDesktop
+    ? `Workspace sidebar, ${isSidebarCollapsed ? 'collapsed. Press Enter or Space to expand' : 'expanded. Press Enter or Space to collapse'}.`
+    : 'Workspace sidebar'
+
+  function toggleSidebar() {
+    const next = !isSidebarCollapsed
+    setIsSidebarCollapsed(next)
+    try { window.localStorage.setItem(sidebarPreference, String(next)) }
+    catch { /* The workspace still supports collapsing when browser storage is disabled. */ }
+  }
 
   useEffect(() => {
-    if (stitchPage) return
+    const query = window.matchMedia(desktopSidebarQuery)
+    const update = () => setIsDesktop(query.matches)
+    query.addEventListener('change', update)
+    update()
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
     let active = true
     let controller: AbortController | undefined
 
@@ -114,22 +133,23 @@ export default function AppShell() {
       window.removeEventListener(RECORD_COUNTS_CHANGED_EVENT, refresh)
       window.removeEventListener('focus', refresh)
     }
-  }, [canManageUsers, location.pathname, stitchPage, user?.id])
+  }, [canManageUsers, user?.id])
+  const projectContext = new URLSearchParams(location.search).has('projectId')
+  const contextualTitle = projectContext && (location.pathname === '/drawings' || location.pathname === '/production')
+    ? location.pathname === '/drawings' ? 'Project Drawings' : 'Project Production'
+    : undefined
   const pageName =
-    location.pathname.startsWith('/projects/') && location.pathname !== '/projects/new'
+    contextualTitle ?? pageNames[location.pathname] ?? (
+      location.pathname.startsWith('/projects/') || location.pathname === '/project'
       ? 'Project record'
       : location.pathname.startsWith('/surveys/work-orders/')
         ? 'Survey Work Order Detail'
-        : location.pathname === '/drawings/new'
-          ? 'Create Drawing Revision'
-          : location.pathname.startsWith('/production/')
-            ? 'Production Order'
-            : pageNames[location.pathname] ?? 'ProjectNest'
-  if (stitchPage) {
-    return <Outlet />
-  }
+        : location.pathname.startsWith('/production/')
+          ? 'Production Order'
+          : 'ProjectNest'
+    )
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {isMenuOpen && (
         <button
           className="sidebar-scrim"
@@ -138,14 +158,23 @@ export default function AppShell() {
           onClick={() => setIsMenuOpen(false)}
         />
       )}
-      <aside className={`sidebar stitch-sidebar ${isMenuOpen ? 'sidebar-open' : ''}`}>
+      <aside
+        id="workspace-sidebar"
+        className={`sidebar stitch-sidebar ${isMenuOpen ? 'sidebar-open' : ''}`}
+        aria-label={sidebarLabel}
+        tabIndex={isDesktop ? 0 : undefined}
+        onClick={(event) => {
+          if (isDesktop && event.target instanceof Element &&
+            !event.target.closest('a, button, .projectnest-brand, .workspace-account')) toggleSidebar()
+        }}
+        onKeyDown={(event) => {
+          if (!isDesktop || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+          event.preventDefault()
+          if (!event.repeat) toggleSidebar()
+        }}
+      >
         <div className="sidebar-brand">
-          <span className="brand-symbol" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-              <path d="M4 20h16M6 20V9l6-5 6 5v11M9 20v-6h6v6M9 10h6" />
-            </svg>
-          </span>
-          <span><strong>ProjectNest</strong><small>Project Workspace</small></span>
+          <ProjectNestBrand />
           <button className="sidebar-close" type="button" onClick={() => setIsMenuOpen(false)} aria-label="Close menu">×</button>
         </div>
 
@@ -157,12 +186,13 @@ export default function AppShell() {
             return (
               <section className="nav-section" key={group.label || 'primary'}>
                 {group.label && <p className="nav-section-heading">{group.label}</p>}
-                {items.map((item) => (
+                {items.map((item) => <Fragment key={item.to}>
                   <NavLink
                     aria-label={item.to === '/surveys' ? 'Site surveys' : undefined}
-                    className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+                    aria-current={item.to === '/stores' ? false : 'page'}
+                    title={isSidebarCollapsed ? item.label : undefined}
+                    className={({ isActive }) => `nav-link ${isActive || (item.to === '/stores' && referencePage) ? 'nav-link-active' : ''}`}
                     end={item.to === '/'}
-                    key={item.to}
                     onClick={() => setIsMenuOpen(false)}
                     to={item.to}
                   >
@@ -186,55 +216,67 @@ export default function AppShell() {
                     )}
                     {item.status === 'Future' && <span className="visually-hidden"> Future</span>}
                   </NavLink>
-                ))}
+                  {item.to === '/stores' && referencePage && (
+                    <div className="sidebar-reference-links" role="group" aria-label="Reference data">
+                      {referenceLinks.map(link => (
+                        <NavLink key={link.to} to={link.to} onClick={() => setIsMenuOpen(false)}
+                          title={isSidebarCollapsed ? link.label : undefined}
+                          className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+                        >
+                          <svg className="nav-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                            {link.icon}
+                          </svg>
+                          <span className="nav-link-text">{link.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </Fragment>)}
               </section>
             )
           })}
           {canManageUsers && (
-            <NavLink
-              className={({ isActive }) => `nav-link stitch-admin-link ${isActive ? 'nav-link-active' : ''}`}
-              onClick={() => setIsMenuOpen(false)}
-              to="/organization"
-            >
-              <svg className="nav-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="8" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2M4 3h16v18H4z" /></svg>
-              <span className="nav-link-text">Administration</span>
-              <span className="visually-hidden">{counts['/organization']?.count == null ? ' count loading' : ` ${counts['/organization'].count} records`}</span>
-            </NavLink>
+            <div className="sidebar-administration">
+              <NavLink
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+                onClick={() => setIsMenuOpen(false)}
+                to="/organization"
+                title={isSidebarCollapsed ? 'Administration' : undefined}
+              >
+                <svg className="nav-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="8" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2M4 3h16v18H4z" /></svg>
+                <span className="nav-link-text">Administration</span>
+                <span className="visually-hidden">{counts['/organization']?.count == null ? ' count loading' : ` ${counts['/organization'].count} records`}</span>
+              </NavLink>
+            </div>
           )}
         </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <span className="sidebar-user-avatar" aria-hidden="true">{(user?.name ?? 'PN').slice(0, 2).toUpperCase()}</span>
-            <span><strong>{user?.name ?? 'Workspace member'}</strong><small>{user?.systemRoleCodes?.join(' · ') || 'Workspace member'}</small></span>
-          </div>
-        </div>
-      </aside>
-
-      <div className="workspace">
-        <header className="topbar">
-          <button className="menu-toggle" type="button" onClick={() => setIsMenuOpen(true)} aria-label="Open navigation">
-            <span /><span /><span />
-          </button>
-          <div className="breadcrumb"><strong>{pageName}</strong></div>
-          <div className="topbar-meta">
-            <button
-              className="stitch-avatar-button"
-              aria-label={`Signed in as ${user?.name}. Sign out`}
-              onClick={() => {
+        <div className="sidebar-account-footer">
+          <details className="workspace-account" data-dismiss-on-outside>
+            <summary className="stitch-avatar-button" aria-label={`Account menu for ${user?.name ?? 'workspace member'}`}>
+              {(user?.name ?? 'PN').slice(0, 2).toUpperCase()}
+            </summary>
+            <div className="workspace-account-menu">
+              <button className="button button-secondary" type="button" onClick={() => {
                 setLogoutError(null)
                 void signOut().catch((error: unknown) => setLogoutError(
                   error instanceof Error ? error.message : 'Unable to sign out.',
                 ))
-              }}
-              type="button"
-            >
-              {(user?.name ?? 'PN').slice(0, 2).toUpperCase()}
+              }}>Log out</button>
+            </div>
+          </details>
+        </div>
+      </aside>
+
+      <div className="workspace">
+        {!isDesktop && <header className="topbar workspace-mobile-header">
+            <button className="menu-toggle" type="button" onClick={() => setIsMenuOpen(true)} aria-label="Open navigation"
+              aria-expanded={isMenuOpen} aria-controls="workspace-sidebar">
+              <span /><span /><span />
             </button>
-          </div>
-        </header>
+            <ProjectNestBrand />
+        </header>}
         {logoutError && <p className="inline-error" role="alert">{logoutError}</p>}
-        <main className="main-content"><Outlet /></main>
+        <main className="main-content" aria-label={pageName}><Outlet /></main>
       </div>
     </div>
   )

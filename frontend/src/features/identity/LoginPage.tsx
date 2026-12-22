@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import ProjectNestBrand from '../../components/ProjectNestBrand'
 import { useIdentity } from './IdentityContext'
 
 type LoginLocationState = {
@@ -43,15 +44,13 @@ export default function LoginPage() {
   return (
     <main className="identity-login">
       <div className="identity-login-content">
-        <div className="identity-login-brand" aria-label="ProjectNest">
-          <span className="identity-login-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-          <strong>ProjectNest</strong>
+        <div className="identity-login-brand">
+          <ProjectNestBrand />
         </div>
         <section className="form-card identity-login-card">
           <div className="panel-heading">
             <div>
               <h1>Sign in</h1>
-              <p>Enter your credentials to access your workspace.</p>
             </div>
           </div>
           <form className="identity-form" onSubmit={handleSubmit}>
@@ -95,13 +94,6 @@ export default function LoginPage() {
             </div>
           </form>
         </section>
-        <aside className="validation-annotation" aria-label="Validation state annotation">
-          <span className="annotation-dot" aria-hidden="true" />
-          <p className="annotation-text">
-            <span className="annotation-label">Validation state annotation:</span>
-            {' '}Generic inline error message renders beneath the affected field or above the submit action when credentials are invalid or required fields are empty.
-          </p>
-        </aside>
       </div>
     </main>
   )

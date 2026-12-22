@@ -66,21 +66,25 @@
     }).length ?? '—');
     renderBrands(projects, brands);
 
-    // Match the project timeline: design ends at the ProductionOrder drawing stage.
+    // Production drawings complete the design stage. Order status also covers projects already in production.
     const started = new Set(drawings?.map(d => d.projectId));
-    const finished = new Set(drawings?.filter(d => d.stage === 'ProductionOrder').map(d => d.projectId));
-    metric('design', active && drawings
+    const finished = new Set([
+      ...(drawings ?? []).filter(d => d.stage === 'ProductionOrder').map(d => d.projectId),
+      ...(orders ?? []).filter(o => o.status === 'InProduction' || o.status === 'Completed').map(o => o.projectId)
+    ]);
+    const drawingProgressAvailable = drawings !== null && orders !== null;
+    metric('design', active && drawingProgressAvailable
       ? active.filter(p => started.has(p.id) && !finished.has(p.id)).length : '—');
     const inFactory = new Set(orders?.filter(o => o.status === 'InProduction').map(o => o.projectId));
     metric('production', projects && orders ? projects.filter(p => inFactory.has(p.id)).length : '—');
 
     workload('surveys', surveys, s => s.workOrder.status === 'InProgress', s => s.workOrder.status === 'Completed');
     workload('orders', orders, o => o.status === 'InProduction', o => o.status === 'Completed');
-    // Revision stage and IsCurrent do not indicate review or approval.
-    workload('drawings', drawings, d => d.status === 'InReview', d => d.status === 'Approved');
-    get('overview-update').textContent = failed.length
-      ? 'Unable to load ' + failed.join(', ')
-      : 'Updated ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    metric('drawings-progress', drawingProgressAvailable ? [...started].filter(id => !finished.has(id)).length : '—');
+    metric('drawings-completed', drawingProgressAvailable ? finished.size : '—');
+    const notice = get('overview-update');
+    notice.textContent = failed.length ? 'Unable to load ' + failed.join(', ') : '';
+    notice.hidden = failed.length === 0;
   }
 
   render().catch(() => { get('overview-update').textContent = 'Unable to load overview.'; });

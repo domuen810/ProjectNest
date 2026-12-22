@@ -49,6 +49,15 @@ describe('Directory registers', () => {
     }
     const submit = () => fireEvent.submit(page.querySelector('dialog form')!)
     await waitFor(() => expect(trigger()).toBeTruthy())
+    const heading = page.querySelector('main h2')!
+    const count = page.getElementById('directory-heading-count')!
+    const search = page.querySelector('main input')!
+    expect(heading.textContent).toBe(path === 'brands' ? 'Brands' : 'Malls')
+    expect(count.textContent).toBe('1')
+    fireEvent.input(search, { target: { value: 'No matching record' } })
+    expect(count.textContent).toBe('0')
+    fireEvent.input(search, { target: { value: '' } })
+    expect(count.textContent).toBe('1')
     expect([...page.querySelector('main table')!.querySelectorAll('th')].map(item => item.textContent)).toEqual(columns)
     action('View Details')
     await waitFor(() => expect(page.querySelector('#detail-title')?.textContent).toContain('Example'))

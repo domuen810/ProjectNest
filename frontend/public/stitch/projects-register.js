@@ -11,6 +11,7 @@
   const status = document.getElementById('projects-status');
   const footer = document.getElementById('projects-footer');
   const count = document.getElementById('projects-count');
+  const headingCount = document.getElementById('projects-heading-count');
   const pagination = footer.querySelector('nav');
   const filters = document.getElementById('project-filters');
   filters.hidden = true;
@@ -100,6 +101,7 @@
   }
 
   document.addEventListener('click', dismissOutside);
+  document.addEventListener('projectnest:dismiss-workspace-menus', () => closeActions());
   document.addEventListener('focusin', dismissOutside);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeActions(true);
@@ -115,16 +117,23 @@
 
   async function deleteProject(project) {
     if (pendingDeletes.has(project.id)) return;
-    if (!window.confirm(`Delete Project ${project.projectNumber}? This cannot be undone.`)) return;
     pendingDeletes.add(project.id);
     try {
+      const title = `Delete Project ${project.projectNumber}?`;
+      const message = 'This cannot be undone.';
+      const confirmed = window.projectNestPopup
+        ? await window.projectNestPopup.confirm(title, message, 'Delete Project')
+        : window.confirm(title + ' ' + message);
+      if (!confirmed) return;
       const response = await fetch(`/api/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' });
       if (response.status !== 204) throw new Error(await responseError(response));
       projects = projects.filter((candidate) => candidate.id !== project.id);
       updateProjectOptions();
       render();
     } catch (exception) {
-      window.alert(exception instanceof Error ? exception.message : 'Unable to delete this Project.');
+      const message = exception instanceof Error ? exception.message : 'Unable to delete this Project.';
+      if (window.projectNestPopup) void window.projectNestPopup.message('Project could not be deleted', message);
+      else window.alert(message);
     } finally {
       pendingDeletes.delete(project.id);
     }
@@ -170,10 +179,19 @@
     body.appendChild(row);
   }
 
-  function addButton(label, page, disabled, current) {
+  function addButton(label, page, disabled, current, arrow) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = label;
+    if (arrow) {
+      button.setAttribute('aria-label', label);
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined pagination-arrow';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = arrow;
+      button.append(icon);
+    } else {
+      button.textContent = label;
+    }
     button.disabled = disabled;
     button.className = current
       ? 'px-3 py-1.5 rounded-lg text-label-md font-semibold bg-[#e4e4e7]/75 border border-[#d4d4d8]'
@@ -226,21 +244,21 @@
         (controls.designer.value === 'All' || controls.designer.value === designer) &&
         inRange(project.openingDate, openingStart, openingEnd);
     });
-    document.getElementById('projects-heading').textContent = `Projects (${matches.length})`;
+    headingCount.textContent = matches.length;
+    headingCount.hidden = false;
     const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
     currentPage = Math.min(currentPage, pageCount);
     const start = (currentPage - 1) * pageSize;
     closeActions();
     body.replaceChildren();
-    matches.slice(start, start + pageSize).forEach(renderRow);
+    const visible = matches.slice(start, start + pageSize);
+    visible.forEach(renderRow);
     body.hidden = false;
     status.textContent = matches.length ? '' : projects.length
       ? 'No projects match your current filters.' : 'No projects recorded.';
-    count.textContent = matches.length
-      ? `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length} projects`
-      : 'Showing 0 of 0 projects';
+    count.textContent = `Showing ${visible.length} of ${matches.length}`;
     pagination.replaceChildren();
-    addButton('Previous', currentPage - 1, currentPage === 1, false);
+    addButton('Previous', currentPage - 1, currentPage === 1, false, 'chevron_left');
     const pages = new Set([1, pageCount, currentPage - 1, currentPage, currentPage + 1]);
     let previous = 0;
     for (const page of [...pages].filter((value) => value >= 1 && value <= pageCount).sort((a, b) => a - b)) {
@@ -252,7 +270,7 @@
       addButton(String(page), page, page === currentPage, page === currentPage);
       previous = page;
     }
-    addButton('Next', currentPage + 1, currentPage === pageCount, false);
+    addButton('Next', currentPage + 1, currentPage === pageCount, false, 'chevron_right');
     renderChips();
   }
 
@@ -340,7 +358,7 @@
     } catch (exception) {
       status.setAttribute('role', 'alert');
       status.textContent = `Unable to load projects: ${exception.message}`;
-      document.getElementById('projects-heading').textContent = 'Projects (Unavailable)';
+      headingCount.hidden = true;
     }
   }
   void load();

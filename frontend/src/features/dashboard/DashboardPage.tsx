@@ -135,15 +135,8 @@ export default function DashboardPage() {
         <div>
           <p className="eyebrow">Overview</p>
           <h1>Company Portfolio Overview</h1>
-          <p>A company-wide view of Projects and operational workload.</p>
         </div>
-        <span className="portfolio-placeholder-note">Illustrative placeholders</span>
       </header>
-
-      <div className="portfolio-definition-notice" role="note">
-        <span aria-hidden="true">ⓘ</span>
-        <p>Counts use placeholders where live data or an approved counting definition is unavailable.</p>
-      </div>
 
       {projectError && <div className="alert alert-error" role="alert">Projects unavailable: {projectError}</div>}
 
@@ -170,7 +163,6 @@ export default function DashboardPage() {
           <div className="portfolio-panel-heading">
             <div>
               <h2 id="brand-distribution-title">Project Distribution by Brand</h2>
-              <p>Distinct Projects grouped by Brand.</p>
             </div>
           </div>
           {isLoading && <div className="state-block">Loading Project distribution…</div>}
@@ -200,7 +192,6 @@ export default function DashboardPage() {
         <div className="portfolio-panel-heading">
           <div>
             <h2 id="workflow-overview-title">Workflow Overview</h2>
-            <p>Record-level workload, separate from Project totals.</p>
           </div>
         </div>
         <div className="workflow-metric-grid">

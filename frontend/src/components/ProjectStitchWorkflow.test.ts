@@ -57,7 +57,8 @@ describe('Project Stitch workflow', () => {
       const context = { location: url, top: { location: url, history: { replaceState } }, addEventListener: frame.addEventListener.bind(frame) }
       const script = readFileSync('public/stitch/projects-register.js', 'utf8')
       new Function('document', 'window', 'fetch', script)(page, context, async () => response(projects))
-      await waitFor(() => expect(page.getElementById('projects-heading')?.textContent).toBe(`Projects (${expected})`))
+      await waitFor(() => expect(page.getElementById('projects-heading-count')?.textContent).toBe(String(expected)))
+      expect(page.getElementById('projects-heading')?.textContent).toBe('Projects')
       expect(page.querySelector('.filter-chip')?.textContent).toContain(brand)
       expect(page.querySelectorAll('#projects-body tr')).toHaveLength(expected)
       fireEvent.click(page.getElementById('clear-all-filters')!)
@@ -82,16 +83,41 @@ describe('Project Stitch workflow', () => {
     expect(['total', 'design', 'production', 'upcoming', 'paused', 'completed'].map(metric)).toEqual(['4', '1', '1', '2', '1', '1'])
     expect(metric('orders-progress')).toBe('2')
     expect(metric('surveys-completed')).toBe('1')
-    expect(metric('drawings-completed')).toBe('0')
+    expect(metric('drawings-progress')).toBe('1')
+    expect(metric('drawings-completed')).toBe('1')
     expect(Array.from(page.querySelectorAll('#brand-row ~ a'), row => row.textContent)).toEqual(['Example4', 'Other0'])
+  })
+
+  it('counts drawing completion once per project and includes orders that have entered production', async () => {
+    const page = await overview({
+      '/api/drawings': [
+        { projectId: 'drawing-only', stage: 'ProductionOrder' },
+        { projectId: 'drawing-only', stage: 'ProductionOrder' },
+        { projectId: 'in-factory', stage: 'InitialDesign' },
+        { projectId: 'still-drawing', stage: 'InitialDesign' },
+        { projectId: 'still-drawing', stage: 'MallSigned' },
+      ],
+      '/api/production/orders': [
+        { projectId: 'in-factory', status: 'InProduction' },
+        { projectId: 'finished-order', status: 'Completed' },
+        { projectId: 'cancelled-order', status: 'Cancelled' },
+        { projectId: 'planned-order', status: 'Planned' },
+      ],
+    })
+
+    expect(page.getElementById('metric-drawings-progress')?.textContent).toBe('1')
+    expect(page.getElementById('metric-drawings-completed')?.textContent).toBe('3')
   })
 
   it('shows zero for empty overview data and distinguishes unavailable sources', async () => {
     const empty = await overview({})
     expect(Array.from(empty.querySelectorAll('[id^="metric-"]'), field => field.textContent)).toEqual(Array(12).fill('0'))
+    expect(empty.getElementById('overview-update')?.hidden).toBe(true)
+    expect(empty.getElementById('overview-update')?.textContent).toBe('')
     const partial = await overview({}, '/api/surveys')
     expect(partial.getElementById('metric-surveys-progress')?.textContent).toBe('—')
     expect(partial.getElementById('overview-update')?.textContent).toContain('Unable to load Surveys')
+    expect(partial.getElementById('overview-update')?.hidden).toBe(false)
     expect(partial.getElementById('metric-total')?.textContent).toBe('0')
   })
 
@@ -114,30 +140,48 @@ describe('Project Stitch workflow', () => {
     }
     new Function('document', 'fetch', readFileSync('public/stitch/directory.js', 'utf8') +
       readFileSync('public/stitch/stores-register.js', 'utf8'))(page, fetch)
-    const rows = () => page.querySelectorAll('#stores-body tr')
-    const linked = page.getElementById('linked-projects-body')!
+    const rows = () => page.querySelectorAll('#stores-body > [data-store-row]')
+    const details = (index: number) => rows()[index].nextElementSibling as HTMLElement
+    const disclose = (index: number) => rows()[index].querySelector<HTMLButtonElement>('.store-disclosure')!
     await waitFor(() => expect(rows()).toHaveLength(25))
-    expect(page.getElementById('stores-count')?.textContent).toBe('Showing 1–25 of 28 Stores')
-    expect(page.getElementById('detail-mall')?.textContent).toContain('Shanghai')
-    expect([...rows()[0].querySelectorAll('td')].map(cell => cell.textContent?.trim()))
-      .toEqual(['ST-000000', 'Brand', 'Mall', 'L1-0', 'Pre-Opening', '⋯'])
+    expect(page.getElementById('stores-count')?.textContent).toBe('Showing 25 of 28')
+    expect(details(0).hidden).toBe(true)
+    expect(details(1).hidden).toBe(true)
+    expect(details(0).querySelector('[data-detail-mall]')?.textContent).toContain('Shanghai')
+    expect(disclose(0).textContent).toContain('ST-000000')
+    expect([...rows()[0].querySelectorAll('td')].slice(1).map(cell => cell.textContent?.trim()))
+      .toEqual(['Brand', 'Mall', 'L1-0', 'Pre-Opening', '⋯'])
     fireEvent.click(rows()[0].querySelector('button[aria-haspopup]')!)
     expect([...page.querySelectorAll('.directory-menu button')].map(button => button.textContent)).toEqual(['View Details'])
     fireEvent.keyDown(page.querySelector('.directory-menu button')!, { key: 'Escape' })
     expect(page.querySelector<HTMLElement>('.directory-menu')?.hidden).toBe(true)
-    expect(linked.children).toHaveLength(0)
-    fireEvent.click(rows()[1])
-    expect(linked.querySelector('a')?.getAttribute('href')).toBe('/projects/p1')
+    expect(details(0).querySelector('[data-linked-projects]')?.children).toHaveLength(0)
+    fireEvent.click(disclose(1))
+    expect(disclose(1).getAttribute('aria-controls')).toBe(details(1).id)
+    expect(disclose(1).getAttribute('aria-expanded')).toBe('true')
+    expect(details(0).hidden).toBe(true)
+    expect(details(1).hidden).toBe(false)
+    expect(details(1).querySelector('a')?.getAttribute('href')).toBe('/projects/p1')
+    fireEvent.click(rows()[0].querySelector('button[aria-haspopup]')!)
+    fireEvent.click(page.querySelector('.directory-menu button')!)
+    expect(details(0).hidden).toBe(false)
+    expect(details(1).hidden).toBe(false)
+    expect(page.querySelector('dialog')).toBeNull()
+    fireEvent.click(disclose(1))
+    expect(details(1).hidden).toBe(true)
     fireEvent.click(page.querySelector('#stores-pages button:last-child')!)
     expect(rows()).toHaveLength(3)
-    expect(page.getElementById('stores-count')?.textContent).toBe('Showing 26–28 of 28 Stores')
-    expect(linked.querySelector('a')?.getAttribute('href')).toBe('/projects/p2')
+    expect(page.getElementById('stores-count')?.textContent).toBe('Showing 3 of 28')
+    expect(details(0).hidden).toBe(true)
+    fireEvent.click(rows()[0])
+    expect(details(0).hidden).toBe(false)
+    expect(details(0).querySelector('a')?.getAttribute('href')).toBe('/projects/p2')
     fireEvent.change(page.getElementById('store-project')!, { target: { value: 'p1' } })
     expect(rows()).toHaveLength(1)
     expect(rows()[0].textContent).toContain('L1-1')
     fireEvent.input(page.getElementById('store-search')!, { target: { value: 'P2' } })
     expect(rows()).toHaveLength(0)
-    expect(page.getElementById('store-details')?.hidden).toBe(true)
+    expect(page.querySelector('[data-store-details]')).toBeNull()
   })
 
   it('shows the assigned designer name and keeps unassigned projects visible', async () => {
@@ -178,35 +222,35 @@ describe('Project Stitch workflow', () => {
     const fetch = vi.fn(async () => response(projects))
     const script = readFileSync('public/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, fetch)
-    await waitFor(() => expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1–5 of 12 projects'))
+    await waitFor(() => expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12'))
     const nav = within(page.querySelector('nav[aria-label="Pagination"]')!)
     expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-001')
     expect(page.getElementById('projects-body')?.textContent).not.toContain('AF-ODC-2026-006')
     expect((nav.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(nav.getByRole('button', { name: '2' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 6–10 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
     expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-006')
     const projectLink = within(page.getElementById('projects-body')!).getByRole('link', { name: 'AF-ODC-2026-006' })
     expect(projectLink.getAttribute('href')).toBe('/projects/project-6')
     fireEvent.click(nav.getByRole('button', { name: 'Next' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 11–12 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 2 of 12')
     expect((nav.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(nav.getByRole('button', { name: 'Previous' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 6–10 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
     fireEvent.input(page.getElementById('project-search')!, { target: { value: 'AF-ODC-2026-012' } })
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1–1 of 1 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1 of 1')
     expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-012')
     fireEvent.click(page.getElementById('clear-all-filters')!)
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1–5 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
     fireEvent.change(page.getElementById('filter-brand')!, { target: { value: 'Example Brand' } })
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1–5 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
     fireEvent.input(page.getElementById('filter-opening-date-from')!, { target: { value: '2026-10-01' } })
     fireEvent.input(page.getElementById('filter-opening-date-to')!, { target: { value: '2026-09-30' } })
     expect(page.getElementById('project-filter-error')?.textContent).toContain('on or after')
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0')
     fireEvent.input(page.getElementById('filter-opening-date-to')!, { target: { value: '2026-10-31' } })
     expect(page.getElementById('project-filter-error')?.textContent).toBe('')
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1–5 of 12 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
     expect(fetch).toHaveBeenCalledWith('/api/projects/register')
   })
 
@@ -215,7 +259,7 @@ describe('Project Stitch workflow', () => {
     const script = readFileSync('public/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, async () => response([]))
     await waitFor(() => expect(page.getElementById('projects-status')?.textContent).toBe('No projects recorded.'))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0 projects')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0')
   })
 
   it('reports an API failure without showing sample records or pagination', async () => {
@@ -238,10 +282,11 @@ describe('Project Stitch workflow', () => {
       if (path === '/api/project-reference/malls') return response([{ id: 'm1', name: 'Mall', code: 'ODC' }])
       if (path === '/api/project-reference/designers') return response([{ id: 'd1', name: 'Designer' }])
       if (path === '/api/stores' && options?.method === 'POST') return response({
-        id: 's2', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-A2', shopNumber: 'A2', storeType: 0,
+        id: 's2', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-A2', shopNumber: 'A2', storeType: 0, status: 1,
       }, 201)
       if (path === '/api/stores') return response([
         { id: 's1', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-A1', shopNumber: 'A1', storeType: 0 },
+        { id: 'beauty', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-A4', shopNumber: 'A4', storeType: 1 },
         { id: 'closed', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-A3', shopNumber: 'A3', storeType: 0, status: 2 },
         { id: 'other', brandId: 'b1', mallId: 'other', storeCode: 'OTHER', shopNumber: 'B1', storeType: 0 },
       ])
@@ -269,8 +314,18 @@ describe('Project Stitch workflow', () => {
     expect((page.getElementById('existing-counter-relation') as HTMLSelectElement).disabled).toBe(true)
     fireEvent.change(page.getElementById('brand-select')!, { target: { value: 'b1' } })
     fireEvent.change(page.getElementById('mall-select')!, { target: { value: 'm1' } })
-    expect(page.querySelectorAll('#store-select option')).toHaveLength(2)
+    expect(page.querySelectorAll('#store-select option')).toHaveLength(3)
+    const category = page.getElementById('project-category-display') as HTMLInputElement
+    expect(category.readOnly).toBe(true)
+    expect(category.value).toBe('')
+    fireEvent.change(page.getElementById('store-select')!, { target: { value: 'beauty' } })
+    expect(category.value).toBe('Independent Beauty Room')
+    expect(page.getElementById('category-dependent-section')?.style.display).toBe('none')
+    fireEvent.change(page.getElementById('store-select')!, { target: { value: '' } })
+    expect(category.value).toBe('')
     fireEvent.change(page.getElementById('store-select')!, { target: { value: 's1' } })
+    expect(category.value).toBe('Permanent Counter')
+    expect(page.getElementById('category-dependent-section')?.style.display).toBe('')
     expect((page.getElementById('shop-number') as HTMLInputElement).value).toBe('A1')
     expect((page.getElementById('shop-number') as HTMLInputElement).readOnly).toBe(true)
     fireEvent.click(page.getElementById('create-new-store-open')!)
@@ -279,11 +334,15 @@ describe('Project Stitch workflow', () => {
     fireEvent.input(page.getElementById('new-store-shop')!, { target: { value: 'A2' } })
     expect((page.getElementById('new-store-code') as HTMLInputElement).value).toBe('AF-ODC-A2')
     fireEvent.change(page.getElementById('new-store-type')!, { target: { value: 'Permanent Counter' } })
+    const status = page.getElementById('new-store-status') as HTMLSelectElement
+    expect(status.value).toBe('0')
+    expect(Array.from(status.options, option => option.text)).toEqual(['Pre-Opening', 'Open'])
+    fireEvent.change(status, { target: { value: '1' } })
     fireEvent.submit(page.getElementById('new-store-form')!)
     await waitFor(() => expect((page.getElementById('store-select') as HTMLSelectElement).value).toBe('s2'))
     const createStore = fetch.mock.calls.find(([path, options]) => path === '/api/stores' && options?.method === 'POST')
     expect(JSON.parse(createStore![1]!.body!)).toEqual({
-      brandId: 'b1', mallId: 'm1', shopNumber: 'A2', storeType: 0,
+      brandId: 'b1', mallId: 'm1', shopNumber: 'A2', storeType: 0, status: 1,
     })
     expect((page.getElementById('shop-number') as HTMLInputElement).value).toBe('A2')
     fireEvent.click(page.querySelector('[data-contact-owner="brand"]')!)
@@ -316,7 +375,7 @@ describe('Project Stitch workflow', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/projects/created-id'))
     const create = fetch.mock.calls.find(([path]) => path === '/api/projects')
     expect(JSON.parse(create![1]!.body!)).toMatchObject({
-      brandId: 'b1', mallId: 'm1', storeId: 's2', responsibleDesignerId: 'd1', counterType: 3,
+      brandId: 'b1', mallId: 'm1', storeId: 's2', responsibleDesignerId: 'd1', projectCategory: 0, counterType: 3,
       openingDate: '2026-04-18',
       brandPaymentPercentage: 33.5, mallPaymentPercentage: 66.5,
       initialArea: 12.5, measuredArea: 13.75,
@@ -339,11 +398,16 @@ describe('Project Stitch workflow', () => {
     expect(markerCount).toBeGreaterThan(0)
   })
 
-  it('only shows dependent fields while their conditions are satisfied', () => {
+  it('only shows dependent fields while their conditions are satisfied', async () => {
     const page = documentFor('04-create-project')
     const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    const references: Record<string, unknown> = {
+      '/api/project-reference/brands': [{ id: 'b1', name: 'Brand', code: 'AF' }],
+      '/api/project-reference/malls': [{ id: 'm1', name: 'Mall', code: 'ODC' }],
+      '/api/stores': [{ id: 's1', brandId: 'b1', mallId: 'm1', storeCode: 'AF-ODC-165', shopNumber: '165', storeType: 0 }],
+    }
     new Function('document', 'fetch', 'window', 'Option', script)(
-      page, async () => response([]), { top: { location: { assign: vi.fn() } } }, Option,
+      page, async (path: string) => response(references[path] ?? []), { top: { location: { assign: vi.fn() } } }, Option,
     )
     const field = (id: string) => page.getElementById(id) as HTMLElement
     const input = (id: string) => page.getElementById(id) as HTMLInputElement
@@ -351,6 +415,10 @@ describe('Project Stitch workflow', () => {
     expect(field('conditional-notes-field').style.display).toBe('none')
     expect(field('existing-counter-note-field').style.display).toBe('none')
 
+    await waitFor(() => expect(page.querySelectorAll('#brand-select option')).toHaveLength(2))
+    fireEvent.change(field('brand-select'), { target: { value: 'b1' } })
+    fireEvent.change(field('mall-select'), { target: { value: 'm1' } })
+    fireEvent.change(field('store-select'), { target: { value: 's1' } })
     fireEvent.change(field('counter-type'), { target: { value: 'Wall Counter' } })
     expect(field('integrated-beauty-room-field').style.display).not.toBe('none')
     fireEvent.click(input('integrated-beauty-room'))

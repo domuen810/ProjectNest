@@ -69,7 +69,6 @@ export default function ProjectDetailPage() {
       <PageHeading
         eyebrow="Work management / Projects / Record"
         title={project?.projectNumber ?? 'Project details'}
-        description="Read-only core project information from the Project API."
         actions={<Link className="button button-secondary" to="/projects">Back to projects</Link>}
       />
 
@@ -89,7 +88,7 @@ export default function ProjectDetailPage() {
               </span>
               <div>
                 <p className="eyebrow">{project.brandNameSnapshot} · {project.mallNameSnapshot}</p>
-                <h2>{project.projectNumber}</h2>
+                <h2 className="workspace-record-title">{project.projectNumber}</h2>
                 <p>
                   {natures[project.projectNature] ?? 'Unknown nature'} ·{' '}
                   {categories[project.projectCategory] ?? 'Unknown category'}
@@ -102,8 +101,8 @@ export default function ProjectDetailPage() {
           <nav className="project-tabs" aria-label="Project sections">
             <Link className="project-tab project-tab-active" to={`/projects/${project.id}#overview`}>Overview</Link>
             <Link className="project-tab" to={`/surveys?projectId=${encodeURIComponent(project.id)}`}>Surveys</Link>
-            <Link className="project-tab" to={`/drawings?projectId=${encodeURIComponent(project.id)}`}>Drawings <span className="nav-status">Preview</span></Link>
-            <Link className="project-tab" to={`/production?projectId=${encodeURIComponent(project.id)}`}>Production <span className="nav-status">Preview</span></Link>
+            <Link className="project-tab" to={`/drawings?projectId=${encodeURIComponent(project.id)}`}>Drawings</Link>
+            <Link className="project-tab" to={`/production?projectId=${encodeURIComponent(project.id)}`}>Production</Link>
             <a className="project-tab" href="#timeline">History</a>
           </nav>
 
@@ -194,9 +193,6 @@ export default function ProjectDetailPage() {
                 <Detail label="Mall email" value={project.mallContactEmail} />
               </dl>
             </section>
-          </div>
-          <div className="info-banner">
-            Timeline progress uses persisted survey, drawing and production records. Survey work orders, visits and survey file downloads are available from Site surveys; Drawing and Production editing and file actions remain unavailable.
           </div>
         </>
       )}

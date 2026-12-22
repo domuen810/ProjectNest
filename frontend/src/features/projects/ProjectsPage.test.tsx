@@ -76,10 +76,11 @@ describe('ProjectsPage', () => {
     expect(row.textContent).toContain('Central Mall')
     expect(row.textContent).toContain('Assigned')
     expect(row.textContent).toContain('Active')
-    expect(screen.getByRole('heading', { name: 'Projects (2)' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Projects count' }).textContent).toBe('2')
     expect(within(screen.getByRole('table')).queryByText('[Store A]')).toBeNull()
     expect(screen.queryByText(/Illustrative Placeholder Data/)).toBeNull()
-    expect(screen.getByText('Showing 1–2 of 2 projects')).toBeTruthy()
+    expect(screen.getByText('Showing 2 of 2')).toBeTruthy()
   })
 
   it('shows an honest empty state when the workspace has no projects', async () => {

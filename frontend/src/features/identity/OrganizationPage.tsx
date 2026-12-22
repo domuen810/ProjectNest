@@ -145,11 +145,6 @@ export default function OrganizationPage() {
         <div>
           <p className="eyebrow">Administration</p>
           <h1>{isInvitePage ? 'Invite User' : 'Users & access'}</h1>
-          <p>
-            {isInvitePage
-              ? 'Create a user account with a catalogued job position and system-role assignments.'
-              : 'Manage user accounts, fixed job positions, and system-role assignments.'}
-          </p>
         </div>
         {isInvitePage ? (
           <Link className="button button-secondary" to="/organization">Back to Administration</Link>

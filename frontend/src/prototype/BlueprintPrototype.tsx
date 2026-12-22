@@ -221,7 +221,7 @@ function PageHeading({
 }: {
   eyebrow: string
   title: React.ReactNode
-  description: string
+  description?: string
   actions?: React.ReactNode
 }) {
   return (
@@ -229,7 +229,7 @@ function PageHeading({
       <div>
         <PageEyebrow>{eyebrow}</PageEyebrow>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {actions && <div className="blueprint-heading-actions">{actions}</div>}
     </header>
@@ -364,7 +364,6 @@ export function PrototypeDashboard() {
       <PageHeading
         eyebrow="Portfolio / Operations brief"
         title={<>A clear view<br />of work in motion.</>}
-        description="Project records connected to the places, people and decisions that move retail fit-outs forward."
         actions={<ButtonLink to="/prototype/projects">Open project register <Icon name="arrow" size={16} /></ButtonLink>}
       />
 
@@ -379,7 +378,6 @@ export function PrototypeDashboard() {
           <SummaryStat label="Designer to assign" value={String(unassignedCount).padStart(2, '0')} note="Unassigned at creation" />
           <SummaryStat label="Completed" value={String(completedCount).padStart(2, '0')} note="Project status" />
         </div>
-        <div className="blueprint-ledger-foot"><span>STATUS DATA IS STATIC PRESENTATION CONTENT</span><span>NO API REQUESTS ARE MADE IN THIS PROTOTYPE</span></div>
       </section>
 
       <div className="blueprint-dashboard-grid">
@@ -396,7 +394,6 @@ export function PrototypeDashboard() {
             <div><PageEyebrow>Documented workflow</PageEyebrow><h2>From brief to floor</h2></div>
             <span className="blueprint-preview-stamp">API PREVIEW</span>
           </div>
-          <p className="blueprint-lifecycle-note">Workflow stages are shown for orientation only. This prototype contains no survey, drawing or production records.</p>
           <ol className="blueprint-workflow-list">
             {workflowSteps.map((step) => (
               <li key={step.index}>
@@ -406,14 +403,9 @@ export function PrototypeDashboard() {
               </li>
             ))}
           </ol>
-          <div className="blueprint-sidebar-note"><Icon name="file" size={16} /><span>Projects and Stores are the only live API modules in the application.</span></div>
         </aside>
       </div>
 
-      <footer className="blueprint-page-footnote">
-        <span>BLUEPRINT LEDGER · VISUAL REVIEW</span>
-        <span>All business records above are fictional sample data.</span>
-      </footer>
     </div>
   )
 }
@@ -441,7 +433,6 @@ export function PrototypeProjects() {
       <PageHeading
         eyebrow="Portfolio / Project register"
         title="Projects"
-        description="A single register for Store-linked fit-out work, from the first brief through delivery."
         actions={<ButtonLink to="/prototype">Portfolio overview <Icon name="arrow" size={16} /></ButtonLink>}
       />
 
@@ -449,7 +440,6 @@ export function PrototypeProjects() {
         <div className="blueprint-register-toolbar">
           <div className="blueprint-register-title">
             <div><PageEyebrow>Project index <span>·</span> presentation records</PageEyebrow><h2>All projects <span>{String(filteredProjects.length).padStart(2, '0')}</span></h2></div>
-            <p>Sorted by Project number <b>↓</b></p>
           </div>
           <div className="blueprint-controls">
             <label className="blueprint-search">
@@ -468,7 +458,7 @@ export function PrototypeProjects() {
         </div>
         <ProjectTable projects={filteredProjects} />
         <div className="blueprint-register-footer">
-          <span>Showing {String(filteredProjects.length).padStart(2, '0')} of {String(sampleProjects.length).padStart(2, '0')} fictional records</span>
+          <span>Showing {filteredProjects.length} of {sampleProjects.length}</span>
           <span>Sample content only <i /> Not connected to Project API</span>
         </div>
       </section>
@@ -565,16 +555,11 @@ export function PrototypeProjectDetail() {
           <section className="blueprint-aside-card">
             <PageEyebrow>Connected work</PageEyebrow>
             <h2>Project lifecycle</h2>
-            <p>Related workflows are part of the documented Project record. These modules are not connected in this prototype.</p>
             <ul className="blueprint-related-list">
               <li><span><Icon name="pin" size={16} /> Site surveys</span><em>API preview</em></li>
               <li><span><Icon name="file" size={16} /> Drawing revisions</span><em>API preview</em></li>
               <li><span><Icon name="layers" size={16} /> Production orders</span><em>API preview</em></li>
             </ul>
-          </section>
-          <section className="blueprint-aside-note">
-            <span className="blueprint-note-index">NOTE / 01</span>
-            <p>This read-only presentation record is fictional. It is not retrieved from or written to the Project API.</p>
           </section>
         </aside>
       </div>
