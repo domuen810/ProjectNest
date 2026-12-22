@@ -91,12 +91,13 @@ public static class ProjectWorkspaceEndpoints
                 .Concat(assignments.SelectMany(x => new[] { x.UserId, x.AssignedByUserId, x.EndedByUserId ?? Guid.Empty }))
                 .Append(project.ResponsibleDesignerId ?? Guid.Empty).Distinct().ToArray();
             var users = await db.ProjectUsers.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, ct);
-            var approval = await (from a in db.DesignApprovals
+            var approvals = await (from a in db.DesignApprovals
                                   join revision in db.DrawingRevisions on a.DrawingRevisionId equals revision.Id
                                   join user in db.ProjectUsers on a.ApprovedByUserId equals user.Id
                                   where a.ProjectId == id
+                                  orderby a.ApprovedAt descending
                                   select new { a.ApprovedAt, ApprovedBy = user.Name, revision.RevisionNumber, revision.IsCurrent })
-                                  .FirstOrDefaultAsync(ct);
+                                  .ToListAsync(ct);
             var history = project.StatusHistory.Select(x => new HistoryEntry("Project status",
                 $"{x.PreviousStatus} → {x.NewStatus}" + (x.Reason == null ? "" : $" · {x.Reason}"), x.ChangedByUserId, x.ChangedAt))
                 .Concat(project.ResponsibleDesignerAssignmentHistory.Select(x => new HistoryEntry("Designer assigned",
@@ -111,10 +112,12 @@ public static class ProjectWorkspaceEndpoints
             return Results.Ok(new
             {
                 ResponsibleDesignerName = project.ResponsibleDesignerId is Guid designer ? users.GetValueOrDefault(designer) : null,
-                Approval = approval,
+                Approval = approvals.FirstOrDefault(a => a.IsCurrent),
                 Assignments = assignments.Where(x => x.EndedAt == null)
                     .Select(x => new { x.Id, Stage = x.Stage.ToString(), Name = users.GetValueOrDefault(x.UserId), x.AssignedAt }),
-                History = history.OrderByDescending(x => x.At).Select(x => new { x.Event, x.Detail, Actor = users.GetValueOrDefault(x.Actor), x.At })
+                History = history.Select(x => new { x.Event, x.Detail, Actor = users.GetValueOrDefault(x.Actor), x.At })
+                    .Concat(approvals.Select(a => new { Event = "Design approved", Detail = $"Initial Design · Revision {a.RevisionNumber}", Actor = (string?)a.ApprovedBy, At = a.ApprovedAt }))
+                    .OrderByDescending(x => x.At)
             });
         });
     }

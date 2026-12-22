@@ -15,7 +15,49 @@ namespace ProjectNest.Api.Tests;
 public sealed class SurveyRepositoryTests
 {
     [Fact]
-    public async Task Removing_a_survey_removes_its_visits_and_personnel()
+    public async Task Schedule_starts_due_visits_and_keeps_paused_or_future_visits_planned()
+    {
+        var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new ProjectNestDbContext(options);
+        var today = new DateOnly(2026, 12, 21);
+        var planner = Guid.NewGuid();
+
+        SurveyWorkOrder CreateOrder(DateOnly plannedDate)
+        {
+            var order = new SurveyWorkOrder(Guid.NewGuid(), 1, SurveyType.InitialSurvey, null, planner);
+            var visit = new SurveyVisit(order.Id, plannedDate);
+            visit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
+            order.AddVisit(visit);
+            return order;
+        }
+
+        var due = CreateOrder(today);
+        var overdue = CreateOrder(today.AddDays(-1));
+        var future = CreateOrder(today.AddDays(1));
+        var paused = CreateOrder(today);
+        paused.Pause(planner);
+        db.SurveyWorkOrders.AddRange(due, overdue, future, paused);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var version = due.Version;
+        var repository = new EfSurveyRepository(db);
+        await repository.StartDueVisitsAsync(today, CancellationToken.None);
+        db.ChangeTracker.Clear();
+
+        var orders = await db.SurveyWorkOrders.Include(order => order.Visits).ToDictionaryAsync(order => order.Id);
+        Assert.Equal(SurveyVisitStatus.InProgress, Assert.Single(orders[due.Id].Visits).Status);
+        Assert.Equal(SurveyVisitStatus.InProgress, Assert.Single(orders[overdue.Id].Visits).Status);
+        Assert.Equal(SurveyVisitStatus.Planned, Assert.Single(orders[future.Id].Visits).Status);
+        Assert.Equal(SurveyVisitStatus.Planned, Assert.Single(orders[paused.Id].Visits).Status);
+        Assert.NotEqual(version, orders[due.Id].Version);
+        Assert.Equal(planner, orders[due.Id].UpdatedByUserId);
+        Assert.Null(Assert.Single(orders[due.Id].Visits).ActualVisitDate);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_survey_retains_its_visits_and_personnel()
     {
         var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
@@ -29,11 +71,17 @@ public sealed class SurveyRepositoryTests
         db.ChangeTracker.Clear();
 
         var repository = new EfSurveyRepository(db);
-        repository.Remove((await repository.GetWorkOrderForUpdateAsync(order.Id, CancellationToken.None))!);
+        var savedOrder = (await repository.GetWorkOrderForUpdateAsync(order.Id, CancellationToken.None))!;
+        savedOrder.Cancel(order.CreatedByUserId);
         await repository.SaveChangesAsync(CancellationToken.None);
         db.ChangeTracker.Clear();
-        Assert.Empty(db.SurveyVisits);
-        Assert.Empty(db.SurveyWorkOrders);
+
+        var cancelled = (await repository.GetWorkOrderForUpdateAsync(order.Id, CancellationToken.None))!;
+        Assert.Equal(SurveyWorkOrderStatus.Cancelled, cancelled.Status);
+        var cancelledVisit = Assert.Single(cancelled.Visits);
+        Assert.Equal(SurveyVisitStatus.Cancelled, cancelledVisit.Status);
+        Assert.Equal("Surveyor", Assert.Single(cancelledVisit.Personnel).Name);
+        Assert.False(await repository.HasNonCancelledWorkOrderAsync(order.ProjectId, CancellationToken.None));
     }
 
     [Fact]
@@ -104,7 +152,7 @@ public sealed class SurveyRepositoryTests
     [InlineData(SurveyWorkOrderStatus.Paused)]
     [InlineData(SurveyWorkOrderStatus.Completed)]
     [InlineData(SurveyWorkOrderStatus.Cancelled)]
-    public async Task Project_options_report_unfinished_work_orders_even_when_work_orders_are_filtered(
+    public async Task Project_options_report_work_order_eligibility_even_when_work_orders_are_filtered(
         SurveyWorkOrderStatus status)
     {
         var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
@@ -141,14 +189,17 @@ public sealed class SurveyRepositoryTests
         var unfinished = status is SurveyWorkOrderStatus.Planned or SurveyWorkOrderStatus.InProgress or SurveyWorkOrderStatus.Paused;
         Assert.Equal(unfinished, result.Projects.Single(option => option.Id == project.Id).HasUnfinishedWorkOrder);
         Assert.False(result.Projects.Single(option => option.Id == otherProject.Id).HasUnfinishedWorkOrder);
-        Assert.Equal(unfinished, await repository.HasUnfinishedWorkOrderAsync(project.Id, CancellationToken.None));
-        Assert.False(await repository.HasUnfinishedWorkOrderAsync(otherProject.Id, CancellationToken.None));
+        var nonCancelled = status != SurveyWorkOrderStatus.Cancelled;
+        Assert.Equal(nonCancelled, result.Projects.Single(option => option.Id == project.Id).HasNonCancelledWorkOrder);
+        Assert.False(result.Projects.Single(option => option.Id == otherProject.Id).HasNonCancelledWorkOrder);
+        Assert.Equal(nonCancelled, await repository.HasNonCancelledWorkOrderAsync(project.Id, CancellationToken.None));
+        Assert.False(await repository.HasNonCancelledWorkOrderAsync(otherProject.Id, CancellationToken.None));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Upload_visit_file_persists_and_can_be_downloaded(bool isReport)
+    public async Task Visit_file_can_be_uploaded_downloaded_and_removed(bool isReport)
     {
         var options = new DbContextOptionsBuilder<ProjectNestDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -210,6 +261,15 @@ public sealed class SurveyRepositoryTests
 
         Assert.Equal("survey.pdf", download.OriginalFileName);
         Assert.Equal(content, downloaded.ToArray());
+
+        var updatedVisit = Assert.Single((await service.DeleteFileAsync(
+            workOrder.Id, visit.Id, file.Id, userId, true, CancellationToken.None)).WorkOrder.Visits);
+        Assert.Null(updatedVisit.VisitReportFile);
+        Assert.DoesNotContain(updatedVisit.Files, item => item.File.Id == file.Id);
+        Assert.Equal(isReport ? 0 : 1, updatedVisit.Files.Count);
+        dbContext.ChangeTracker.Clear();
+        await Assert.ThrowsAsync<SurveyNotFoundException>(() =>
+            service.DownloadFileAsync(file.Id, userId, true, CancellationToken.None));
     }
 
     [Fact]

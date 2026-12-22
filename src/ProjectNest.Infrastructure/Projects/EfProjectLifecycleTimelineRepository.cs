@@ -258,5 +258,5 @@ public sealed class EfProjectLifecycleTimelineRepository(
     }
 
     private static StoredFileTimelineView MapStoredFile(StoredFile file) =>
-        new(file.Id, file.OriginalFileName, file.ContentType, file.FileSize, file.UploadedAt);
+        new(file.Id, file.OriginalFileName, file.ContentType, file.FileSize, file.UploadedAt!.Value);
 }

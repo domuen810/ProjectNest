@@ -17,8 +17,6 @@ public sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredFil
         builder.Property(file => file.FileExtension).IsRequired();
         builder.Property(file => file.FileSize).IsRequired();
         builder.Property(file => file.StorageKey).IsRequired();
-        builder.Property(file => file.UploadedAt).IsRequired();
-        builder.Property(file => file.UploadedById).IsRequired();
 
         builder.HasIndex(file => file.StorageKey).IsUnique();
 

@@ -479,6 +479,7 @@ public sealed class IdentityManagementService(
             user.SystemRoles.Select(role => role.Code).Order().ToArray(),
             user.MilestonePermissions
                 .Select(permission => permission.PermissionCode)
+                .Where(code => MilestonePermissionCatalog.FindByCode(code) is not null)
                 .Order(StringComparer.Ordinal)
                 .ToArray(),
             user.SystemRoles

@@ -7,5 +7,7 @@ public enum SurveyFileCategory
     MallProvidedFile,
     SurveyForm,
     Other,
-    SurveyRequirement
+    SurveyRequirement,
+    SurveyFormTemplate,
+    CompletedSurveyForm
 }

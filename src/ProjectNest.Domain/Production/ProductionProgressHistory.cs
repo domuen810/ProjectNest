@@ -8,6 +8,7 @@ public class ProductionProgressHistory
     public ProductionStageStatus NewStatus { get; private set; }
     public DateTime ChangedAt { get; private set; }
     public Guid ChangedByUserId { get; private set; }
+    public string? Notes { get; private set; }
 
     private ProductionProgressHistory()
     {
@@ -15,7 +16,7 @@ public class ProductionProgressHistory
 
     internal ProductionProgressHistory(Guid productionStageProgressId,
         ProductionStageStatus previousStatus, ProductionStageStatus newStatus,
-        DateTime changedAt, Guid changedByUserId)
+        DateTime changedAt, Guid changedByUserId, string? notes = null)
     {
         RequireId(productionStageProgressId, nameof(productionStageProgressId));
         RequireStatus(previousStatus, nameof(previousStatus));
@@ -28,6 +29,7 @@ public class ProductionProgressHistory
         NewStatus = newStatus;
         ChangedAt = changedAt;
         ChangedByUserId = changedByUserId;
+        Notes = notes;
     }
 
     private static void RequireId(Guid value, string parameterName)

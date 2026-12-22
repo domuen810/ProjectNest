@@ -94,14 +94,16 @@ public class DrawingRevision
         }
     }
 
-    public void AddFile(StoredFile file, DrawingRevisionFileRole fileRole)
+    public DrawingRevisionFile AddFile(StoredFile file, DrawingRevisionFileRole fileRole)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!Enum.IsDefined(fileRole))
         {
             throw new ArgumentException("Invalid drawing revision file role.", nameof(fileRole));
         }
-        fileAssociations.Add(new DrawingRevisionFile(Id, file, fileRole));
+        var association = new DrawingRevisionFile(Id, file, fileRole);
+        fileAssociations.Add(association);
+        return association;
     }
 
     public void MarkAsNotCurrent()

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjectNest.Api.Authorization;
+using ProjectNest.Api.BackgroundServices;
 using ProjectNest.Application.Contacts;
 using ProjectNest.Infrastructure.Contacts;
 using ProjectNest.Api.Development;
@@ -101,6 +102,7 @@ builder.Services.AddScoped<IStoreCreationRepository, EfStoreCreationRepository>(
 builder.Services.AddScoped<StoreCreationService>();
 builder.Services.AddScoped<ISurveyRepository, EfSurveyRepository>();
 builder.Services.AddScoped<ISurveyService, SurveyService>();
+builder.Services.AddHostedService<SurveyVisitScheduler>();
 builder.Services.AddSingleton<IStoredFileStorage>(_ =>
 {
     var storagePath = builder.Configuration["FileStorage:RootPath"];

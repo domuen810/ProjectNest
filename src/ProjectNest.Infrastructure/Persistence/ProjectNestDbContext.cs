@@ -31,9 +31,13 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<DesignApproval> DesignApprovals => Set<DesignApproval>();
     public DbSet<DrawingRevisionFile> DrawingRevisionFiles => Set<DrawingRevisionFile>();
     public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
+    public DbSet<ProductionDrawingAdoption> ProductionDrawingAdoptions => Set<ProductionDrawingAdoption>();
     public DbSet<Workshop> Workshops => Set<Workshop>();
     public DbSet<ProductionStageProgress> ProductionStageProgresses => Set<ProductionStageProgress>();
     public DbSet<ProductionProgressHistory> ProductionProgressHistories => Set<ProductionProgressHistory>();
+    public DbSet<ProductionWorkshopEvent> ProductionWorkshopEvents => Set<ProductionWorkshopEvent>();
+    public DbSet<ProductionWorkshopPhoto> ProductionWorkshopPhotos => Set<ProductionWorkshopPhoto>();
+    public DbSet<ProductionMilestone> ProductionMilestones => Set<ProductionMilestone>();
     public DbSet<ReworkRecord> ReworkRecords => Set<ReworkRecord>();
     public DbSet<User> ProjectUsers => Set<User>();
     public DbSet<SystemRole> SystemRoles => Set<SystemRole>();

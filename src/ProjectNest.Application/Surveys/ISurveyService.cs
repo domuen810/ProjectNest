@@ -39,7 +39,8 @@ public interface ISurveyService
         string? notes,
         Guid userId,
         bool canManageAllProjects,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        UpdateSurveyFirstVisitCommand? firstVisit = null);
 
     Task<SurveyWorkspaceRecord> StartWorkOrderAsync(
         Guid workOrderId,
@@ -79,13 +80,6 @@ public interface ISurveyService
         Guid workOrderId,
         Guid visitId,
         UpdateSurveyVisitCommand command,
-        Guid userId,
-        bool canManageAllProjects,
-        CancellationToken cancellationToken);
-
-    Task<SurveyWorkspaceRecord> StartVisitAsync(
-        Guid workOrderId,
-        Guid visitId,
         Guid userId,
         bool canManageAllProjects,
         CancellationToken cancellationToken);
@@ -137,4 +131,23 @@ public interface ISurveyService
         Guid userId,
         bool canManageAllProjects,
         CancellationToken cancellationToken);
+
+    Task<SurveyWorkspaceRecord> DeleteFileAsync(
+        Guid workOrderId,
+        Guid? visitId,
+        Guid storedFileId,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken,
+        bool canOverrideResponsibleDesigner = false);
+
+    Task<SurveyFileDownload> DownloadVisitSourceFilesAsync(
+        Guid workOrderId,
+        Guid visitId,
+        string? category,
+        Guid userId,
+        bool canManageAllProjects,
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? fileIds = null,
+        string? section = null);
 }

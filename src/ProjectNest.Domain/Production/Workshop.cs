@@ -1,18 +1,10 @@
 namespace ProjectNest.Domain.Production;
 
-// The MVP Workshop catalog contains the seven defined production trades.
 public class Workshop
 {
-    private static readonly HashSet<string> allowedNames = new(StringComparer.Ordinal)
-    {
-        "Carpentry",
-        "Painting",
-        "Glass",
-        "Metal",
-        "Electrical",
-        "Pre-assembly",
-        "Packing & Shipping"
-    };
+    public const string PackingAndShipping = "Packing & Shipping";
+    public static IReadOnlyList<string> ProductionTrades { get; } = Array.AsReadOnly(
+        new[] { "Carpentry", "Painting", "Glass", "Metal", "Electrical", PackingAndShipping });
 
     public Guid Id { get; private set; }
     public string Name { get; private set; }
@@ -43,7 +35,7 @@ public class Workshop
         }
 
         var normalizedName = name.Trim();
-        if (!allowedNames.Contains(normalizedName))
+        if (normalizedName != "Pre-assembly" && !ProductionTrades.Contains(normalizedName, StringComparer.Ordinal))
         {
             throw new ArgumentException("Workshop must be one of the predefined MVP trades.", nameof(name));
         }

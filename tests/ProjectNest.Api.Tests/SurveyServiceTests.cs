@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using ProjectNest.Application.Files;
 using ProjectNest.Application.Projects;
 using ProjectNest.Application.Surveys;
@@ -9,20 +10,180 @@ namespace ProjectNest.Api.Tests;
 public sealed class SurveyServiceTests
 {
     [Fact]
-    public async Task Delete_checks_project_access_and_persists_removal()
+    public async Task Deleting_visit_files_requires_project_access_and_removes_only_the_requested_file()
+    {
+        var repository = new FakeSurveyRepository();
+        repository.SetWorkOrderWithVisit();
+        var visit = repository.Visit!;
+        var file = CreateReport(repository.UserId);
+        var report = CreateReport(repository.UserId);
+        var attachment = visit.AddFile(file, SurveyFileCategory.SitePhoto);
+        visit.AttachVisitReport(report);
+        var service = new SurveyService(repository, new FakeStoredFileStorage());
+
+        await Assert.ThrowsAsync<SurveyForbiddenException>(() => service.DeleteFileAsync(
+            visit.SurveyWorkOrderId, visit.Id, file.Id, repository.UserId, false, CancellationToken.None));
+        Assert.Same(attachment, Assert.Single(visit.Files));
+
+        await service.DeleteFileAsync(visit.SurveyWorkOrderId, visit.Id, file.Id, repository.UserId, true, CancellationToken.None);
+        Assert.Empty(visit.Files);
+        Assert.Same(attachment, repository.RemovedFile);
+        Assert.Equal(report.Id, visit.VisitReportFileId);
+        await service.DeleteFileAsync(visit.SurveyWorkOrderId, visit.Id, report.Id, repository.UserId, true, CancellationToken.None);
+        Assert.Null(visit.VisitReportFileId);
+        Assert.Equal(2, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Only_an_authorized_designer_can_remove_the_current_final_report_of_an_active_order()
+    {
+        var repository = new FakeSurveyRepository();
+        repository.SetWorkOrderWithVisit();
+        var order = repository.WorkOrder!;
+        var report = CreateReport(repository.UserId);
+        order.AttachFinalSurveyReport(report, repository.UserId);
+        var service = new SurveyService(repository, new FakeStoredFileStorage());
+
+        await Assert.ThrowsAsync<SurveyForbiddenException>(() => service.DeleteFileAsync(
+            order.Id, null, report.Id, repository.UserId, true, CancellationToken.None));
+        await Assert.ThrowsAsync<SurveyNotFoundException>(() => service.DeleteFileAsync(
+            order.Id, null, Guid.NewGuid(), repository.UserId, true, CancellationToken.None, canOverrideResponsibleDesigner: true));
+        Assert.Equal(report.Id, order.FinalSurveyReportFileId);
+        order.Pause(repository.UserId);
+        await Assert.ThrowsAsync<SurveyConflictException>(() => service.DeleteFileAsync(
+            order.Id, null, report.Id, repository.UserId, true, CancellationToken.None, canOverrideResponsibleDesigner: true));
+        order.Resume(repository.UserId);
+
+        await service.DeleteFileAsync(
+            order.Id, null, report.Id, repository.UserId, true, CancellationToken.None, canOverrideResponsibleDesigner: true);
+        Assert.Null(order.FinalSurveyReportFileId);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Source_file_archives_filter_by_category_and_preserve_files_with_matching_names()
+    {
+        var repository = new FakeSurveyRepository();
+        repository.SetWorkOrderWithVisit();
+        var workOrder = repository.WorkOrder!;
+        var visit = repository.Visit!;
+        var user = repository.UserId;
+        var report = CreateReport(user);
+        var secondReport = CreateReport(user);
+        var sketch = CreateReport(user);
+        var visitReport = CreateReport(user);
+        visit.AddFile(CreateReport(user), SurveyFileCategory.SurveyForm);
+        visit.AddFile(CreateReport(user), SurveyFileCategory.SurveyFormTemplate);
+        visit.AddFile(report, SurveyFileCategory.SurveyRequirement);
+        visit.AddFile(secondReport, SurveyFileCategory.SurveyRequirement);
+        visit.AddFile(sketch, SurveyFileCategory.MeasurementSketch);
+        visit.AttachVisitReport(visitReport);
+        repository.FileAssociations = [new SurveyFileAssociation(repository.ProjectId, visitReport)];
+        var storage = new FakeStoredFileStorage();
+        var service = new SurveyService(repository, storage);
+        var token = CancellationToken.None;
+
+        await Assert.ThrowsAsync<SurveyForbiddenException>(() =>
+            service.DownloadVisitSourceFilesAsync(workOrder.Id, visit.Id, null, user, false, token));
+        Assert.Equal(0, storage.OpenCount);
+
+        async Task<string[]> DownloadEntries(string? category, params Guid[] fileIds)
+        {
+            var result = await service.DownloadVisitSourceFilesAsync(workOrder.Id, visit.Id, category, user, true, token, fileIds);
+            await using var content = result.Content;
+            Assert.Equal("application/zip", result.ContentType);
+            using var zip = new ZipArchive(content, ZipArchiveMode.Read);
+            return zip.Entries.Select(entry => entry.FullName).ToArray();
+        }
+
+        var first = $"SurveyRequirement/{report.OriginalFileName}";
+        var second = $"SurveyRequirement/{Path.GetFileNameWithoutExtension(report.OriginalFileName)} (2).pdf";
+        var templates = new[] { "SurveyFormTemplate/report.pdf", "SurveyFormTemplate/report (2).pdf" };
+        Assert.Equal(templates, await DownloadEntries(nameof(SurveyFileCategory.SurveyFormTemplate)));
+        Assert.Equal([first, second], await DownloadEntries(nameof(SurveyFileCategory.SurveyRequirement)));
+        var allEntries = await DownloadEntries(null);
+        Assert.Equal([.. templates, first, second, $"MeasurementSketch/{report.OriginalFileName}"], allEntries);
+        Assert.Equal([first], await DownloadEntries(nameof(SurveyFileCategory.SurveyRequirement), secondReport.Id));
+        foreach (var (section, expected) in new (string Section, string[] Entries)[]
+        {
+            (nameof(SurveyVisitFileSection.SurveyPack), [.. templates, first, second]),
+            (nameof(SurveyVisitFileSection.VisitResults), ["MeasurementSketch/report.pdf", "VisitReport/report.pdf"])
+        })
+        {
+            var result = await service.DownloadVisitSourceFilesAsync(workOrder.Id, visit.Id, null, user, true, token, section: section);
+            using var zip = new ZipArchive(result.Content, ZipArchiveMode.Read);
+            Assert.Equal(expected, zip.Entries.Select(entry => entry.FullName));
+        }
+        await Assert.ThrowsAsync<SurveyNotFoundException>(() =>
+            DownloadEntries(nameof(SurveyFileCategory.SurveyRequirement), secondReport.Id, sketch.Id));
+        await Assert.ThrowsAsync<SurveyNotFoundException>(() =>
+            service.DownloadVisitSourceFilesAsync(workOrder.Id, visit.Id, nameof(SurveyFileCategory.SitePhoto), user, true, token));
+    }
+
+    [Fact]
+    public async Task Editing_a_planned_order_saves_the_first_visit_and_requirements_together()
+    {
+        var repository = new FakeSurveyRepository { HasProjectAssignment = true };
+        repository.SetWorkOrderWithVisit();
+        var order = repository.WorkOrder!;
+        var visit = repository.Visit!;
+        var date = visit.PlannedDate.AddDays(2);
+        var service = new SurveyService(repository, new FakeStoredFileStorage());
+
+        await service.UpdateWorkOrderAsync(
+            order.Id, order.PlannedSurveyDate, "Check cable access", repository.UserId, false,
+            CancellationToken.None, new UpdateSurveyFirstVisitCommand(visit.Id, date, [new("New Surveyor", "555-0123")]));
+
+        Assert.Equal(1, repository.SaveCount);
+        Assert.Equal("Check cable access", order.Notes);
+        Assert.Equal(date, visit.PlannedDate);
+        Assert.Equal("New Surveyor", Assert.Single(visit.Personnel).Name);
+
+        visit.Start();
+        await Assert.ThrowsAsync<SurveyConflictException>(() => service.UpdateWorkOrderAsync(
+            order.Id, order.PlannedSurveyDate, order.Notes, repository.UserId, false,
+            CancellationToken.None, new UpdateSurveyFirstVisitCommand(visit.Id, date.AddDays(1), [new("New Surveyor", "555-0123")])));
+        Assert.Equal(1, repository.SaveCount);
+        Assert.Equal(date, visit.PlannedDate);
+    }
+
+    [Fact]
+    public async Task Legacy_delete_checks_project_access_and_preserves_cancelled_history()
     {
         var repository = new FakeSurveyRepository();
         var order = new SurveyWorkOrder(repository.ProjectId, 1, SurveyType.InitialSurvey, null, repository.UserId);
+        var visit = new SurveyVisit(order.Id, new DateOnly(2026, 12, 1), SurveyType.InitialSurvey);
+        visit.SetPersonnel([new SurveyPersonnel("Surveyor", "555-0100")]);
+        order.AddVisit(visit);
         repository.Add(order);
         var service = new SurveyService(repository, new FakeStoredFileStorage());
         await Assert.ThrowsAsync<SurveyForbiddenException>(() =>
             service.DeleteWorkOrderAsync(order.Id, repository.UserId, false, CancellationToken.None));
         Assert.Equal(0, repository.SaveCount);
         await service.DeleteWorkOrderAsync(order.Id, repository.UserId, true, CancellationToken.None);
-        Assert.Null(repository.WorkOrder);
+        Assert.Same(order, repository.WorkOrder);
+        Assert.Equal(SurveyWorkOrderStatus.Cancelled, order.Status);
+        Assert.Equal(SurveyVisitStatus.Cancelled, visit.Status);
         Assert.Equal(1, repository.SaveCount);
-        await Assert.ThrowsAsync<SurveyNotFoundException>(() =>
+        await Assert.ThrowsAsync<SurveyConflictException>(() =>
             service.DeleteWorkOrderAsync(order.Id, repository.UserId, true, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Engineering_assignment_is_not_a_responsible_designer_assignment()
+    {
+        var repository = new FakeSurveyRepository
+        {
+            HasProjectAssignment = true,
+            EngineeringOnly = true,
+            JobPositionCode = "DESIGNER"
+        };
+        repository.SetWorkOrderWithVisit();
+        var service = new SurveyService(repository, new FakeStoredFileStorage());
+        await Assert.ThrowsAsync<SurveyForbiddenException>(() =>
+            service.ConfirmVisitAsync(repository.WorkOrder!.Id, repository.Visit!.Id,
+                false, "No site access", repository.UserId, false, CancellationToken.None));
+        Assert.Equal(SurveyVisitStatus.Planned, repository.Visit!.Status);
     }
 
     [Fact]
@@ -82,12 +243,12 @@ public sealed class SurveyServiceTests
     }
 
     [Fact]
-    public async Task Project_cannot_create_a_second_unfinished_work_order()
+    public async Task Project_cannot_create_a_second_non_cancelled_work_order()
     {
         var repository = new FakeSurveyRepository
         {
             HasProjectAssignment = true,
-            HasUnfinishedWorkOrder = true
+            HasNonCancelledWorkOrder = true
         };
         var service = new SurveyService(repository, new FakeStoredFileStorage());
 
@@ -354,7 +515,7 @@ public sealed class SurveyServiceTests
     }
 
     [Fact]
-    public async Task Later_visits_can_be_planned_but_cannot_start_or_confirm_out_of_sequence()
+    public async Task Later_visits_wait_for_the_first_visit_even_when_they_are_already_due()
     {
         var repository = new FakeSurveyRepository { HasProjectAssignment = true, JobPositionCode = "DESIGNER" };
         repository.SetWorkOrderWithVisit();
@@ -370,14 +531,16 @@ public sealed class SurveyServiceTests
         Assert.Equal(SurveyType.ReMeasurement, order.SurveyType);
         Assert.Equal(SurveyVisitStatus.Planned, second.Status);
 
-        await Assert.ThrowsAsync<SurveyConflictException>(() =>
-            service.StartVisitAsync(order.Id, second.Id, user, false, token));
-        await service.StartVisitAsync(order.Id, first.Id, user, false, token);
+        Assert.False(order.StartDueVisit(first.PlannedDate.AddDays(-1)));
+        Assert.Equal(SurveyVisitStatus.Planned, second.Status);
+        Assert.True(order.StartDueVisit(first.PlannedDate));
+        Assert.Equal(SurveyVisitStatus.InProgress, first.Status);
+        Assert.False(order.StartDueVisit(first.PlannedDate));
         await Assert.ThrowsAsync<SurveyConflictException>(() =>
             service.ConfirmVisitAsync(order.Id, second.Id, false, "No access", user, false, token));
-        Assert.Equal(2, repository.SaveCount);
+        Assert.Equal(1, repository.SaveCount);
         await service.CancelVisitAsync(order.Id, first.Id, user, false, token);
-        await service.StartVisitAsync(order.Id, second.Id, user, false, token);
+        Assert.True(order.StartDueVisit(first.PlannedDate));
         Assert.Equal(SurveyVisitStatus.InProgress, second.Status);
     }
 
@@ -479,11 +642,12 @@ public sealed class SurveyServiceTests
         public Guid ProjectId { get; } = Guid.NewGuid();
         public Guid UserId { get; } = Guid.NewGuid();
         public bool HasProjectAssignment { get; init; }
-        public bool HasUnfinishedWorkOrder { get; init; }
+        public bool HasNonCancelledWorkOrder { get; init; }
         public string? JobPositionCode { get; init; }
         public SurveyWorkOrder? WorkOrder { get; private set; }
         public SurveyVisit? Visit { get; private set; }
         public SurveyWorkOrder? AddedWorkOrder { get; private set; }
+        public SurveyVisitFile? RemovedFile { get; private set; }
         public IReadOnlyList<SurveyFileAssociation> FileAssociations { get; set; } = [];
         public int SaveCount { get; private set; }
         private int nextSurveyNumber;
@@ -517,10 +681,13 @@ public sealed class SurveyServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(WorkOrder?.Id == workOrderId ? WorkOrder : null);
 
-        public Task<bool> HasUnfinishedWorkOrderAsync(
+        public Task<bool> HasNonCancelledWorkOrderAsync(
             Guid projectId,
             CancellationToken cancellationToken) =>
-            Task.FromResult(HasUnfinishedWorkOrder);
+            Task.FromResult(HasNonCancelledWorkOrder);
+
+        public Task StartDueVisitsAsync(DateOnly today, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<int> GetNextSurveyNumberAsync(
             Guid projectId,
@@ -543,6 +710,11 @@ public sealed class SurveyServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(HasProjectAssignment);
 
+        public Task<bool> IsResponsibleDesignerAsync(Guid projectId, Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult(HasProjectAssignment && !EngineeringOnly);
+
+        public bool EngineeringOnly { get; init; }
+
         public Task<string?> GetJobPositionCodeAsync(
             Guid userId,
             CancellationToken cancellationToken) =>
@@ -553,12 +725,6 @@ public sealed class SurveyServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(FileAssociations);
 
-        public void Remove(SurveyWorkOrder workOrder)
-        {
-            Assert.Same(WorkOrder, workOrder);
-            WorkOrder = null;
-        }
-
         public void Add(SurveyWorkOrder workOrder) => AddedWorkOrder = WorkOrder = workOrder;
 
         public void Add(StoredFile file)
@@ -568,6 +734,8 @@ public sealed class SurveyServiceTests
         public void Add(SurveyVisitFile file)
         {
         }
+
+        public void Remove(SurveyVisitFile file) => RemovedFile = file;
 
         public void Add(SurveyVisit visit)
         {

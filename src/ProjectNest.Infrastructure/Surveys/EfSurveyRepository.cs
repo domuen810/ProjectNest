@@ -58,6 +58,8 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
                      workOrder.Status == SurveyWorkOrderStatus.InProgress ||
                      workOrder.Status == SurveyWorkOrderStatus.Paused)))
             {
+                HasNonCancelledWorkOrder = dbContext.SurveyWorkOrders.Any(workOrder =>
+                    workOrder.ProjectId == project.Id && workOrder.Status != SurveyWorkOrderStatus.Cancelled),
                 ResponsibleDesignerName = dbContext.ProjectUsers
                     .Where(user => user.Id == project.ResponsibleDesignerId)
                     .Select(user => user.Name)
@@ -77,14 +79,8 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
         bool canManageAllProjects,
         CancellationToken cancellationToken)
     {
-        var query = dbContext.SurveyWorkOrders
-            .AsNoTracking()
-            .Where(workOrder =>
-                canManageAllProjects ||
-                dbContext.ProjectAssignments.Any(assignment =>
-                    assignment.ProjectId == workOrder.ProjectId &&
-                    assignment.DesignerUserId == userId &&
-                    assignment.EndedAt == null));
+        var projectIds = AccessibleProjects(userId, canManageAllProjects).Select(project => project.Id);
+        var query = dbContext.SurveyWorkOrders.AsNoTracking().Where(order => projectIds.Contains(order.ProjectId));
 
         if (projectId.HasValue)
         {
@@ -157,15 +153,37 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
                     .Where(candidate => candidate.Id == workOrderId))
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<bool> HasUnfinishedWorkOrderAsync(
+    public Task<bool> HasNonCancelledWorkOrderAsync(
         Guid projectId,
         CancellationToken cancellationToken) =>
         dbContext.SurveyWorkOrders.AnyAsync(
             order => order.ProjectId == projectId &&
-                     (order.Status == SurveyWorkOrderStatus.Planned ||
-                      order.Status == SurveyWorkOrderStatus.InProgress ||
-                      order.Status == SurveyWorkOrderStatus.Paused),
+                     order.Status != SurveyWorkOrderStatus.Cancelled,
             cancellationToken);
+
+    public async Task StartDueVisitsAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        var orders = await dbContext.SurveyWorkOrders
+            .Where(order => order.Status == SurveyWorkOrderStatus.Planned ||
+                            order.Status == SurveyWorkOrderStatus.InProgress)
+            .Where(order => !order.Visits.Any(visit => visit.Status == SurveyVisitStatus.InProgress))
+            .Where(order => order.Visits
+                .Where(visit => visit.Status == SurveyVisitStatus.Planned)
+                .OrderBy(visit => visit.CreatedAt)
+                .ThenBy(visit => visit.Id)
+                .Select(visit => (DateOnly?)visit.PlannedDate)
+                .FirstOrDefault() <= today)
+            .Include(order => order.Visits)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        foreach (var order in orders)
+        {
+            order.StartDueVisit(today);
+        }
+
+        await SaveChangesAsync(cancellationToken);
+    }
 
     public async Task<int> GetNextSurveyNumberAsync(
         Guid projectId,
@@ -228,11 +246,10 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
         Guid projectId,
         Guid userId,
         CancellationToken cancellationToken) =>
-        dbContext.ProjectAssignments.AnyAsync(
-            assignment =>
-                assignment.ProjectId == projectId &&
-                assignment.DesignerUserId == userId &&
-                assignment.EndedAt == null,
+        AccessibleProjects(userId, false).AnyAsync(project => project.Id == projectId, cancellationToken);
+
+    public Task<bool> IsResponsibleDesignerAsync(Guid projectId, Guid userId, CancellationToken cancellationToken) =>
+        dbContext.Projects.AnyAsync(project => project.Id == projectId && project.ResponsibleDesignerId == userId,
             cancellationToken);
 
     public Task<string?> GetJobPositionCodeAsync(
@@ -289,18 +306,13 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
             .ToArray();
     }
 
-    public void Remove(SurveyWorkOrder workOrder)
-    {
-        dbContext.SurveyVisitFiles.RemoveRange(workOrder.Visits.SelectMany(visit => visit.Files));
-        dbContext.SurveyVisits.RemoveRange(workOrder.Visits);
-        dbContext.SurveyWorkOrders.Remove(workOrder);
-    }
-
     public void Add(SurveyWorkOrder workOrder) => dbContext.SurveyWorkOrders.Add(workOrder);
 
     public void Add(StoredFile file) => dbContext.StoredFiles.Add(file);
 
     public void Add(SurveyVisitFile file) => dbContext.SurveyVisitFiles.Add(file);
+
+    public void Remove(SurveyVisitFile file) => dbContext.SurveyVisitFiles.Remove(file);
 
     public void Add(SurveyVisit visit) => dbContext.SurveyVisits.Add(visit);
 
@@ -319,7 +331,7 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
             IsUniqueViolation(exception, "IX_SurveyWorkOrders_ProjectId"))
         {
             throw new SurveyConflictException(
-                "This project already has an unfinished survey work order.");
+                "This project already has a survey work order. A replacement can only be created after cancellation.");
         }
         catch (DbUpdateException exception) when (
             IsUniqueViolation(exception, "IX_SurveyVisits_SurveyWorkOrderId"))
@@ -339,7 +351,12 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
             : query.Where(project => dbContext.ProjectAssignments.Any(assignment =>
                 assignment.ProjectId == project.Id &&
                 assignment.DesignerUserId == userId &&
-                assignment.EndedAt == null));
+                assignment.EndedAt == null) ||
+                dbContext.ProjectStageAssignments.Any(assignment =>
+                    assignment.ProjectId == project.Id &&
+                    assignment.UserId == userId &&
+                    assignment.Stage == ProjectStage.Engineering &&
+                    assignment.EndedAt == null));
     }
 
     private static IQueryable<SurveyWorkOrder> WithSurveyDetails(
@@ -491,5 +508,5 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
     }
 
     private static StoredFileTimelineView MapStoredFile(StoredFile file) =>
-        new(file.Id, file.OriginalFileName, file.ContentType, file.FileSize, file.UploadedAt);
+        new(file.Id, file.OriginalFileName, file.ContentType, file.FileSize, file.UploadedAt!.Value);
 }

@@ -23,7 +23,9 @@ public sealed record SurveyProjectOption(
     string MallAddress,
     bool HasUnfinishedWorkOrder)
 {
+    public bool HasNonCancelledWorkOrder { get; init; }
     public string? ResponsibleDesignerName { get; init; }
+    public bool CanManageSurveys { get; init; }
 }
 
 public sealed record SurveyWorkspaceRecord(
@@ -39,6 +41,7 @@ public sealed record SurveyWorkspaceView(
 {
     public IReadOnlyList<string> PersonnelNames { get; init; } = [];
     public bool CanOverrideResponsibleDesigner { get; init; }
+    public bool CanDeleteWorkOrders { get; init; }
 }
 
 public sealed record SurveyWorkspaceFilter(
@@ -54,7 +57,18 @@ public sealed record SurveyFileDownload(
     string ContentType,
     Stream Content);
 
+public enum SurveyVisitFileSection
+{
+    SurveyPack,
+    VisitResults
+}
+
 public sealed record SurveyPersonnelInput(string Name, string Phone);
+
+public sealed record UpdateSurveyFirstVisitCommand(
+    Guid VisitId,
+    DateOnly PlannedDate,
+    IReadOnlyList<SurveyPersonnelInput> Personnel);
 
 public sealed record UpdateSurveyVisitCommand(
     DateOnly PlannedDate,

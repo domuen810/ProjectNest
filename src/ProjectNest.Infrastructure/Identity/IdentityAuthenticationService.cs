@@ -65,6 +65,7 @@ public sealed class IdentityAuthenticationService(
             domainUser.SystemRoles.Select(role => role.Code).Order().ToArray(),
             domainUser.MilestonePermissions
                 .Select(permission => permission.PermissionCode)
+                .Where(code => MilestonePermissionCatalog.FindByCode(code) is not null)
                 .Order(StringComparer.Ordinal)
                 .ToArray(),
             GetPermissions(domainUser.SystemRoles));
@@ -111,6 +112,7 @@ public sealed class IdentityAuthenticationService(
             user.SystemRoles.Select(role => role.Code).Order().ToArray(),
             user.MilestonePermissions
                 .Select(permission => permission.PermissionCode)
+                .Where(code => MilestonePermissionCatalog.FindByCode(code) is not null)
                 .Order(StringComparer.Ordinal)
                 .ToArray(),
             GetPermissions(user.SystemRoles));

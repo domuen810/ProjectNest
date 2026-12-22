@@ -35,6 +35,5 @@ public class ReworkRecord
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         RecordedByUserId = recordedByUserId;
         RecordedAt = DateTime.UtcNow;
-        // Quality-related photos and file associations will be handled later through StoredFile.
     }
 }

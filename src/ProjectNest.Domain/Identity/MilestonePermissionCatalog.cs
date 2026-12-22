@@ -9,7 +9,6 @@ public static class MilestonePermissionCatalog
             new("production.order.create", "Create Production Order"),
             new("production.workshop.assign", "Workshop Responsibility Assignment"),
             new("production.workshop.progress", "Workshop Progress Update"),
-            new("production.workshop.confirm", "Workshop Completion Confirmation"),
             new("production.preassembly.inspect", "Pre-assembly Inspection"),
             new("production.final.approve", "Final Production Approval"),
             new("production.quality.first.inspect", "First Quality Inspection"),
