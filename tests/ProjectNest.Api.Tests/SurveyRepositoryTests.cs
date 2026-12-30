@@ -303,6 +303,8 @@ public sealed class SurveyRepositoryTests
         Assert.Equal("FollowUpSurvey", result.SurveyType);
         Assert.Equal(["InitialSurvey", "FollowUpSurvey"], result.Visits.Select(visit => visit.SurveyType));
         Assert.All(result.Visits, visit => Assert.Equal("Planned", visit.Status));
+        Assert.Single(await repository.GetWorkOrdersAsync(null, null, null,
+            "SV001-PRJ-TYPE", userId, true, CancellationToken.None));
         Assert.Empty(await repository.GetWorkOrdersAsync(project.Id, SurveyType.InitialSurvey,
             null, null, userId, true, CancellationToken.None));
     }

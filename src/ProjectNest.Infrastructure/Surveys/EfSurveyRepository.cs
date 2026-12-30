@@ -115,7 +115,8 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
                         person.Phone.ToLower().Contains(searchTerm))) ||
                 dbContext.Projects.Any(project =>
                     project.Id == workOrder.ProjectId &&
-                    (project.ProjectNumber.ToLower().Contains(searchTerm) ||
+                    (("sv" + (workOrder.SurveyNumber < 10 ? "00" : workOrder.SurveyNumber < 100 ? "0" : "") +
+                      workOrder.SurveyNumber.ToString() + "-" + project.ProjectNumber.ToLower()).Contains(searchTerm) ||
                      project.BrandNameSnapshot.ToLower().Contains(searchTerm) ||
                      project.MallNameSnapshot.ToLower().Contains(searchTerm))));
         }
@@ -185,9 +186,7 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
         await SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<int> GetNextSurveyNumberAsync(
-        Guid projectId,
-        CancellationToken cancellationToken)
+    public async Task<int> GetNextSurveyNumberAsync(CancellationToken cancellationToken)
     {
         var connection = dbContext.Database.GetDbConnection();
         var openedConnection = connection.State != ConnectionState.Open;
@@ -199,18 +198,8 @@ public sealed class EfSurveyRepository(ProjectNestDbContext dbContext) : ISurvey
         try
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = """
-                INSERT INTO "SurveyWorkOrderNumberCounters" ("ProjectId", "LastIssuedNumber")
-                VALUES (@projectId, 1)
-                ON CONFLICT ("ProjectId") DO UPDATE
-                SET "LastIssuedNumber" = "SurveyWorkOrderNumberCounters"."LastIssuedNumber" + 1
-                RETURNING "LastIssuedNumber";
-                """;
+            command.CommandText = """SELECT nextval('"SurveyWorkOrderNumbers"');""";
             command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
-            var projectIdParameter = command.CreateParameter();
-            projectIdParameter.ParameterName = "projectId";
-            projectIdParameter.Value = projectId;
-            command.Parameters.Add(projectIdParameter);
 
             var result = await command.ExecuteScalarAsync(cancellationToken);
             if (result is null or DBNull)

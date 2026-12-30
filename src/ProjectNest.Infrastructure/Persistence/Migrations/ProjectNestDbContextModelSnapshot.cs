@@ -22,6 +22,8 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("SurveyWorkOrderNumbers");
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -1259,10 +1261,10 @@ namespace ProjectNest.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"Status\" <> 3");
 
-                    b.HasIndex("UpdatedByUserId");
-
-                    b.HasIndex("ProjectId", "SurveyNumber")
+                    b.HasIndex("SurveyNumber")
                         .IsUnique();
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.ToTable("SurveyWorkOrders", null, t =>
                         {

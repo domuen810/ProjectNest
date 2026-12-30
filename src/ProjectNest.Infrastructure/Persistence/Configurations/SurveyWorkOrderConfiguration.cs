@@ -35,7 +35,7 @@ public sealed class SurveyWorkOrderConfiguration : IEntityTypeConfiguration<Surv
         builder.Property(order => order.UpdatedByUserId).IsRequired();
         builder.Property(order => order.UpdatedAt).IsRequired();
         builder.Property(order => order.Version).IsConcurrencyToken().ValueGeneratedNever();
-        builder.HasIndex(order => new { order.ProjectId, order.SurveyNumber })
+        builder.HasIndex(order => order.SurveyNumber)
             .IsUnique();
         builder.HasIndex(order => order.ProjectId)
             .IsUnique()

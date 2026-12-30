@@ -689,9 +689,7 @@ public sealed class SurveyServiceTests
         public Task StartDueVisitsAsync(DateOnly today, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<int> GetNextSurveyNumberAsync(
-            Guid projectId,
-            CancellationToken cancellationToken) =>
+        public Task<int> GetNextSurveyNumberAsync(CancellationToken cancellationToken) =>
             Task.FromResult(++nextSurveyNumber);
 
         public Task<bool> ProjectExistsAsync(

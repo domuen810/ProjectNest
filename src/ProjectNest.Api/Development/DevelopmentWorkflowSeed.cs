@@ -37,7 +37,7 @@ internal sealed class DevelopmentWorkflowSeed(
             user.SystemRoles.Any(role => role.Code == "ADMIN"));
         var plannedDate = DateOnly.FromDateTime(
             TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Pacific/Auckland")).AddDays(2);
-        var survey = new SurveyWorkOrder(projectId, await surveys.GetNextSurveyNumberAsync(projectId, default),
+        var survey = new SurveyWorkOrder(projectId, await surveys.GetNextSurveyNumberAsync(default),
             SurveyType.ReMeasurement, plannedDate, actor.Id, notes);
         var visit = new SurveyVisit(survey.Id, plannedDate, SurveyType.ReMeasurement);
         visit.SetPersonnel([new SurveyPersonnel("Taylor Dale", "+1-202-555-0158")]);
@@ -102,7 +102,7 @@ internal sealed class DevelopmentWorkflowSeed(
 
         db.DirectoryFiles.Add(new DirectoryFile(brand.Id, null, await Attach("Brand", admin.Id)));
         db.DirectoryFiles.Add(new DirectoryFile(null, mall.Id, await Attach("Mall", admin.Id)));
-        var survey = new SurveyWorkOrder(project.Id, await surveys.GetNextSurveyNumberAsync(project.Id, default),
+        var survey = new SurveyWorkOrder(project.Id, await surveys.GetNextSurveyNumberAsync(default),
             SurveyType.InitialSurvey, today, admin.Id, "Verify island footprint and cable access");
         var visit = new SurveyVisit(survey.Id, today);
         visit.SetPersonnel([new SurveyPersonnel("Taylor Dale", "+1-202-555-0158")]);

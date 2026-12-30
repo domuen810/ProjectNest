@@ -53,6 +53,7 @@ public class ProjectNestDbContext : IdentityDbContext<ApplicationUser, Applicati
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasSequence<int>("SurveyWorkOrderNumbers");
         modelBuilder.SharedTypeEntity<Dictionary<string, object>>("ProjectNumberCounters", counter =>
         {
             counter.IndexerProperty<Guid>("BrandId");
