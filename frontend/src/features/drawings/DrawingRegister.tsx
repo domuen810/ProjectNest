@@ -1,3 +1,4 @@
+import './register.css'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { projectLinks } from '../../components/ProjectTabs'
@@ -83,7 +84,7 @@ function Register({ records }: { records: RegisterProject[] }) {
       <div className="flex gap-3">
         <div className="relative flex-1">
           <span aria-hidden="true" className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-          <input type="search" aria-label="Search drawings" className={input + ' pl-10 py-2'}
+          <input type="search" aria-label="Search drawings" className={'form-input ' + input + ' pl-10 py-2'}
             placeholder="Search by project no., brand, mall or designer…" value={params.get('q') ?? ''}
             onChange={e => update('q', e.target.value)} />
         </div>
@@ -95,7 +96,7 @@ function Register({ records }: { records: RegisterProject[] }) {
       <div id="drawing-filters" className={expanded ? 'grid gap-3 grid-cols-2 lg:grid-cols-5' : 'hidden'}>
         {fields.map(([key, label, all]) =>
           <label key={key} className="text-label-sm text-on-surface-variant">{label}
-            <select className={input + ' mt-2'} value={params.get(key) ?? ''} onChange={e => update(key, e.target.value)}>
+            <select className={'form-select ' + input + ' mt-2'} value={params.get(key) ?? ''} onChange={e => update(key, e.target.value)}>
               <option value="">{all}</option>
               {key === 'stage'
                 ? [...stageOptions, { value: 'No revisions', name: 'No revisions' }].map(({ value, name }) =>
@@ -164,13 +165,13 @@ function Register({ records }: { records: RegisterProject[] }) {
       }}>
         <h2 id="revision-heading" className="text-title-lg font-semibold">Create Project Drawing</h2>
         <label className="block text-label-lg">Project
-          <select name="project" required className={input + ' mt-2'}>
+          <select name="project" required className={'form-select ' + input + ' mt-2'}>
             <option value="">Select project</option>
             {editable.map(p => <option key={p.id} value={p.id}>{p.number} · {p.brand} · {p.mall}</option>)}
           </select>
         </label>
         <label className="block text-label-lg">Drawing Stage
-          <select name="stage" className={input + ' mt-2'} defaultValue={stageOptions.find(stage => stage.value === params.get('stage'))?.value ?? stageOptions[0].value}>
+          <select name="stage" className={'form-select ' + input + ' mt-2'} defaultValue={stageOptions.find(stage => stage.value === params.get('stage'))?.value ?? stageOptions[0].value}>
             {stageOptions.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
           </select>
         </label>

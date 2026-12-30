@@ -16,7 +16,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
   const navigate = useNavigate()
   const { pathname, search, state } = useLocation()
-  const [register, setRegister] = useState<HTMLElement | null>(null)
   const [overviewData, setOverviewData] = useState<{ id: string; projectNumber: string; brandNameSnapshot: string; mallNameSnapshot: string; status: number }>()
   const [sections, setSections] = useState<HTMLElement | null>(null)
   const url = new URL(src, window.location.origin)
@@ -71,7 +70,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
         doc.head.append(stylesheet)
       }
     }
-    setRegister(doc?.getElementById('drawing-register') ?? null)
     const tabs = doc?.getElementById('project-sections')
     if (doc && tabs && projectId) {
       const header = doc.getElementById('project-overview-header')
@@ -126,7 +124,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
           </div>
         </div>
       )}
-      {register && createPortal(<DrawingRegister />, register)}
       {sections && projectId && createPortal(
         <ProjectTabs project={overview && overviewData?.id === projectId ? overviewData : undefined} projectId={projectId} active={overview ? 'Overview' : 'Surveys'} />,
         sections,
@@ -157,7 +154,7 @@ export function DrawingsPreview() {
   const projectId = params.get('projectId')
   return projectId
     ? <ProjectDrawingsPage projectId={projectId} />
-    : <StitchScreen screen="08a-drawings-register" title="08a — Global Drawings Register" />
+    : <div className="native-register"><div className="space-y-6"><DrawingRegister /></div></div>
 }
 
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {
