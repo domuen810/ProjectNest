@@ -35,10 +35,10 @@ import type {
   SurveyVisit,
 } from '../../types'
 
-import { visitTypes, visitTypeLabel } from './surveyTypes'
+import { surveyIdentifier, surveyRegisterVisit, visitTypes, visitTypeLabel } from './surveyTypes'
 
 const surveyTypes = Object.keys(visitTypes)
-const workOrderStatuses = ['Planned', 'InProgress', 'Paused', 'Completed', 'Cancelled']
+const visitStatuses = ['Planned', 'InProgress', 'Completed', 'Cancelled']
 type SurveyVisitAction = 'edit' | 'source-file' | 'report' | 'confirm'
 type SurveyWorkOrderAction = 'edit' | 'add-visit' | 'final-report' | 'complete' | 'cancel'
 const fileCategories = [
@@ -746,7 +746,7 @@ function SurveyWorkOrderCard({
       {expanded && (
         <div className="survey-work-order-content stitch-work-order-detail">
           <div className="stitch-detail-breadcrumb">
-            <span>Projects / {record.projectNumber} / Surveys / SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</span>
+            <span>Projects / {record.projectNumber} / Surveys / {surveyIdentifier(workOrder.surveyNumber, record.projectNumber)}</span>
             <div><button onClick={onToggleExpanded} type="button">← Return to Surveys Register</button><Link to={`/projects/${record.projectId}`}>Open Project →</Link></div>
           </div>
           <section className="stitch-project-header-card">
@@ -755,7 +755,7 @@ function SurveyWorkOrderCard({
                 <span>{record.projectNumber}</span>
                 <span>Type: {visitTypeLabel(workOrder.surveyType)}</span>
               </div>
-              <h2 className="workspace-record-title">Survey Work Order: SWO-{String(workOrder.surveyNumber).padStart(3, '0')}</h2>
+              <h2 className="workspace-record-title">Survey Work Order: {surveyIdentifier(workOrder.surveyNumber, record.projectNumber)}</h2>
               <p>Created {formatDateTime(workOrder.createdAt)} · Current Responsible Designer: {designerName}</p>
             </div>
             <div className="stitch-order-state">
@@ -768,7 +768,6 @@ function SurveyWorkOrderCard({
             <Link className="active" to={`/surveys?projectId=${record.projectId}`}>Surveys</Link>
             <Link to={`/drawings?projectId=${record.projectId}`}>Drawings</Link>
             <Link to={`/production?projectId=${record.projectId}`}>Production</Link>
-            <Link to={`/projects/${record.projectId}#timeline`}>History</Link>
           </nav>
           {project && (
             <ProjectSummaryCard
@@ -1291,7 +1290,7 @@ export default function SurveyWorkspacePage() {
   const createSurveyButtonRef = useRef<HTMLButtonElement>(null)
   const projectId = searchParams.get('projectId') ?? ''
   const surveyType = searchParams.get('surveyType') ?? ''
-  const status = searchParams.get('status') ?? ''
+  const visitStatus = searchParams.get('visitStatus') ?? ''
   const search = searchParams.get('search') ?? ''
 
   useEffect(() => {
@@ -1313,7 +1312,6 @@ export default function SurveyWorkspacePage() {
       setWorkspace(await fetchSurveyWorkspace({
         projectId: projectId || undefined,
         surveyType: surveyType || undefined,
-        status: status || undefined,
         search: search || undefined,
       }))
     } catch (loadError: unknown) {
@@ -1321,7 +1319,7 @@ export default function SurveyWorkspacePage() {
     } finally {
       setIsLoading(false)
     }
-  }, [projectId, search, status, surveyType])
+  }, [projectId, search, surveyType])
 
   useEffect(() => {
     void loadWorkspace()
@@ -1387,15 +1385,17 @@ export default function SurveyWorkspacePage() {
 
   const isWorkOrderDetailPage = Boolean(workOrderId)
   const selectedWorkOrder = workspace?.workOrders.find(({ workOrder }) => workOrder.id === workOrderId)
+  const visibleWorkOrders = workspace?.workOrders.filter(({ workOrder }) =>
+    !visitStatus || surveyRegisterVisit(workOrder.visits)?.status === visitStatus) ?? []
   const workOrdersToShow = isWorkOrderDetailPage
     ? selectedWorkOrder ? [selectedWorkOrder] : []
-    : workspace?.workOrders.filter(({ workOrder }) => expandedWorkOrderIds.has(workOrder.id)) ?? []
+    : visibleWorkOrders.filter(({ workOrder }) => expandedWorkOrderIds.has(workOrder.id))
 
   return (
     <div className="stitch-surveys-page">
       {!isWorkOrderDetailPage && <header className="stitch-register-title-row survey-sticky-heading">
         <div>
-          <RegisterTitle title="Surveys" count={workspace?.workOrders.length} as="h2" />
+          <RegisterTitle title="Surveys" count={workspace ? visibleWorkOrders.length : undefined} as="h2" />
         </div>
         <div className="stitch-register-create">
           <button
@@ -1481,10 +1481,10 @@ export default function SurveyWorkspacePage() {
         </div>
         <div className="stitch-filter-grid">
           <label className="field">
-            <span>Work Order Status</span>
-            <select onChange={(event) => updateFilter('status', event.target.value)} value={status}>
-              <option value="">All Work Order Statuses</option>
-              {workOrderStatuses.map((value) => <option key={value} value={value}>{displayValue(value)}</option>)}
+            <span>Visit Status</span>
+            <select onChange={(event) => updateFilter('visitStatus', event.target.value)} value={visitStatus}>
+              <option value="">All Visit Statuses</option>
+              {visitStatuses.map((value) => <option key={value} value={value}>{displayValue(value)}</option>)}
             </select>
           </label>
           <label className="field">
@@ -1514,7 +1514,7 @@ export default function SurveyWorkspacePage() {
         )}
         {isLoading && <div className="state-block">Loading survey records…</div>}
         {error && <div className="alert alert-error" role="alert"><strong>Survey records could not be loaded</strong><p>{error}</p></div>}
-        {!isWorkOrderDetailPage && !isLoading && !error && workspace?.workOrders.length === 0 && (
+        {!isWorkOrderDetailPage && !isLoading && !error && workspace && visibleWorkOrders.length === 0 && (
           <p className="timeline-empty">No survey work orders match these filters.</p>
         )}
         {isWorkOrderDetailPage && !isLoading && !error && !selectedWorkOrder && (
@@ -1524,14 +1524,13 @@ export default function SurveyWorkspacePage() {
             <Link className="button button-secondary button-small" to="/surveys">Return to Surveys Register</Link>
           </div>
         )}
-        {!isWorkOrderDetailPage && !isLoading && !error && Boolean(workspace?.workOrders.length) && (
+        {!isWorkOrderDetailPage && !isLoading && !error && visibleWorkOrders.length > 0 && (
           <div className="stitch-table-scroll" role="region" aria-label="Scrollable Survey Work Orders table" tabIndex={0}>
             <table className="stitch-survey-table">
               <thead>
                 <tr>
                   <th>Project Number</th>
                   <th>Survey Work Order Number</th>
-                  <th>Work Order Status</th>
                   <th>Current / Next Visit</th>
                   <th>Visit Status</th>
                   <th>Planned Date</th>
@@ -1541,9 +1540,8 @@ export default function SurveyWorkspacePage() {
                 </tr>
               </thead>
               <tbody>
-                {workspace!.workOrders.map((record) => {
-                  const activeVisit = record.workOrder.visits.find((visit) =>
-                    visit.status === 'InProgress' || visit.status === 'Planned')
+                {visibleWorkOrders.map((record) => {
+                  const activeVisit = surveyRegisterVisit(record.workOrder.visits)
                   const nextVisit = record.workOrder.visits.at(
                     Math.min(record.workOrder.visits.length, (activeVisit
                       ? record.workOrder.visits.indexOf(activeVisit) + 1
@@ -1559,7 +1557,7 @@ export default function SurveyWorkspacePage() {
                         onClick={() => toggleWorkOrderExpansion(openId)}
                         type="button"
                       >
-                        SWO-{String(record.workOrder.surveyNumber).padStart(3, '0')}
+                        {surveyIdentifier(record.workOrder.surveyNumber, record.projectNumber)}
                         <span className="visually-hidden survey-work-order-summary">
                           <strong>{record.projectNumber}_{String(record.workOrder.surveyNumber).padStart(3, '0')}_site_survey</strong>
                           <span>{visitTypeLabel(record.workOrder.surveyType)}</span>
@@ -1568,12 +1566,11 @@ export default function SurveyWorkspacePage() {
                           <span className="survey-work-order-summary-progress">Progress: {currentSurveyNode(record.workOrder).label}</span>
                         </span>
                       </button></td>
-                      <td><span className={`survey-status survey-status--${record.workOrder.status.toLowerCase()}`}>{displayValue(record.workOrder.status)}</span></td>
                       <td>
                         <div>{activeVisit ? `Visit ${record.workOrder.visits.indexOf(activeVisit) + 1}` : record.workOrder.visits.length ? `${record.workOrder.visits.length} Visit(s)` : 'No Visit'}</div>
                         {nextVisit && <small>Next: Visit {record.workOrder.visits.indexOf(nextVisit) + 1}</small>}
                       </td>
-                      <td>{activeVisit ? displayValue(activeVisit.status) : record.workOrder.status === 'Completed' ? 'Completed' : '—'}</td>
+                      <td>{activeVisit ? displayValue(activeVisit.status) : '—'}</td>
                       <td>{activeVisit ? formatDate(activeVisit.plannedDate) : '—'}</td>
                       <td>{activeVisit?.personnel.map((person) => person.name).join(', ') || '—'}</td>
                       <td>{record.workOrder.finalSurveyReportFile ? 'Uploaded' : 'Missing'}</td>

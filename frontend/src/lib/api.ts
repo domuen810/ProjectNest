@@ -657,18 +657,22 @@ export async function fetchDrawingRevision(id: string, signal?: AbortSignal): Pr
 }
 
 export async function createDrawingRevision(input: {
-  projectId: string; stage: string; changeScope: string; changeReason: string
+  projectId: string; stage: string; firstVersion?: boolean; changeScope: string; changeReason: string
   changeSummary: string; feedbackOrChangeRequest: string; affectedPagesOrAreas: string
   files: Array<{ file: File; role: string }>
 }): Promise<DrawingRevisionRecord> {
   const form = new FormData()
   form.append('projectId', input.projectId)
   form.append('stage', input.stage)
-  form.append('changeScope', input.changeScope)
-  form.append('changeReason', input.changeReason)
-  form.append('changeSummary', input.changeSummary)
-  form.append('feedbackOrChangeRequest', input.feedbackOrChangeRequest)
-  form.append('affectedPagesOrAreas', input.affectedPagesOrAreas)
+  form.append('changeScope', input.firstVersion ? 'FullSet' : input.changeScope)
+  form.append('changeReason', input.firstVersion ? 'Other' : input.changeReason)
+  if (input.firstVersion) {
+    form.append('firstVersion', 'true')
+  } else {
+    form.append('changeSummary', input.changeSummary)
+    form.append('feedbackOrChangeRequest', input.feedbackOrChangeRequest)
+    form.append('affectedPagesOrAreas', input.affectedPagesOrAreas)
+  }
   input.files.forEach(({ file, role }) => {
     form.append('files', file)
     form.append('fileRoles', role)

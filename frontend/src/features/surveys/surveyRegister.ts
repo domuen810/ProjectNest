@@ -1,7 +1,8 @@
+import { workspacePageSize } from '../../components/WorkspaceTable'
 import { surveyActions } from './surveyActions'
 import { fetchSurveyWorkspace } from '../../lib/api'
 import type { SurveyWorkspace } from '../../types'
-import { visitTypes, visitTypeLabel, surveyNumber, surveyPreviewUrl } from './surveyTypes'
+import { visitTypes, visitTypeLabel, surveyIdentifier, surveyPreviewUrl, surveyRegisterVisit } from './surveyTypes'
 
 function label(value: string) {
   return value.replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -11,11 +12,9 @@ function registerRows(workspace: SurveyWorkspace) {
   const projects = new Map(workspace.projects.map(project => [project.id, project]))
   return workspace.workOrders.map(({ workOrder, projectId, projectNumber, brandNameSnapshot, mallNameSnapshot }) => {
     const { visits } = workOrder
-    const visit = visits.find(item => item.status === 'InProgress')
-      ?? visits.find(item => item.status === 'Planned')
-      ?? visits.at(-1)
+    const visit = surveyRegisterVisit(visits)
     const next = visit && visits.slice(visits.indexOf(visit) + 1).find(item => item.status === 'Planned')
-    const number = surveyNumber(workOrder.surveyNumber)
+    const number = surveyIdentifier(workOrder.surveyNumber, projectNumber)
     return {
       id: workOrder.id, projectId, projectNumber, number,
       canEdit: projects.get(projectId)?.canManageSurveys === true &&
@@ -25,7 +24,6 @@ function registerRows(workspace: SurveyWorkspace) {
       brand: brandNameSnapshot,
       mall: mallNameSnapshot,
       designer: projects.get(projectId)?.responsibleDesignerName || 'Unassigned',
-      status: label(workOrder.status),
       visitType: visit ? visitTypeLabel(visit.surveyType) : '',
       visitStatus: visit ? label(visit.status) : '',
       visit: visit ? `Visit ${visits.indexOf(visit) + 1} · ${visitTypeLabel(visit.surveyType)}` : '—',
@@ -39,7 +37,7 @@ function registerRows(workspace: SurveyWorkspace) {
 
 export type SurveyRow = ReturnType<typeof registerRows>[number]
 
-function renderRow(template: HTMLTemplateElement, row: SurveyRow, toggleActions: ReturnType<typeof surveyActions>) {
+function renderRow(template: HTMLTemplateElement, row: SurveyRow, bindActions: ReturnType<typeof surveyActions>) {
   const tr = template.content.firstElementChild!.cloneNode(true) as HTMLTableRowElement
   const cells = tr.cells
   cells[0].textContent = row.projectNumber
@@ -48,20 +46,25 @@ function renderRow(template: HTMLTemplateElement, row: SurveyRow, toggleActions:
   view.textContent = row.number
   tr.onclick = event => {
     const target = event.target as Element
-    if (target.closest('a, button') || cells[8].contains(target)) return
+    if (target.closest('a, button') || cells[cells.length - 1].contains(target)) return
     if (tr.ownerDocument.getSelection()?.isCollapsed === false) return
     view.click()
   }
-  cells[2].firstElementChild!.textContent = row.status
-  cells[3].firstElementChild!.textContent = row.visit
-  cells[3].lastElementChild!.textContent = row.next
-  cells[4].firstElementChild!.textContent = row.visitStatus || '—'
-  cells[5].textContent = row.plannedDate || '—'
-  cells[6].textContent = row.personnel
-  cells[7].firstElementChild!.textContent = row.report
+  cells[2].firstElementChild!.textContent = row.visit
+  cells[2].lastElementChild!.textContent = row.next
+  if (row.visitStatus) {
+    const status = cells[3].firstElementChild!
+    status.textContent = row.visitStatus
+    status.classList.add(`survey-status--${row.visitStatus.replaceAll(' ', '').toLowerCase()}`)
+  } else {
+    cells[3].textContent = '—'
+  }
+  cells[4].textContent = row.plannedDate || '—'
+  cells[5].textContent = row.personnel
+  cells[6].firstElementChild!.textContent = row.report
   const trigger = tr.querySelector('button')!
-  trigger.setAttribute('aria-label', `Actions for ${row.projectNumber} / ${row.number}`)
-  trigger.onclick = () => toggleActions(trigger, row)
+  trigger.setAttribute('aria-label', `Actions for ${row.number}`)
+  bindActions(trigger, row)
   return tr
 }
 
@@ -91,9 +94,8 @@ export function bindSurveyRegister(
   controls.replaceChildren()
   let rows: SurveyRow[] = []
   let page = 1
-  const pageSize = 5
   let workspace: SurveyWorkspace
-  const toggleActions = surveyActions(doc, cancelled => {
+  const bindActions = surveyActions(doc, cancelled => {
     const workOrders = workspace.workOrders.map(record =>
       record.workOrder.id === cancelled.workOrder.id ? cancelled : record)
     const projectOrders = workOrders.filter(record => record.projectId === cancelled.projectId)
@@ -153,14 +155,14 @@ export function bindSurveyRegister(
       && [row.number, row.projectNumber, row.brand, row.mall].some(value => value.toLocaleLowerCase().includes(query)))
     count.textContent = String(matches.length)
     count.hidden = false
-    page = Math.min(page, Math.max(1, Math.ceil(matches.length / pageSize)))
-    const offset = (page - 1) * pageSize
-    const visible = matches.slice(offset, offset + pageSize)
-    body.replaceChildren(...visible.map(row => renderRow(template, row, toggleActions)))
+    page = Math.min(page, Math.max(1, Math.ceil(matches.length / workspacePageSize)))
+    const offset = (page - 1) * workspacePageSize
+    const visible = matches.slice(offset, offset + workspacePageSize)
+    body.replaceChildren(...visible.map(row => renderRow(template, row, bindActions)))
     summary.textContent = matches.length
       ? `Showing ${visible.length} of ${matches.length}`
       : 'No Survey Work Orders match your current filters'
-    const pages = Math.ceil(matches.length / pageSize)
+    const pages = Math.ceil(matches.length / workspacePageSize)
     previous.disabled = page === 1
     next.disabled = page >= pages
     controls.replaceChildren(previous)
@@ -194,7 +196,6 @@ export function bindSurveyRegister(
       function choices(values: string[]) {
         return new Map(values.map(value => [value, value]))
       }
-      optionsByField.status = choices(['Planned', 'In Progress', 'Paused', 'Completed', 'Cancelled'])
       optionsByField.visitType = choices(Object.values(visitTypes))
       optionsByField.visitStatus = choices(['Planned', 'In Progress', 'Completed', 'Cancelled'])
       optionsByField.report = choices(['Ready', 'Missing'])

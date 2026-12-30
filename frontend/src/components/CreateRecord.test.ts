@@ -20,7 +20,7 @@ function mount(screen: string, responses: Record<string, unknown>, listing = fal
     if (!(url in responses)) throw new Error(url)
     return Response.json(responses[url])
   })
-  new Function('document', 'window', 'fetch', read('directory.js') +
+  new Function('document', 'window', 'fetch', read('workspace-list.js') + read('directory.js') +
     read(listing ? 'contacts-register.js' : 'create-record.js'))(doc, { top: { location: { assign } }, addEventListener: vi.fn() }, fetch)
   return { doc, page: within(doc.body), assign, fetch }
 }

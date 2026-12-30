@@ -6,7 +6,7 @@ import {
 } from '../../lib/api'
 import { confirmWorkspaceAction } from '../../lib/popupDismissal'
 import type { SurveyPersonnel, SurveyVisit, SurveyWorkspace, SurveyWorkspaceRecord } from '../../types'
-import { surveyNumber, surveyPackCategories, surveyPreviewUrl, visitTypeLabel, visitTypes } from './surveyTypes'
+import { surveyIdentifier, surveyPackCategories, surveyPreviewUrl, visitTypeLabel, visitTypes } from './surveyTypes'
 
 const field = 'mt-1 w-full rounded-xl border-outline-variant text-body-sm text-on-surface px-3 py-2 focus:border-on-surface focus:ring-0'
 const secondary = 'rounded-xl border border-outline-variant px-4 py-2 text-label-lg font-label-lg hover:bg-surface-container'
@@ -179,7 +179,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
                     {item.projectNumber} · {item.brandNameSnapshot} · {item.mallNameSnapshot}
                   </option>)}
                 </select></label>
-              </div> : <p>{target.record.projectNumber} · {surveyNumber(target.record.workOrder.surveyNumber)}</p>}
+              </div> : <p>{surveyIdentifier(target.record.workOrder.surveyNumber, target.record.projectNumber)}</p>}
               {project && <dl className="grid grid-cols-2 gap-3 rounded-xl bg-surface-container-low p-4">
                 {Object.entries({
                   Brand: project.brandNameSnapshot, Mall: project.mallNameSnapshot,
@@ -192,7 +192,7 @@ export default function SurveyEditor({ workspace, target, onClose, onSaved }: Pr
               </dl>}
               {blocked && <p role="alert" className="text-error">This project already has a survey work order. A replacement can only be created after cancellation.{' '}
                 {existing && <a className="underline" target="_top" href={surveyPreviewUrl(existing.workOrder.id)}>Open work order</a>}</p>}
-            </section> : <p>{target.record.projectNumber} · {surveyNumber(target.record.workOrder.surveyNumber)}</p>}
+            </section> : <p>{surveyIdentifier(target.record.workOrder.surveyNumber, target.record.projectNumber)}</p>}
             {(target.mode === 'create' || target.mode === 'order') && <section className={group}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-title-md font-title-md">Work Order Information</h3>

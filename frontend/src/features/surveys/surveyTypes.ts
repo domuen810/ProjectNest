@@ -1,3 +1,5 @@
+import type { SurveyVisit } from '../../types'
+
 export const visitTypes = {
   InitialSurvey: 'Initial Survey',
   ReMeasurement: 'Re-measurement',
@@ -26,5 +28,15 @@ export function surveyPreviewUrl(id: string, edit = false) {
 }
 
 export function surveyNumber(number: number) {
-  return `SWO-${String(number).padStart(3, '0')}`
+  return `SV${String(number).padStart(3, '0')}`
+}
+
+export function surveyIdentifier(number: number, projectNumber: string) {
+  return `${surveyNumber(number)}-${projectNumber}`
+}
+
+export function surveyRegisterVisit(visits: SurveyVisit[]) {
+  return visits.find(visit => visit.status === 'InProgress')
+    ?? visits.find(visit => visit.status === 'Planned')
+    ?? visits.at(-1)
 }

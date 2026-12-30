@@ -9,6 +9,7 @@ import SurveyPreview from '../features/surveys/SurveyPreview'
 import { surveyPreviewUrl } from '../features/surveys/surveyTypes'
 import { bindSurveyRegister } from '../features/surveys/surveyRegister'
 import { bindPopupDismissal } from '../lib/popupDismissal'
+import { RECORD_COUNTS_CHANGED_EVENT } from '../lib/api'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 function PreviewFrame({ src, title }: { src: string; title: string }) {
@@ -16,10 +17,13 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   const navigate = useNavigate()
   const { pathname, search, state } = useLocation()
   const [register, setRegister] = useState<HTMLElement | null>(null)
+  const [overviewData, setOverviewData] = useState<{ id: string; projectNumber: string; brandNameSnapshot: string; mallNameSnapshot: string; status: number }>()
   const [sections, setSections] = useState<HTMLElement | null>(null)
   const url = new URL(src, window.location.origin)
   const projectId = url.searchParams.get('projectId')
   const overview = url.pathname.endsWith('/05-project-overview.html')
+  const portfolio = url.pathname.endsWith('/02-company-portfolio-overview.html')
+  const frameRef = useRef<HTMLIFrameElement>(null)
   const [preview, setPreview] = useState<HTMLElement | null>(null)
   const [creation, setCreation] = useState<{
     mount: HTMLElement; workspace: SurveyWorkspace; projectId: string
@@ -27,6 +31,17 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   const loadId = useRef(0)
   const cleanupPopups = useRef<() => void>(undefined)
   const showAnyway = useRef(false)
+
+  useEffect(() => {
+    if (!portfolio) return
+    const refresh = () => frameRef.current?.contentDocument?.dispatchEvent(new Event('projectnest:refresh-overview'))
+    window.addEventListener(RECORD_COUNTS_CHANGED_EVENT, refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener(RECORD_COUNTS_CHANGED_EVENT, refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [portfolio])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -49,14 +64,24 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       for (const selector of ['body > aside, body > div > aside, body > dialog > aside', 'header']) {
         doc.querySelector<HTMLElement>(selector)?.style.setProperty('display', 'none', 'important')
       }
-      const stylesheet = doc.createElement('link')
-      stylesheet.rel = 'stylesheet'
-      stylesheet.href = '/stitch/workspace-actions.css'
-      doc.head.append(stylesheet)
+      if (!doc.head.querySelector('link[href$="/workspace-actions.css"]')) {
+        const stylesheet = doc.createElement('link')
+        stylesheet.rel = 'stylesheet'
+        stylesheet.href = '/stitch/workspace-actions.css'
+        doc.head.append(stylesheet)
+      }
     }
     setRegister(doc?.getElementById('drawing-register') ?? null)
     const tabs = doc?.getElementById('project-sections')
     if (doc && tabs && projectId) {
+      const header = doc.getElementById('project-overview-header')
+      if (header) {
+        const syncProject = () => {
+          if (header.dataset.project) setOverviewData({ ...JSON.parse(header.dataset.project), id: projectId })
+        }
+        header.addEventListener('project-loaded', syncProject)
+        syncProject()
+      }
       tabs.hidden = false
       setSections(tabs)
     }
@@ -103,7 +128,7 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       )}
       {register && createPortal(<DrawingRegister />, register)}
       {sections && projectId && createPortal(
-        <ProjectTabs projectId={projectId} active={!overview ? 'Surveys' : url.hash ? 'History' : 'Overview'} />,
+        <ProjectTabs project={overview && overviewData?.id === projectId ? overviewData : undefined} projectId={projectId} active={overview ? 'Overview' : 'Surveys'} />,
         sections,
       )}
       {creation && createPortal(
@@ -113,6 +138,7 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       )}
       {preview && createPortal(<SurveyPreview key={pathname + search} />, preview)}
       <iframe
+        ref={frameRef}
         aria-hidden={status !== 'ready'}
         className="stitch-screen-frame"
         loading="eager"

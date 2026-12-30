@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../lib/api', () => ({
   ...mocks,
+  fetchProject: async (id: string) => ({ id, projectNumber: "PRJ-001", status: 0 }),
   surveyFileDownloadUrl: (id: string) => '/api/surveys/files/' + id + '/download',
   getErrorMessage: (error: unknown) =>
     error instanceof Error ? error.message : 'Unexpected error',
@@ -195,7 +196,7 @@ describe('SurveyWorkspacePage', () => {
     doc.getElementById('clear-all-filters')!.click()
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(doc.querySelector('#project-sections [aria-current]')?.textContent).toBe('Surveys')
-    fireEvent.click(doc.querySelector('#project-sections a')!)
+    fireEvent.click(doc.querySelector('#project-sections .project-sections a')!)
     const overview = loadSurveyFrame('Project', '05-project-overview')
     expect(overview.querySelector('#project-sections [aria-current]')?.textContent).toBe('Overview')
     for (const section of ['Surveys', 'Drawings', 'Production']) {
@@ -271,7 +272,7 @@ describe('SurveyWorkspacePage', () => {
     })
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
     fireEvent.click(editor.getByRole('button', { name: 'Retry upload' }))
-    expect(await screen.findByText('Survey Work Order: SWO-001')).toBeTruthy()
+    expect(await screen.findByText('Survey Work Order: SV001-PRJ-001')).toBeTruthy()
     expect(mocks.createSurveyWorkOrder).toHaveBeenCalledTimes(1)
     expect(mocks.uploadSurveyFile).toHaveBeenCalledTimes(3)
     expect(mocks.uploadSurveyFile).toHaveBeenLastCalledWith('/surveys/work-orders/work-order-1/visits/visit-1/files/SurveyFormTemplate', files[1])
@@ -294,7 +295,7 @@ describe('SurveyWorkspacePage', () => {
     expect(screen.queryByRole('button', { name: /Create Visit/ })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.change(history, { target: { value: 'older-order' } })
-    expect(await screen.findByRole('heading', { name: 'Survey Work Order: SWO-002' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Survey Work Order: SV002-PRJ-001' })).toBeTruthy()
   })
 
   it('edits requirements in preview and derives the work order type from the new visit', async () => {
@@ -334,7 +335,7 @@ describe('SurveyWorkspacePage', () => {
     fireEvent.change(ui.getByLabelText('Planned Date *'), { target: { value: '2026-12-08' } })
     fireEvent.change(ui.getByLabelText('Survey Personnel *'), { target: { value: '0' } })
     fireEvent.click(ui.getByRole('button', { name: 'Create Visit' }))
-    const workOrder = within(ui.getByRole('region', { name: 'Survey Work Order: SWO-001' }))
+    const workOrder = within(ui.getByRole('region', { name: 'Survey Work Order: SV001-PRJ-001' }))
     expect(await workOrder.findByText('Re-measurement')).toBeTruthy()
     expect(mocks.createSurveyVisit).toHaveBeenCalledWith(order.id, 'ReMeasurement', '2026-12-08', first.personnel)
     expect(ui.getByText('Visit 1 — Initial Survey')).toBeTruthy()
@@ -455,10 +456,10 @@ describe('SurveyWorkspacePage', () => {
 
     const doc = all.ownerDocument
     fireEvent.click(all)
-    expect(mocks.saveSurveySourceArchive).toHaveBeenCalledWith(archivePath + '?section=VisitResults', 'SWO-001-visit-1-visit-results.zip', doc.defaultView)
+    expect(mocks.saveSurveySourceArchive).toHaveBeenCalledWith(archivePath + '?section=VisitResults', 'SV001-visit-1-visit-results.zip', doc.defaultView)
     await waitFor(() => expect(category.disabled).toBe(false))
     fireEvent.click(pack.getByRole('button', { name: 'Download all from Survey Pack' }))
-    expect(mocks.saveSurveySourceArchive).toHaveBeenLastCalledWith(archivePath + '?section=SurveyPack', 'SWO-001-visit-1-survey-pack.zip', doc.defaultView)
+    expect(mocks.saveSurveySourceArchive).toHaveBeenLastCalledWith(archivePath + '?section=SurveyPack', 'SV001-visit-1-survey-pack.zip', doc.defaultView)
     await waitFor(() => expect(category.disabled).toBe(false))
 
     const captured = vi.fn()
@@ -569,9 +570,9 @@ describe('SurveyWorkspacePage', () => {
       .mockResolvedValueOnce({ ...record, workOrder: { ...order, finalSurveyReportFile: finalReport } })
       .mockResolvedValueOnce({ ...record, workOrder: { ...order, finalSurveyReportFile: replacement } })
     const ui = renderVisitPreview()
-    const panel = within(await ui.findByRole('region', { name: 'Survey Work Order: SWO-001' }))
-    expect(panel.getByText('PRJ-001')).toBeTruthy()
-    expect(panel.getByText('Brand One · Mall One')).toBeTruthy()
+    const panel = within(await ui.findByRole('region', { name: 'Survey Work Order: SV001-PRJ-001' }))
+    expect(panel.queryByText('PRJ-001')).toBeNull()
+    expect(panel.queryByText('Brand One · Mall One')).toBeNull()
     expect(panel.getByText('In Progress')).toBeTruthy()
     expect(panel.getByText('Responsible Designer')).toBeTruthy()
     expect(panel.getByText('Verify the store footprint')).toBeTruthy()
@@ -782,19 +783,19 @@ describe('SurveyWorkspacePage', () => {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
-      workOrders: Array.from({ length: 6 }, (_, index) => ({
+      workOrders: Array.from({ length: 26 }, (_, index) => ({
         ...createdRecord,
         workOrder: { ...createdRecord.workOrder, id: String(index), surveyNumber: index + 1 },
       })),
     })
     await bindSurveyRegister(doc, null)
     expect(doc.querySelector('main h2')?.textContent).toBe('Surveys')
-    expect(doc.getElementById('survey-count')?.textContent).toBe('6')
-    expect(doc.querySelectorAll('tbody tr')).toHaveLength(5)
+    expect(doc.getElementById('survey-count')?.textContent).toBe('26')
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(25)
     expect(doc.querySelector('tbody')?.textContent).toContain('Alex Surveyor')
     doc.querySelector<HTMLButtonElement>('#survey-pagination button:last-child')!.click()
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-006')
+    expect(doc.querySelector('tbody')?.textContent).toContain('SV026')
     const filters = doc.getElementById('survey-filters')!
     expect(filters.hidden).toBe(true)
     doc.getElementById('toggle-advanced-filters')!.click()
@@ -802,12 +803,12 @@ describe('SurveyWorkspacePage', () => {
     const brand = filters.querySelector<HTMLSelectElement>('[name=brand]')!
     brand.value = 'Brand One'
     brand.dispatchEvent(new Event('change', { bubbles: true }))
-    expect(doc.querySelectorAll('tbody tr')).toHaveLength(5)
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(25)
     const search = doc.querySelector<HTMLInputElement>('input[type=search]')!
-    search.value = 'swo-002'
+    search.value = 'sv002-prj-001'
     search.dispatchEvent(new Event('input'))
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-002')
+    expect(doc.querySelector('tbody')?.textContent).toContain('SV002')
   })
 
   it('shows Active filters and Clear all on expansion, even before selection and after clearing', async () => {
@@ -821,10 +822,10 @@ describe('SurveyWorkspacePage', () => {
     toggle.click()
     expect(row.hidden).toBe(false)
     expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Clear all$/)
-    const status = doc.querySelector<HTMLSelectElement>('#filter-status')!
+    const status = doc.querySelector<HTMLSelectElement>('#filter-visitStatus')!
     status.value = 'Planned'
     status.dispatchEvent(new Event('change', { bubbles: true }))
-    expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Status: Planned ×\s*Clear all$/)
+    expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Visit Status: Planned ×\s*Clear all$/)
     clear.click()
     expect(status.value).toBe('')
     expect(row.hidden).toBe(false)
@@ -859,14 +860,14 @@ describe('SurveyWorkspacePage', () => {
     toggle.click()
     expect(chips.hidden).toBe(false)
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(doc.querySelector('tbody')?.textContent).toContain('SWO-002')
+    expect(doc.querySelector('tbody')?.textContent).toContain('SV002')
     const dateChip = Array.from(chips.querySelectorAll('button'))
       .find(button => button.textContent.includes('Planned Date: 2026-12-10'))
     dateChip!.click()
     expect(dates[0].value).toBe('')
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(3)
     const search = doc.querySelector<HTMLInputElement>('main input[type=search]')!
-    search.value = 'SWO-003'
+    search.value = 'SV003'
     search.dispatchEvent(new Event('input'))
     expect(chips.querySelectorAll('.filter-chip')).toHaveLength(2)
     doc.getElementById('clear-all-filters')!.click()
@@ -885,7 +886,10 @@ describe('SurveyWorkspacePage', () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
     await bindSurveyRegister(doc, null)
     const choices = (name: string) => Array.from(doc.querySelectorAll(`#filter-${name} option`), option => option.textContent)
-    expect(choices('status')).toEqual(['All Statuses', 'Planned', 'In Progress', 'Paused', 'Completed', 'Cancelled'])
+    expect(doc.querySelector('#filter-status')).toBeNull()
+    const headings = Array.from(doc.querySelectorAll('thead th'), header => header.textContent)
+    expect(headings.slice(2, 4)).toEqual(['Visit Type', 'Status'])
+    expect(doc.querySelector('tbody .survey-status--planned')?.textContent).toBe('Planned')
     expect(choices('visitStatus')).toContain('Cancelled')
     expect(choices('visitType')).toContain('Follow-up Survey')
     expect(choices('report')).toContain('Ready')
@@ -896,17 +900,20 @@ describe('SurveyWorkspacePage', () => {
     expect(doc.body.textContent).not.toContain('Empty / No-Match State')
 
     const orderLink = doc.querySelector<HTMLAnchorElement>('tbody a')!
-    expect(orderLink.textContent).toBe('SWO-001')
+    expect(orderLink.textContent).toBe('SV001-PRJ-001')
     expect(orderLink.target).toBe('_top')
     const open = vi.fn((event: Event) => event.preventDefault())
     orderLink.addEventListener('click', open)
     doc.querySelector<HTMLTableCellElement>('tbody td')!.click()
     expect(open).toHaveBeenCalledTimes(1)
-    doc.querySelector<HTMLButtonElement>('tbody button')!.click()
+    const actions = doc.querySelector<HTMLButtonElement>('tbody button')!
+    actions.dispatchEvent(new MouseEvent('mouseenter'))
     expect(open).toHaveBeenCalledTimes(1)
     const menu = doc.getElementById('survey-actions')!
     expect(menu.hidden).toBe(false)
     const [view, edit] = menu.querySelectorAll('a')
+    actions.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: view }))
+    expect(menu.hidden).toBe(false)
     expect(view.getAttribute('href')).toBe('/surveys/work-orders/preview?workOrderId=work-order-1')
     expect(orderLink.href).toBe(view.href)
     expect(edit.getAttribute('href')).toBe(view.getAttribute('href') + '&edit=1')
@@ -930,6 +937,7 @@ describe('SurveyWorkspacePage', () => {
     expect(doc.querySelector('main h2')?.textContent).toBe('Surveys')
     expect(doc.getElementById('survey-count')?.textContent).toBe('1')
     expect(doc.querySelector('tbody tr')?.textContent).toContain('Cancelled')
+    expect(doc.querySelector('tbody .survey-status--cancelled')?.textContent).toBe('Cancelled')
   })
 
   it('renders a work order detail page from its direct route', async () => {
@@ -942,7 +950,7 @@ describe('SurveyWorkspacePage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Survey Work Order: SWO-001')).toBeTruthy()
+    expect(await screen.findByText('Survey Work Order: SV001-PRJ-001')).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getByRole('button', { name: /Return to Surveys Register/ })).toBeTruthy()
   })
@@ -1038,7 +1046,7 @@ describe('SurveyWorkspacePage', () => {
     expect(screen.getByText('Showing 0 of 0').closest('.survey-results-footer')).toBeTruthy()
     expect(screen.getByLabelText('Project Number')).toBeTruthy()
     expect(screen.getByLabelText('Visit Type')).toBeTruthy()
-    expect(screen.getByLabelText('Work Order Status')).toBeTruthy()
+    expect(screen.getByLabelText('Visit Status')).toBeTruthy()
     expect(screen.getByRole('searchbox')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(createButton)

@@ -16,7 +16,7 @@ function mount(screen: string, fetch: ReturnType<typeof vi.fn>) {
   prototype.showModal = function () { this.open = true }
   prototype.close = function () { this.remove() }
   const register = screen.includes('stores') ? 'stores-register.js' : 'directory-register.js'
-  new Function('document', 'fetch', 'window', script('directory.js') + script(register))(page, fetch, frame.contentWindow)
+  new Function('document', 'fetch', 'window', script('workspace-list.js') + script('directory.js') + script(register))(page, fetch, frame.contentWindow)
   return page
 }
 
@@ -69,9 +69,16 @@ describe('Directory registers', () => {
     await waitFor(() => expect(page.querySelector('tbody')?.textContent).toContain('DEF'))
     row.codeLocked = true
     action('Edit')
-    await waitFor(() => expect(page.querySelector('dialog')?.textContent).toContain('Code locked'))
-    expect(page.querySelector('input[name=code]')).toBeNull()
-    fireEvent.click(page.querySelector('dialog button')!)
+    if (path === 'brands') {
+      await waitFor(() => expect(page.querySelector('input[name=code]')).toBeTruthy())
+      fireEvent.input(page.querySelector('input[name=code]')!, { target: { value: 'ghi' } })
+      submit()
+      await waitFor(() => expect(page.querySelector('tbody')?.textContent).toContain('GHI'))
+    } else {
+      await waitFor(() => expect(page.querySelector('dialog')?.textContent).toContain('Code locked'))
+      expect(page.querySelector('input[name=code]')).toBeNull()
+      fireEvent.click(page.querySelector('dialog button')!)
+    }
     action('Deactivate')
     submit()
     await waitFor(() => expect(page.querySelector('tbody')?.textContent).toContain('Inactive'))

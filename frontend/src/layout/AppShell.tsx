@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ProjectWorkspace } from '../components/ProjectTabs'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import ProjectNestBrand from '../components/ProjectNestBrand'
 import { useIdentity } from '../features/identity/IdentityContext'
 import {
@@ -61,6 +62,7 @@ const sidebarPreference = 'projectnest:sidebar-collapsed'
 const desktopSidebarQuery = '(min-width: 721px)'
 
 export default function AppShell() {
+  const sidebarNavigation = useRef<HTMLElement>(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(desktopSidebarQuery).matches)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -70,6 +72,7 @@ export default function AppShell() {
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const { user, signOut } = useIdentity()
   const location = useLocation()
+  const navigate = useNavigate()
   const [counts, setCounts] = useState<NavigationCounts>({})
   const canManageUsers = Boolean(user?.permissions.includes('identity.users.manage'))
   const referencePage = location.pathname === '/directory' || referenceLinks.some(({ to }) =>
@@ -92,6 +95,15 @@ export default function AppShell() {
     update()
     return () => query.removeEventListener('change', update)
   }, [])
+
+  useEffect(() => {
+    if (!isDesktop && isMenuOpen) {
+      const nav = sidebarNavigation.current
+      const firstLink = nav?.querySelector<HTMLAnchorElement>('a[aria-current="page"]') ??
+        nav?.querySelector<HTMLAnchorElement>('a[href]')
+      firstLink?.focus()
+    }
+  }, [isDesktop, isMenuOpen])
 
   useEffect(() => {
     let active = true
@@ -135,6 +147,20 @@ export default function AppShell() {
     }
   }, [canManageUsers, user?.id])
   const projectContext = new URLSearchParams(location.search).has('projectId')
+  const inProject = (location.pathname.startsWith('/projects/') && location.pathname !== '/projects/new') ||
+    location.pathname === '/project' ||
+    location.pathname.startsWith('/surveys/work-orders/') ||
+    (projectContext && ['/drawings', '/production'].includes(location.pathname))
+  const entry = useRef<string | null>(null)
+  const historyKey = 'project-sidebar:' + location.key
+  const modulePath = '/' + location.pathname.split('/')[1]
+  const fallback = location.pathname === '/project' ? '/projects' : modulePath
+  const saved = inProject && location.key !== 'default' ? sessionStorage.getItem(historyKey) : null
+  const sidebarPath = inProject ? saved ?? entry.current ?? fallback : location.pathname
+  useEffect(() => {
+    entry.current = inProject ? sidebarPath : modulePath
+    if (inProject && location.key !== 'default') sessionStorage.setItem(historyKey, sidebarPath)
+  }, [inProject, sidebarPath, modulePath, historyKey, location.key])
   const contextualTitle = projectContext && (location.pathname === '/drawings' || location.pathname === '/production')
     ? location.pathname === '/drawings' ? 'Project Drawings' : 'Project Production'
     : undefined
@@ -168,6 +194,21 @@ export default function AppShell() {
             !event.target.closest('a, button, .projectnest-brand, .workspace-account')) toggleSidebar()
         }}
         onKeyDown={(event) => {
+          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+            !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            const links = Array.from(sidebarNavigation.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+            const current = links.findIndex(link => link.contains(event.target as Node))
+            if (current === -1 && event.target !== event.currentTarget) return
+            event.preventDefault()
+            const forward = event.key === 'ArrowDown'
+            const next = current === -1 ? (forward ? 0 : links.length - 1) : current + (forward ? 1 : -1)
+            const nextLink = links[next]
+            if (!nextLink) return
+            nextLink.focus()
+            const destination = nextLink.getAttribute('href')!
+            if (destination !== location.pathname + location.search + location.hash) void navigate(destination)
+            return
+          }
           if (!isDesktop || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
           event.preventDefault()
           if (!event.repeat) toggleSidebar()
@@ -178,7 +219,7 @@ export default function AppShell() {
           <button className="sidebar-close" type="button" onClick={() => setIsMenuOpen(false)} aria-label="Close menu">×</button>
         </div>
 
-        <nav className="side-navigation" aria-label="Main navigation">
+        <nav ref={sidebarNavigation} className="side-navigation" aria-label="Main navigation">
           {navigationGroups.map((group) => {
             const items = group.items.filter((item) =>
               item.to !== '/organization' || user?.permissions.includes('identity.users.manage'))
@@ -186,13 +227,14 @@ export default function AppShell() {
             return (
               <section className="nav-section" key={group.label || 'primary'}>
                 {group.label && <p className="nav-section-heading">{group.label}</p>}
-                {items.map((item) => <Fragment key={item.to}>
-                  <NavLink
+                {items.map((item) => {
+                  const selected = matchPath({ path: item.to, end: item.to === '/' }, sidebarPath)
+                  return <Fragment key={item.to}>
+                  <Link
                     aria-label={item.to === '/surveys' ? 'Site surveys' : undefined}
-                    aria-current={item.to === '/stores' ? false : 'page'}
+                    aria-current={selected && item.to !== '/stores' ? 'page' : undefined}
                     title={isSidebarCollapsed ? item.label : undefined}
-                    className={({ isActive }) => `nav-link ${isActive || (item.to === '/stores' && referencePage) ? 'nav-link-active' : ''}`}
-                    end={item.to === '/'}
+                    className={`nav-link ${selected || (item.to === '/stores' && referencePage) ? 'nav-link-active' : ''}`}
                     onClick={() => setIsMenuOpen(false)}
                     to={item.to}
                   >
@@ -215,7 +257,7 @@ export default function AppShell() {
                       </span>
                     )}
                     {item.status === 'Future' && <span className="visually-hidden"> Future</span>}
-                  </NavLink>
+                  </Link>
                   {item.to === '/stores' && referencePage && (
                     <div className="sidebar-reference-links" role="group" aria-label="Reference data">
                       {referenceLinks.map(link => (
@@ -231,7 +273,8 @@ export default function AppShell() {
                       ))}
                     </div>
                   )}
-                </Fragment>)}
+                </Fragment>
+                })}
               </section>
             )
           })}
@@ -276,7 +319,7 @@ export default function AppShell() {
             <ProjectNestBrand />
         </header>}
         {logoutError && <p className="inline-error" role="alert">{logoutError}</p>}
-        <main className="main-content" aria-label={pageName}><Outlet /></main>
+        <main className="main-content" aria-label={pageName}><ProjectWorkspace><Outlet /></ProjectWorkspace></main>
       </div>
     </div>
   )

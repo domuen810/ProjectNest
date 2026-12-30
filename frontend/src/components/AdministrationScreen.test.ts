@@ -12,7 +12,7 @@ function setup() {
   const parsed = new DOMParser().parseFromString(html, 'text/html')
   frameDocument.body.innerHTML = parsed.body.innerHTML
   const script = Array.from(parsed.querySelectorAll('script'))
-    .find((element) => element.textContent?.includes('const pageSize = 25'))?.textContent
+    .find((element) => element.textContent?.includes('const { pageSize }'))?.textContent
   if (!script) throw new Error('Administration script not found')
   const users = Array.from({ length: 26 }, (_, index) => ({
     id: `user-${index + 1}`,
@@ -52,7 +52,8 @@ function setup() {
   const prototype = Object.getPrototypeOf(frameDocument.createElement('dialog'))
   prototype.showModal = function () { this.open = true }
   prototype.close = function () { this.open = false; this.onclose?.() }
-  new Function('document', 'fetch', 'FormData', readFileSync('public/stitch/directory.js', 'utf8') + script)(
+  const scripts = ['workspace-list.js', 'directory.js'].map(file => readFileSync(`public/stitch/${file}`, 'utf8')).join('\n')
+  new Function('document', 'fetch', 'FormData', scripts + script)(
     frameDocument, fetch, FormData,
   )
   return { frameDocument, fetch }
@@ -81,8 +82,12 @@ describe('Administration screen', () => {
     expect(frameDocument.getElementById('active-users-count')?.textContent).toBe('26')
     const row = page.getByRole('button', { name: 'Actions for User 01' }).closest('tr')
     if (!row) throw new Error('User row not found')
-    fireEvent.click(within(row).getByRole('button', { name: 'Actions for User 01' }))
-    fireEvent.click(page.getByRole('menuitem', { name: 'Deactivate User' }))
+    const actions = within(row).getByRole('button', { name: 'Actions for User 01' })
+    fireEvent.mouseEnter(actions)
+    const deactivate = page.getByRole('menuitem', { name: 'Deactivate User' })
+    fireEvent.mouseLeave(actions, { relatedTarget: deactivate })
+    expect(actions.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(deactivate)
     fireEvent.click(within(page.getByRole('dialog')).getByRole('button', { name: 'Deactivate User' }))
     await waitFor(() => expect(frameDocument.getElementById('active-users-count')?.textContent).toBe('25'))
     expect(fetch).toHaveBeenCalledWith('/api/identity/users/user-1/deactivate', { method: 'POST' })

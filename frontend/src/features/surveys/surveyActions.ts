@@ -14,16 +14,23 @@ export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspa
   const error = form.querySelector<HTMLElement>('[role=alert]')!
   const [cancel, submit] = form.querySelectorAll('button')
   let active: HTMLButtonElement | undefined
+  let hoverOpen = false
 
   function closeMenu() {
     menu.hidden = true
     active?.setAttribute('aria-expanded', 'false')
     active = undefined
+    hoverOpen = false
   }
 
-  doc.addEventListener('click', event => {
+  function dismissOutside(event: Event) {
     const target = event.target as Node
     if (active && !menu.contains(target) && !active.contains(target)) closeMenu()
+  }
+  doc.addEventListener('click', dismissOutside)
+  doc.addEventListener('focusin', dismissOutside)
+  menu.addEventListener('mouseleave', event => {
+    if (hoverOpen && !active?.contains(event.relatedTarget as Node | null)) closeMenu()
   })
   doc.addEventListener(dismissWorkspaceMenus, closeMenu)
   doc.addEventListener('keydown', event => {
@@ -38,7 +45,7 @@ export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspa
   function confirmCancellation(row: SurveyRow) {
     active?.focus()
     closeMenu()
-    title.textContent = `Cancel · ${row.projectNumber} / ${row.number}`
+    title.textContent = `Cancel · ${row.number}`
     error.hidden = true
     cancel.onclick = () => dialog.close()
     dialog.oncancel = event => { if (submit.disabled) event.preventDefault() }
@@ -61,11 +68,18 @@ export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspa
     dialog.showModal()
   }
 
-  return (trigger: HTMLButtonElement, row: SurveyRow) => {
-    const same = active === trigger
+  function toggleMenu(trigger: HTMLButtonElement, row: SurveyRow, hover = false) {
+    if (active === trigger) {
+      if (hover) return
+      if (hoverOpen) {
+        hoverOpen = false
+        view.focus({ preventScroll: true })
+      } else closeMenu()
+      return
+    }
     closeMenu()
-    if (same) return
     active = trigger
+    hoverOpen = hover
     trigger.setAttribute('aria-expanded', 'true')
     view.href = surveyPreviewUrl(row.id)
     edit.href = surveyPreviewUrl(row.id, true)
@@ -76,7 +90,15 @@ export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspa
     const rect = trigger.getBoundingClientRect()
     const above = rect.bottom + menu.offsetHeight + 8 > doc.documentElement.clientHeight
     menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`
-    menu.style.top = `${Math.max(8, above ? rect.top - menu.offsetHeight - 4 : rect.bottom + 4)}px`
-    view.focus({ preventScroll: true })
+    menu.style.top = `${Math.max(8, above ? rect.top - menu.offsetHeight : rect.bottom)}px`
+    if (!hover) view.focus({ preventScroll: true })
+  }
+
+  return (trigger: HTMLButtonElement, row: SurveyRow) => {
+    trigger.onclick = () => toggleMenu(trigger, row)
+    trigger.onmouseenter = () => toggleMenu(trigger, row, true)
+    trigger.onmouseleave = event => {
+      if (active === trigger && hoverOpen && !menu.contains(event.relatedTarget as Node | null)) closeMenu()
+    }
   }
 }

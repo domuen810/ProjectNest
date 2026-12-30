@@ -13,5 +13,5 @@ export default function StatusBadge({
       ? projectStatuses[value] ?? `Unknown (${value})`
       : storeStatuses[value] ?? `Unknown (${value})`
 
-  return <span className={`status-badge status-${kind}-${value}`}>{label}</span>
+  return <span className={`status-badge status-${kind}-${value}`} title={label}>{label}</span>
 }

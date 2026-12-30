@@ -29,7 +29,7 @@ function WorkloadMetric({
   label: string
   inProgress: number | string
   completed: number | string
-  note: string
+  note?: string
 }) {
   return (
     <article className="workflow-metric-card">
@@ -41,7 +41,7 @@ function WorkloadMetric({
         <div><dt>In Progress</dt><dd>{inProgress}</dd></div>
         <div><dt>Completed</dt><dd>{completed}</dd></div>
       </dl>
-      <p>{note}</p>
+      {note && <p>{note}</p>}
     </article>
   )
 }
@@ -147,7 +147,6 @@ export default function DashboardPage() {
               <h2 id="portfolio-summary-title">Project Portfolio Summary</h2>
               <p>Project-level measures. In Design and In Production are independent and may overlap; values are not additive.</p>
             </div>
-            <Link className="portfolio-action-link" to="/projects">View all Projects <span aria-hidden="true">→</span></Link>
           </div>
           <div className="portfolio-summary-grid" aria-label="Project portfolio metrics">
             <SummaryMetric label="Total Projects" value={isLoading ? '—' : projectError ? 'Unavailable' : projects?.length ?? 0} detail="Distinct Projects; includes Cancelled" />
@@ -199,7 +198,7 @@ export default function DashboardPage() {
             label="Surveys"
             inProgress={surveyError ? 'Unavailable' : isLoading ? '—' : inProgressSurveyOrders ?? 0}
             completed={surveyError ? 'Unavailable' : isLoading ? '—' : completedSurveyOrders ?? 0}
-            note={surveyError ? 'Survey Work Orders could not be loaded.' : 'Work Order status: In Progress / Completed'}
+            note={surveyError ? 'Survey Work Orders could not be loaded.' : undefined}
           />
           <WorkloadMetric
             label="Drawings"
@@ -211,7 +210,7 @@ export default function DashboardPage() {
             label="Production"
             inProgress={productionError ? 'Unavailable' : isLoading ? '—' : inProductionOrders ?? 0}
             completed={productionError ? 'Unavailable' : isLoading ? '—' : completedProductionOrders ?? 0}
-            note={productionError ? 'Production Orders could not be loaded.' : 'Production Order status: In Production / Completed'}
+            note={productionError ? 'Production Orders could not be loaded.' : undefined}
           />
         </div>
       </section>
