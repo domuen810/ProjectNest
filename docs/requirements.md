@@ -46,7 +46,7 @@ The following areas are outside the initial MVP:
 * Pausing or cancelling a Project requires a reason; other status changes do not require one.
 * An Active Project may be paused, cancelled, or completed; a Paused Project may be resumed or cancelled. Cancelled and Completed Projects do not transition further.
 * Store remains a separate Brand-in-Mall location with lifecycle `PreOpening`, `Open`, `Closed` and a one-to-many relationship to Project; counter classification belongs to Project.
-* Brand and Mall each require a full Name and a manually entered Code. Codes use ASCII letters and digits, are stored uppercase and are globally unique within each entity type. Any Store or Saved Contact locks its owner's Code, including inactive records.
+* Brand and Mall each require a full Name and a manually entered Code. Codes use ASCII letters and digits, are stored uppercase and are globally unique within each entity type. Changing a Brand Code regenerates the codes of all linked Stores in the same transaction. A Store or Saved Contact locks its Mall Code, including inactive records.
 * Mall City, Address and site access instructions can be updated. Brand and Mall creation supports saved contacts and private reference files. Each file may be up to 50 MB. Both forms accept PDF, DWG and XLSX, and Brands also accept ZIP.
 * Staff can view directory records and download linked files. Administrators and managers can also create, edit, activate and deactivate records. Deactivation preserves history and prevents selection for new work.
 * A Store requires a Brand, Mall, Shop Number and Store Type. The server generates `BrandCode-MallCode-ShopNumber`. Trim surrounding whitespace, preserve internal characters and leading zeroes, and uppercase the generated code. Both Store Code and the case-insensitive Brand, Mall and Shop Number combination must be unique across all statuses.
@@ -64,7 +64,7 @@ The following areas are outside the initial MVP:
 * The Work Order displays the type of the most recently created Visit, independent of its planned date and status. Adding a Visit preserves all previous Visit types.
 * Each Survey Work Order can contain multiple sequential Survey Visits.
 * SurveyWorkOrder statuses are `Planned`, `InProgress`, `Paused`, `Completed`, and `Cancelled`; SurveyVisit statuses are `Planned`, `InProgress`, `Completed`, and `Cancelled`.
-* Each SurveyWorkOrder has an automatically assigned number that is unique within its Project; together with the Project number it identifies the survey.
+* Each SurveyWorkOrder has an automatically assigned number that is unique across Projects. Its display label appends the Project Number, for example `SV001-VF-SKP-2026-001`.
 * A Project may have one non-cancelled Survey Work Order, including a completed one. A replacement Work Order is permitted only after cancellation.
 * A SurveyWorkOrder contains one or more SurveyVisits; its first visit is created with the work order, and each visit requires a planned measurement date and at least one survey person.
 * A Work Order may have multiple `Planned` Visits and at most one `InProgress` Visit. Visits follow creation order.
@@ -96,7 +96,7 @@ The Surveys register opens a creation dialog. Saving creates the numbered order 
 ### Production Visibility
 
 * Production information is linked to the relevant project and production drawing.
-* Each ProductionOrder has an OrderNumber, unique within its Project; numbering is entered manually in the MVP.
+* New production orders receive an OrderNumber in the format `PO-<ProjectNumber>` at creation. Existing order numbers are retained.
 * ProductionOrder status is `Planned`, `InProduction`, `Completed`, or `Cancelled`.
 * Each ProductionOrder has at most one ProductionStageProgress per Workshop.
 * Workshop progress can start independently and overlap with progress in other Workshops.

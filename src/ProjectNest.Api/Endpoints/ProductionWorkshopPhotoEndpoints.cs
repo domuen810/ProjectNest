@@ -32,7 +32,7 @@ public static partial class WorkflowEndpoints
             var storageKeys = new List<string>();
             try
             {
-                return await Write(projectId, UpdateWorkshopPermission, principal, db, ct, async actor =>
+                return await Write(projectId, UpdateWorkshopPermission, principal, db, ct, async (_, actor) =>
                 {
                     var order = await db.ProductionOrders.SingleOrDefaultAsync(x => x.Id == orderId && x.ProjectId == projectId, ct);
                     if (order is null) return Results.NotFound();
@@ -82,7 +82,7 @@ public static partial class WorkflowEndpoints
             var storageKeys = new List<string>();
             try
             {
-                return await Write(projectId, UpdateWorkshopPermission, principal, db, ct, async actor =>
+                return await Write(projectId, UpdateWorkshopPermission, principal, db, ct, async (_, actor) =>
                 {
                     var order = await db.ProductionOrders.SingleOrDefaultAsync(order => order.Id == orderId && order.ProjectId == projectId, ct);
                     if (order is null) return Results.NotFound();

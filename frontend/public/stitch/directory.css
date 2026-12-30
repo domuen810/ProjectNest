@@ -14,7 +14,7 @@
 .directory-dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
 .directory-dialog footer button, .directory-primary { padding: 9px 16px; border: 1px solid #d4d4d8; border-radius: 10px; font-weight: 600; }
 .directory-dialog button[type=submit], .directory-primary { background: #18181b; color: white; }
-.directory-dialog button[type=submit]:hover, .directory-primary:hover { background: #dc2626; }
+.directory-dialog button[type=submit]:hover, .directory-primary:hover { background: var(--workspace-action-hover, #dc2626); color: #fff; }
 .directory-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; }
 .directory-dialog dt, .directory-dialog small { color: #52525b; }
 .directory-dialog dd { overflow-wrap: anywhere; }

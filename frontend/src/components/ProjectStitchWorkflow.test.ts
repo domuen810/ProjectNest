@@ -9,6 +9,7 @@ function documentFor(screen: string) {
   const page = frame.contentDocument!
   const html = readFileSync(`public/stitch/screens/${screen}.html`, 'utf8')
   page.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML
+  new Function('document', 'MutationObserver', readFileSync('public/stitch/workspace-list.js', 'utf8'))(page, MutationObserver)
   for (const dialog of page.querySelectorAll('dialog')) {
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false }
@@ -44,7 +45,7 @@ describe('Project Stitch workflow', () => {
       const home = await overview({
         '/api/projects/register': projects, '/api/project-reference/brands': [{ name: 'Guerlain' }],
       })
-      const link = Array.from(home.querySelectorAll<HTMLAnchorElement>('#brand-row ~ a'))
+      const link = Array.from(home.querySelectorAll<HTMLAnchorElement>('a.brand-entry'))
         .find(row => row.firstElementChild?.textContent === brand)!
       expect(link.lastElementChild?.textContent).toBe(String(expected))
       expect(link.target).toBe('_top')
@@ -85,7 +86,21 @@ describe('Project Stitch workflow', () => {
     expect(metric('surveys-completed')).toBe('1')
     expect(metric('drawings-progress')).toBe('1')
     expect(metric('drawings-completed')).toBe('1')
-    expect(Array.from(page.querySelectorAll('#brand-row ~ a'), row => row.textContent)).toEqual(['Example4', 'Other0'])
+    expect(Array.from(page.querySelectorAll('a.brand-entry'), row => row.textContent)).toEqual(['Example4', 'Other0'])
+  })
+
+  it('packs project brands by their counts and keeps zero-project cards below', async () => {
+    const page = await overview({
+      '/api/projects/register': ['Large', 'Large', 'Small'].map((brandNameSnapshot, id) => ({ id, brandNameSnapshot })),
+      '/api/project-reference/brands': [{ name: 'Empty' }],
+    })
+    const [large, small] = page.querySelectorAll<HTMLElement>('#brand-treemap .brand-tile')
+    const size = (card: HTMLElement, dimension: string) => parseFloat(card.style.getPropertyValue('--' + dimension))
+    expect(large.textContent).toBe('Large2')
+    expect(small.textContent).toBe('Small1')
+    expect(size(large, 'width') * size(large, 'height')).toBeCloseTo(2 * size(small, 'width') * size(small, 'height'))
+    expect(size(large, 'width') + size(small, 'width')).toBeCloseTo(100)
+    expect(page.querySelector('#brand-zero-grid .brand-entry')?.textContent).toBe('Empty0')
   })
 
   it('counts drawing completion once per project and includes orders that have entered production', async () => {
@@ -121,6 +136,32 @@ describe('Project Stitch workflow', () => {
     expect(partial.getElementById('metric-total')?.textContent).toBe('0')
   })
 
+  it('reloads overview metrics and replaces brand rows when refreshed', async () => {
+    const data: Record<string, unknown> = {
+      '/api/projects/register': [{ id: 'p1', status: 0, brandNameSnapshot: 'Example' }],
+      '/api/drawings': [{ projectId: 'p1', stage: 'InitialDesign' }],
+      '/api/surveys': { workOrders: [{ workOrder: { status: 'InProgress' } }] },
+    }
+    const page = await overview(data)
+    expect(page.getElementById('metric-drawings-progress')?.textContent).toBe('1')
+    expect(page.getElementById('metric-surveys-progress')?.textContent).toBe('1')
+
+    data['/api/projects/register'] = [
+      { id: 'p1', status: 0, brandNameSnapshot: 'Example' },
+      { id: 'p2', status: 0, brandNameSnapshot: 'Example' },
+    ]
+    data['/api/drawings'] = [{ projectId: 'p1', stage: 'ProductionOrder' }]
+    data['/api/surveys'] = { workOrders: [{ workOrder: { status: 'Completed' } }] }
+    data['/api/production/orders'] = [{ projectId: 'p1', status: 'InProduction' }]
+    page.dispatchEvent(new Event('projectnest:refresh-overview'))
+    await waitFor(() => expect(page.getElementById('metric-total')?.textContent).toBe('2'))
+    expect(page.getElementById('metric-drawings-completed')?.textContent).toBe('1')
+    expect(page.getElementById('metric-surveys-completed')?.textContent).toBe('1')
+    expect(page.getElementById('metric-orders-progress')?.textContent).toBe('1')
+    expect(Array.from(page.querySelectorAll('a.brand-entry'), row => row.textContent)).toEqual(['Example2'])
+    expect(page.body.textContent).not.toMatch(/Work Order status:|Completed with production drawings|Order status:/i)
+  })
+
   it('groups linked projects by store ID across filters and store pages', async () => {
     const page = documentFor('12-stores-register')
     const stores = Array.from({ length: 28 }, (_, i) => ({
@@ -135,6 +176,9 @@ describe('Project Stitch workflow', () => {
       if (path === '/api/projects/register') return response([
         { ...project, id: 'p1', storeId: 's1', projectNumber: 'P1' },
         { ...project, id: 'p2', storeId: 's25', projectNumber: 'P2' },
+        ...Array.from({ length: 25 }, (_, index) => ({
+          ...project, id: `linked-${index}`, storeId: 's1', projectNumber: `P1-${String(index).padStart(2, '0')}`,
+        })),
       ])
       throw new Error(path)
     }
@@ -150,7 +194,7 @@ describe('Project Stitch workflow', () => {
     expect(details(0).querySelector('[data-detail-mall]')?.textContent).toContain('Shanghai')
     expect(disclose(0).textContent).toContain('ST-000000')
     expect([...rows()[0].querySelectorAll('td')].slice(1).map(cell => cell.textContent?.trim()))
-      .toEqual(['Brand', 'Mall', 'L1-0', 'Pre-Opening', '⋯'])
+      .toEqual(['Brand', 'Mall', 'L1-0', 'Pre-Opening', '⋮'])
     fireEvent.click(rows()[0].querySelector('button[aria-haspopup]')!)
     expect([...page.querySelectorAll('.directory-menu button')].map(button => button.textContent)).toEqual(['View Details'])
     fireEvent.keyDown(page.querySelector('.directory-menu button')!, { key: 'Escape' })
@@ -162,6 +206,11 @@ describe('Project Stitch workflow', () => {
     expect(details(0).hidden).toBe(true)
     expect(details(1).hidden).toBe(false)
     expect(details(1).querySelector('a')?.getAttribute('href')).toBe('/projects/p1')
+    const linkedProjects = details(1).querySelector('[data-linked-projects]')!
+    expect(linkedProjects.children).toHaveLength(25)
+    fireEvent.click(within(details(1)).getByRole('button', { name: 'Next' }))
+    expect(linkedProjects.children).toHaveLength(1)
+    expect(linkedProjects.textContent).toContain('P1-24')
     fireEvent.click(rows()[0].querySelector('button[aria-haspopup]')!)
     fireEvent.click(page.querySelector('.directory-menu button')!)
     expect(details(0).hidden).toBe(false)
@@ -184,6 +233,67 @@ describe('Project Stitch workflow', () => {
     expect(page.querySelector('[data-store-details]')).toBeNull()
   })
 
+  it('sets stable column widths and retains full text for asynchronously rendered register rows', async () => {
+    const page = documentFor('12-stores-register')
+    const table = page.querySelector<HTMLTableElement>('table[data-list-columns]')!
+    const script = readFileSync('public/stitch/workspace-list.js', 'utf8')
+    new Function('document', 'MutationObserver', script)(page, MutationObserver)
+
+    expect(Array.from(table.querySelectorAll('col'), col => col.getAttribute('data-list-col')))
+      .toEqual(['store-id', 'name', 'name', 'code', 'status', 'actions'])
+    expect(table.tHead!.rows[0].cells[5].classList.contains('workspace-list-actions-cell')).toBe(true)
+    const row = table.tBodies[0].insertRow()
+    const code = 'MALL-VERY-LONG-STORE-0042'
+    const location = 'A very long mall name with a particular location inside the mall'
+    for (const value of [code, 'Brand', location, 'Shop', 'Open', '⋮']) row.insertCell().textContent = value
+
+    await waitFor(() => expect(row.cells[0].querySelector('.workspace-list-id')?.lastElementChild?.textContent).toBe('-0042'))
+    expect(row.cells[0].textContent).toBe(code)
+    expect(row.cells[0].title).toBe(code)
+    expect(row.cells[0].dataset.listHeading).toBe('Store Code')
+    expect(row.cells[2].title).toBe(location)
+    expect(row.cells[2].dataset.listHeading).toBe('Mall')
+    expect(row.cells[5].classList.contains('workspace-list-actions-cell')).toBe(true)
+  })
+
+  it('reserves space for the full date heading, caps Visit Type, and stacks only below the combined minimum', async () => {
+    const page = documentFor('06-surveys-register')
+    const view = page.defaultView!
+    const table = page.querySelector<HTMLTableElement>('table[data-list-columns]')!
+    const frame = table.parentElement!
+    let width = 1080
+    let resized = () => {}
+    Object.defineProperty(frame, 'clientWidth', { get: () => width })
+    Object.defineProperty(view, 'ResizeObserver', { value: class {
+      constructor(notify: () => void) { resized = notify }
+      observe() {}
+      disconnect() {}
+    } })
+    vi.spyOn(view.HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      measureText: (value: string) => ({ width: value.length * 7 }),
+    } as CanvasRenderingContext2D)
+    for (const cell of table.tHead!.rows[0].cells) cell.style.paddingInline = '8px'
+    const script = readFileSync('public/stitch/workspace-list.js', 'utf8')
+    new Function('document', 'MutationObserver', script)(page, MutationObserver)
+    const stop = view.ProjectNestList!.observeColumns(table)
+    const colWidth = (kind: string) => parseFloat(table.querySelector<HTMLElement>(`col[data-list-col="${kind}"]`)!.style.width)
+
+    expect(colWidth('date')).toBeGreaterThanOrEqual('PLANNED DATE'.length * 7 + 16)
+    expect(colWidth('visit')).toBeLessThanOrEqual(174)
+    expect(table.classList.contains('workspace-list-stacked')).toBe(false)
+
+    width = 900
+    resized()
+    await waitFor(() => expect(colWidth('visit')).toBeLessThan(174))
+    expect(table.classList.contains('workspace-list-stacked')).toBe(false)
+    expect(colWidth('date')).toBeGreaterThanOrEqual('PLANNED DATE'.length * 7 + 16)
+
+    width = 600
+    resized()
+    await waitFor(() => expect(table.classList.contains('workspace-list-stacked')).toBe(true))
+    stop?.()
+  })
+
   it('shows the assigned designer name and keeps unassigned projects visible', async () => {
     const page = documentFor('03-projects-register')
     const common = {
@@ -191,21 +301,43 @@ describe('Project Stitch workflow', () => {
       projectNature: 0, projectCategory: 0, status: 0, openingDate: '2026-10-10',
     }
     const fetch = vi.fn(async () => response([
-      { ...common, id: 'p1', projectNumber: 'P1', responsibleDesignerId: 'd1', responsibleDesignerName: 'Lee Chen' },
-      { ...common, id: 'p2', projectNumber: 'P2', responsibleDesignerId: null, responsibleDesignerName: null },
+      { ...common, id: 'p1', projectNumber: 'P1', responsibleDesignerId: 'd1', responsibleDesignerName: 'Lee Chen', productionStatus: 'Completed' },
+      { ...common, id: 'p2', projectNumber: 'P2', responsibleDesignerId: null, responsibleDesignerName: null, productionStatus: null },
     ]))
     const script = readFileSync('public/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, fetch)
-    const names = () => Array.from(page.querySelectorAll('#projects-body td:nth-child(6)'), cell => cell.textContent)
+    const names = () => Array.from(page.querySelectorAll('#projects-body td:nth-child(7)'), cell => cell.textContent)
     await waitFor(() => expect(names()).toEqual(['Lee Chen', 'Unassigned']))
     expect(fetch).toHaveBeenCalledWith('/api/projects/register')
+    const table = page.querySelector('table')!
+    const headers = table.tHead!.rows[0].cells
+    expect([headers[0].textContent, headers[1].textContent, headers[7].textContent]).toEqual(['Proj. No. ↑', 'Status', 'Prod. Status'])
+    const designerSort = headers[6].querySelector("button")!
+    designerSort.click()
+    designerSort.click()
+    expect(names()).toEqual(["Unassigned", "Lee Chen"])
+    expect(headers[6].getAttribute("aria-sort")).toBe("descending")
+    headers[0].querySelector("button")!.click()
+    expect(Array.from(table.tBodies[0].rows, row => [row.cells[1].textContent, row.cells[7].textContent]))
+      .toEqual([['Active', 'Completed'], ['Active', '-']])
+    expect(table.querySelectorAll('.project-production-status')).toHaveLength(3)
+    expect(table.querySelector('td.project-production-status')?.childElementCount).toBe(0)
+    const actions = within(page.body).getByRole('button', { name: 'Actions for P1' })
+    fireEvent.mouseEnter(actions)
+    const menu = page.getElementById('project-actions')!
+    expect(menu.hidden).toBe(false)
+    expect(page.getElementById('project-edit')?.getAttribute('href')).toBe('/projects/new?edit=p1')
+    fireEvent.mouseLeave(actions, { relatedTarget: menu })
+    expect(menu.hidden).toBe(false)
+    fireEvent.mouseLeave(menu)
+    expect(menu.hidden).toBe(true)
     fireEvent.change(page.getElementById('filter-designer')!, { target: { value: 'Assigned' } })
     expect(names()).toEqual(['Lee Chen'])
   })
 
   it('paginates live projects and resets pagination when filters change', async () => {
     const page = documentFor('03-projects-register')
-    const projects = Array.from({ length: 12 }, (_, index) => ({
+    const projects = Array.from({ length: 52 }, (_, index) => ({
       id: `project-${index + 1}`,
       projectNumber: `AF-ODC-2026-${String(index + 1).padStart(3, '0')}`,
       storeId: 'store-1',
@@ -222,35 +354,35 @@ describe('Project Stitch workflow', () => {
     const fetch = vi.fn(async () => response(projects))
     const script = readFileSync('public/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, fetch)
-    await waitFor(() => expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12'))
+    await waitFor(() => expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52'))
     const nav = within(page.querySelector('nav[aria-label="Pagination"]')!)
     expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-001')
-    expect(page.getElementById('projects-body')?.textContent).not.toContain('AF-ODC-2026-006')
+    expect(page.getElementById('projects-body')?.textContent).not.toContain('AF-ODC-2026-026')
     expect((nav.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(nav.getByRole('button', { name: '2' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
-    expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-006')
-    const projectLink = within(page.getElementById('projects-body')!).getByRole('link', { name: 'AF-ODC-2026-006' })
-    expect(projectLink.getAttribute('href')).toBe('/projects/project-6')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52')
+    expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-026')
+    const projectLink = within(page.getElementById('projects-body')!).getByRole('link', { name: 'AF-ODC-2026-026' })
+    expect(projectLink.getAttribute('href')).toBe('/projects/project-26')
     fireEvent.click(nav.getByRole('button', { name: 'Next' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 2 of 12')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 2 of 52')
     expect((nav.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(nav.getByRole('button', { name: 'Previous' }))
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
-    fireEvent.input(page.getElementById('project-search')!, { target: { value: 'AF-ODC-2026-012' } })
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52')
+    fireEvent.input(page.getElementById('project-search')!, { target: { value: 'AF-ODC-2026-052' } })
     expect(page.getElementById('projects-count')?.textContent).toBe('Showing 1 of 1')
-    expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-012')
+    expect(page.getElementById('projects-body')?.textContent).toContain('AF-ODC-2026-052')
     fireEvent.click(page.getElementById('clear-all-filters')!)
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52')
     fireEvent.change(page.getElementById('filter-brand')!, { target: { value: 'Example Brand' } })
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52')
     fireEvent.input(page.getElementById('filter-opening-date-from')!, { target: { value: '2026-10-01' } })
     fireEvent.input(page.getElementById('filter-opening-date-to')!, { target: { value: '2026-09-30' } })
     expect(page.getElementById('project-filter-error')?.textContent).toContain('on or after')
     expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0')
     fireEvent.input(page.getElementById('filter-opening-date-to')!, { target: { value: '2026-10-31' } })
     expect(page.getElementById('project-filter-error')?.textContent).toBe('')
-    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 5 of 12')
+    expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52')
     expect(fetch).toHaveBeenCalledWith('/api/projects/register')
   })
 
@@ -356,8 +488,12 @@ describe('Project Stitch workflow', () => {
     fireEvent.change(page.getElementById('opening-date')!, { target: { value: '2026-04-18' } })
     fireEvent.change(page.getElementById('counter-type')!, { target: { value: 'Wall Counter' } })
     fireEvent.change(page.getElementById('responsible-designer')!, { target: { value: 'd1' } })
-    fireEvent.change(page.getElementById('brand-pct')!, { target: { value: '33.5' } })
-    fireEvent.change(page.getElementById('mall-pct')!, { target: { value: '66.5' } })
+    const brandShare = page.getElementById('brand-pct') as HTMLInputElement
+    const mallShare = page.getElementById('mall-pct') as HTMLInputElement
+    fireEvent.input(brandShare, { target: { value: '30.1' } })
+    expect(mallShare.value).toBe('69.9')
+    fireEvent.change(mallShare, { target: { value: '66.5' } })
+    expect(brandShare.value).toBe('33.5')
     for (const id of ['initial-area', 'measured-area']) {
       const input = page.getElementById(id) as HTMLInputElement
       expect(input.type).toBe('number')
@@ -495,9 +631,9 @@ describe('Project Stitch workflow', () => {
     })
     const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
     new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
-    await waitFor(() => expect(page.getElementById('project-operational-cards')?.textContent).toContain('Unable to load operational activity'))
-    expect(page.getElementById('project-overview-header')?.textContent).toContain('S-001 · Real Brand – Real Mall')
-    expect(page.getElementById('project-overview-header')?.textContent).toContain('Unassigned')
+    await waitFor(() => expect(page.getElementById('activity-status')?.textContent).toContain('Unable to load operational activity'))
+    expect(JSON.parse(page.getElementById('project-overview-header')!.dataset.project!)).toMatchObject({ projectNumber: 'S-001', brandNameSnapshot: 'Real Brand', mallNameSnapshot: 'Real Mall' })
+    expect(page.getElementById('project-key-facts')?.textContent).toContain('Unassigned')
     expect(page.getElementById('project-key-facts')?.textContent).toContain('12 m² / —')
     expect(page.querySelector('#project-timeline tbody')?.children).toHaveLength(0)
   })
@@ -511,7 +647,7 @@ describe('Project Stitch workflow', () => {
       })
       if (path === '/api/identity/me') return response({ permissions: [] })
       if (path === '/api/projects/p1/workspace') return response({
-        responsibleDesignerName: 'Real Designer', assignments: [{ id: 'a1', stage: 'Factory', name: 'Sam Lee' }],
+        responsibleDesignerName: 'Real Designer', workshops: [{ name: 'Carpentry', owner: 'Sam Lee', ownerId: 'u1' }], assignments: [{ id: 'a1', userId: 'u1', stage: 'Factory', name: 'Sam Lee' }],
         history: [{ event: 'Stage assignment', detail: 'Factory · Sam Lee', actor: 'Manager', at: '2026-01-01' }],
       })
       if (path === '/api/projects/p1/timeline') return response({
@@ -524,11 +660,13 @@ describe('Project Stitch workflow', () => {
     })
     const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
     new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
-    await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('#8 · Follow Up Survey'))
-    expect(page.getElementById('project-overview-header')?.textContent).toContain('Real Designer')
+    await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('SV008-S-001 · Follow Up Survey'))
+    expect(page.getElementById('project-key-facts')?.textContent).toContain('Real Designer')
     expect(page.querySelector('#project-timeline tbody')?.children).toHaveLength(1)
-    expect(page.getElementById('stage-assignments')?.textContent).toContain('Factory · Sam Lee')
+    expect(page.getElementById('stage-assignments')?.textContent).toContain('Real Designer')
+    expect(page.getElementById('stage-assignments')?.textContent).toContain('CarpentrySam Lee')
+    expect(page.getElementById('staff-members')?.textContent).toContain('Carpentry · Sam Lee')
     expect(page.getElementById('project-history')?.textContent).toContain('Manager')
-    expect(page.getElementById('project-operational-cards')?.textContent).toContain('In Progress · 1 work order')
+    expect(page.getElementById('project-operational-cards')).toBeNull()
   })
 })

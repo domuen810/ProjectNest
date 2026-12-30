@@ -55,16 +55,33 @@ public class Store
 
     public void UpdateIdentityDetails(Brand brand, Mall mall, string shopNumber, StoreType storeType)
     {
-        if (BrandId != brand.Id || MallId != mall.Id)
-            throw new ArgumentException("Create a new Store to change Brand or Mall.");
+        RequireSameOwners(brand, mall);
         if (string.IsNullOrWhiteSpace(shopNumber)) throw new ArgumentException("Shop Number is required.", nameof(shopNumber));
         if (!Enum.IsDefined(storeType)) throw new ArgumentException("Invalid Store Type.", nameof(storeType));
 
         ShopNumber = shopNumber.Trim();
-        StoreCode = $"{brand.Code}-{mall.Code}-{ShopNumber.ToUpperInvariant()}";
         StoreType = storeType;
+        SetCode(brand, mall);
+    }
+
+    public void RefreshCode(Brand brand, Mall mall)
+    {
+        RequireSameOwners(brand, mall);
+        SetCode(brand, mall);
+    }
+
+    private void RequireSameOwners(Brand brand, Mall mall)
+    {
+        if (BrandId != brand.Id || MallId != mall.Id)
+            throw new ArgumentException("Create a new Store to change Brand or Mall.");
+    }
+
+    private void SetCode(Brand brand, Mall mall)
+    {
+        StoreCode = $"{brand.Code}-{mall.Code}-{ShopNumber.ToUpperInvariant()}";
         UpdatedAt = DateTime.UtcNow;
     }
+
     public void MarkAsClosed()
     {
         if (Status != StoreStatus.Open)

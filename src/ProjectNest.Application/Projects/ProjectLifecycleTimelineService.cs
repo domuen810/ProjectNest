@@ -92,32 +92,37 @@ public sealed class ProjectLifecycleTimelineService(
             })
             .Where(item => item.Status != ProductionOrderStatus.Cancelled)
             .ToArray();
-        var progressStatuses = activeOrders
-            .SelectMany(item => item.Order.WorkshopProgress)
-            .Select(progress => ParseStatus<ProductionStageStatus>(progress.Status))
-            .ToArray();
+        return GetProductionStatus(
+            activeOrders.Select(item => item.Status).ToArray(),
+            activeOrders.SelectMany(item => item.Order.WorkshopProgress)
+                .Select(progress => ParseStatus<ProductionStageStatus>(progress.Status)).ToArray())
+            ?? ProjectLifecycleStageStatus.NotStarted;
+    }
 
-        if (progressStatuses.Contains(ProductionStageStatus.Blocked))
+    public static ProjectLifecycleStageStatus? GetProductionStatus(
+        IReadOnlyList<ProductionOrderStatus> activeOrderStatuses,
+        IReadOnlyList<ProductionStageStatus> activeWorkshopStatuses)
+    {
+        if (activeWorkshopStatuses.Contains(ProductionStageStatus.Blocked))
         {
             return ProjectLifecycleStageStatus.Blocked;
         }
 
-        if (activeOrders.Length == 0)
+        if (activeOrderStatuses.Count == 0)
         {
-            return ProjectLifecycleStageStatus.NotStarted;
+            return null;
         }
 
-        if (activeOrders.Any(item => item.Status == ProductionOrderStatus.InProduction) ||
-            progressStatuses.Contains(ProductionStageStatus.InProgress) ||
-            progressStatuses.Contains(ProductionStageStatus.Completed) &&
-            activeOrders.Any(item => item.Status == ProductionOrderStatus.Planned) ||
-            activeOrders.Any(item => item.Status == ProductionOrderStatus.Completed) &&
-            activeOrders.Any(item => item.Status == ProductionOrderStatus.Planned))
+        if (activeOrderStatuses.Contains(ProductionOrderStatus.InProduction) ||
+            activeWorkshopStatuses.Contains(ProductionStageStatus.InProgress) ||
+            activeOrderStatuses.Contains(ProductionOrderStatus.Planned) &&
+            (activeWorkshopStatuses.Contains(ProductionStageStatus.Completed) ||
+             activeOrderStatuses.Contains(ProductionOrderStatus.Completed)))
         {
             return ProjectLifecycleStageStatus.InProgress;
         }
 
-        return activeOrders.All(item => item.Status == ProductionOrderStatus.Completed)
+        return activeOrderStatuses.All(status => status == ProductionOrderStatus.Completed)
             ? ProjectLifecycleStageStatus.Completed
             : ProjectLifecycleStageStatus.NotStarted;
     }

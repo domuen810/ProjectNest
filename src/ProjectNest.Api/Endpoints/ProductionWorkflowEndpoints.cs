@@ -50,7 +50,7 @@ public static partial class WorkflowEndpoints
                 _ => null
             };
             if (permission is null) return Task.FromResult(Invalid("Unknown production action."));
-            return Write(projectId, permission.Length == 0 ? null : permission, principal, db, ct, async actor =>
+            return Write(projectId, permission.Length == 0 ? null : permission, principal, db, ct, async (_, actor) =>
             {
                 var order = await db.ProductionOrders.SingleOrDefaultAsync(o => o.Id == orderId && o.ProjectId == projectId, ct);
                 if (order is null) return Results.NotFound();

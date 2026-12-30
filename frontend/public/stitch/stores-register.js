@@ -9,7 +9,7 @@
   const pages = get('stores-pages');
   const [previous, next] = pages.querySelectorAll('button');
   const [currentButton, pageButton] = get('store-page-buttons').content.children;
-  const pageSize = 25;
+  const { pageSize, paginateRows } = document.defaultView.ProjectNestList;
   const statuses = ['Pre-Opening', 'Open', 'Closed'];
   const { actions, dialog, request } = directory;
   const types = ['Permanent Counter', 'Independent Beauty Room'];
@@ -51,7 +51,10 @@
     details.querySelector('[data-detail-status]').append(statusBadge.cloneNode(true));
     details.querySelector('[data-detail-type]').textContent = types[store.storeType] ?? '—';
     details.querySelector('h4').textContent = 'Linked Projects (' + store.projects.length + ')';
-    details.querySelector('[data-linked-projects]').replaceChildren(...store.projects.map(projectRow));
+    const linked = details.querySelector('[data-linked-projects]');
+    paginateRows(linked.closest('.workspace-list-frame'), store.projects, projects => {
+      linked.replaceChildren(...projects.map(projectRow));
+    });
     return details;
   }
 

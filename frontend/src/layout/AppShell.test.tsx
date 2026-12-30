@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import AppShell from './AppShell'
 
 const mocks = vi.hoisted(() => ({
@@ -76,6 +76,24 @@ describe('AppShell navigation', () => {
     await waitFor(() => expect(administration.textContent).toContain('4 records'))
   })
 
+  it('keeps the entry module selected across project tabs and restores it on back', () => {
+    let go!: ReturnType<typeof useNavigate>
+    function Shell() {
+      go = useNavigate()
+      return <AppShell />
+    }
+    render(<MemoryRouter initialEntries={['/surveys']}><Shell /></MemoryRouter>)
+    const sidebar = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    for (const path of ['/surveys/work-orders/preview?workOrderId=w1', '/projects/p1', '/drawings?projectId=p1', '/production?projectId=p1']) {
+      act(() => { void go(path) })
+      expect(sidebar.getByRole('link', { current: 'page' }).getAttribute('href')).toBe('/surveys')
+    }
+    fireEvent.click(sidebar.getByRole('link', { name: /Drawings/ }))
+    expect(sidebar.getByRole('link', { current: 'page' }).getAttribute('href')).toBe('/drawings')
+    act(() => { void go(-1) })
+    expect(sidebar.getByRole('link', { current: 'page' }).getAttribute('href')).toBe('/surveys')
+  })
+
   it.each([
     '/',
     '/projects',
@@ -97,7 +115,7 @@ describe('AppShell navigation', () => {
     render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>)
 
     expect(screen.getAllByRole('navigation', { name: 'Main navigation' })).toHaveLength(1)
-    await waitFor(() => expect(screen.getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
   })
 
   it('keeps the current reference data section selected on its creation page', async () => {
@@ -108,6 +126,42 @@ describe('AppShell navigation', () => {
     expect(within(directory).getByRole('link', { name: 'Malls' }).getAttribute('href')).toBe('/malls')
     expect(within(directory).getByRole('link', { name: 'Saved Contacts' }).getAttribute('href')).toBe('/contacts')
     await waitFor(() => expect(screen.getByRole('link', { name: /Projects/ }).textContent).toContain('2 records'))
+  })
+
+  it('opens sidebar pages with the arrow keys and preserves focus for further navigation', async () => {
+    mocks.permissions = ['identity.users.manage']
+    render(<MemoryRouter initialEntries={['/brands']}><AppShell /></MemoryRouter>)
+
+    const sidebar = screen.getByRole('complementary')
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    const overview = nav.getByRole('link', { name: 'Overview' })
+    const brands = nav.getByRole('link', { name: 'Brands' })
+    const malls = nav.getByRole('link', { name: 'Malls' })
+    const contacts = nav.getByRole('link', { name: 'Saved Contacts' })
+    const admin = nav.getByRole('link', { name: /Administration/ })
+
+    brands.focus()
+    fireEvent.keyDown(brands, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(malls)
+    expect(screen.getByRole('main', { name: 'Reference Data / Malls' })).toBeTruthy()
+    fireEvent.keyDown(malls, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(contacts)
+    expect(screen.getByRole('main', { name: 'Reference Data / Saved Contacts' })).toBeTruthy()
+    fireEvent.keyDown(contacts, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(malls)
+    expect(malls.getAttribute('aria-current')).toBe('page')
+    fireEvent.keyDown(malls, { key: 'ArrowDown' })
+    fireEvent.keyDown(contacts, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(admin)
+    expect(screen.getByRole('main', { name: 'Users & access' })).toBeTruthy()
+    fireEvent.keyDown(admin, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(admin)
+
+    sidebar.focus()
+    fireEvent.keyDown(sidebar, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(overview)
+    expect(screen.getByRole('main', { name: 'Company Portfolio Overview' })).toBeTruthy()
+    await waitFor(() => expect(admin.textContent).toContain('4 records'))
   })
 
   it('toggles from blank space, preserves navigation links and remembers the compact state', async () => {

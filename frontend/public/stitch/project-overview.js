@@ -17,9 +17,9 @@
   }
   const header = get('project-overview-header');
   const facts = get('project-key-facts');
-  const cards = get('project-operational-cards');
+  const activityStatus = get('activity-status');
   const timeline = get('project-timeline');
-  const team = get('stage-assignments');
+  const team = get('staff-members');
   const history = get('history-entries');
   const statuses = ['Active', 'Paused', 'Cancelled', 'Completed'];
   const count = (amount, unit) => amount + ' ' + unit + (amount === 1 ? '' : 's');
@@ -53,10 +53,11 @@
   }
 
   function showProject() {
-    document.querySelector('nav[aria-label="Breadcrumb"] span:last-child').textContent = project.projectNumber;
-    header.querySelector('h2').textContent = project.projectNumber + ' · ' + project.brandNameSnapshot + ' – ' + project.mallNameSnapshot;
-    header.querySelector('h2 + span').textContent = statuses[project.status];
-    header.querySelector('.items-start.sm\\:items-end span:last-child').textContent = workspace.responsibleDesignerName || 'Unassigned';
+    header.dataset.project = JSON.stringify({
+      projectNumber: project.projectNumber, brandNameSnapshot: project.brandNameSnapshot,
+      mallNameSnapshot: project.mallNameSnapshot, status: project.status
+    });
+    header.dispatchEvent(new Event('project-loaded'));
     const contact = owner => ['Name', 'Position', 'Phone', 'Email'].map(key => project[owner + 'Contact' + key]).filter(Boolean).join(' · ');
     const grid = facts.querySelector('.grid');
     grid.replaceChildren();
@@ -67,6 +68,7 @@
       ['Initial / Measured Area', [project.initialArea, project.measuredArea].map(v => v == null ? '—' : v + ' m²').join(' / ')],
       ['Counter Type', ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter'][project.counterType]],
       ['Brand Contact', contact('brand')], ['Mall Contact', contact('mall')],
+      ['Responsible Designer', workspace.responsibleDesignerName || 'Unassigned'],
       ['Payment Allocation', 'Brand ' + project.brandPaymentPercentage + '% · Mall ' + project.mallPaymentPercentage + '%'],
       ['Temporary Counter', project.requiresTemporaryCounter ? (project.temporaryCounterNotes || 'Required') : 'No'],
       ['Existing Counter Removal', project.requiresExistingCounterRemoval ? (project.existingCounterRemovalReason || 'Required') : 'No'],
@@ -93,11 +95,33 @@
   }
 
   function showTeam() {
+    const summary = get('stage-assignments');
+    summary.replaceChildren();
+    function addStage(title, name) {
+      const field = element('div');
+      field.append(element('dt', title, 'text-label-sm text-on-surface-variant'),
+        element('dd', name || 'Unassigned', 'text-body-md break-words'));
+      summary.append(field);
+    }
+    addStage('Surveys', workspace.surveyPersonnel?.join(', '));
+    addStage('Design', workspace.responsibleDesignerName);
+    const workshops = workspace.workshops || [];
+    const multipleOrders = new Set(workshops.map(item => item.orderNumber)).size > 1;
+    for (const item of workshops) {
+      addStage(multipleOrders ? item.orderNumber + ' · ' + item.name : item.name, item.owner);
+    }
+    const inspectors = workspace.assignments.filter(item => item.stage === 'QualityControl');
+    addStage('Quality Control · Members', inspectors.map(item => item.name).join(', '));
+    get('staff-management').hidden = !canManage;
     team.replaceChildren();
     get('team-actions').replaceChildren();
     for (const item of workspace.assignments) {
       const row = element('li', null, 'flex flex-wrap gap-2 items-center justify-between py-3');
-      row.append(element('span', stageNames[item.stage] + ' · ' + item.name));
+      const owned = workshops.filter(workshop => workshop.ownerId === item.userId && item.userId);
+      const role = item.stage === 'Factory'
+        ? owned.map(workshop => workshop.name).join(', ') || 'Production team'
+        : stageNames[item.stage];
+      row.append(element('span', role + ' · ' + item.name));
       if (canManage) row.append(button('End assignment', () => dialog('End Stage Assignment', [
         [null, 'Staff member', item.name], [null, 'Stage', stageNames[item.stage]]
       ], () => save('/stage-assignments/' + item.id + '/end', {}), 'End assignment')));
@@ -118,10 +142,10 @@
     }));
     history.replaceChildren();
     for (const entry of workspace.history) {
-      const row = element('li', null, 'py-3 space-y-1');
+      const row = element('li', null, 'history-row');
       row.append(element('strong', entry.event, 'text-label-lg'),
-        element('p', entry.detail, 'text-body-md break-words'),
-        element('p', format(entry.actor) + ' · ' + date(entry.at), 'text-body-sm text-on-surface-variant'));
+        element('span', entry.detail, 'text-body-md break-words'),
+        element('span', format(entry.actor) + ' · ' + date(entry.at), 'text-body-sm text-on-surface-variant'));
       history.append(row);
     }
     if (!history.children.length) history.append(element('li', 'No project changes recorded yet.', 'py-3 text-on-surface-variant'));
@@ -129,23 +153,9 @@
 
   function showOperations(data) {
     const query = '?projectId=' + encodeURIComponent(projectId);
-    const sections = [
-      ['Surveys', label(data.surveyStatus) + ' · ' + count(data.surveyWorkOrders.length, 'work order'), '/surveys/work-orders/preview' + query],
-      ['Drawings', label(data.designStatus) + ' · ' + count(data.drawingRevisions.length, 'revision'), '/drawings' + query],
-      ['Design Approval', workspace.approval ?
-        (workspace.approval.isCurrent ? 'Approved' : 'Approval needed for current revision') + ' · Revision ' + workspace.approval.revisionNumber +
-        ' · ' + workspace.approval.approvedBy + ' · ' + date(workspace.approval.approvedAt) : 'Pending', '/drawings' + query],
-      ['Production', label(data.productionStatus) + ' · ' + count(data.productionOrders.length, 'order'), '/production' + query]
-    ];
-    cards.replaceChildren();
-    for (const [title, summary, url] of sections) {
-      const card = element('article', null, 'bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-3');
-      card.append(element('h3', title, 'font-title-lg text-title-lg'),
-        element('p', summary, 'text-body-md text-on-surface-variant'), link('View ' + title, url));
-      cards.append(card);
-    }
+    activityStatus.hidden = true;
     const rows = [
-      ...data.surveyWorkOrders.map(o => ['Survey', '#' + o.surveyNumber + ' · ' + label(o.surveyType), label(o.status), o.createdByName, o.createdAt,
+      ...data.surveyWorkOrders.map(o => ['Survey', 'SV' + String(o.surveyNumber).padStart(3, '0') + '-' + project.projectNumber + ' · ' + label(o.surveyType), label(o.status), o.createdByName, o.createdAt,
         '/surveys/work-orders/preview?workOrderId=' + o.id]),
       ...data.drawingRevisions.map(r => ['Drawing revision', label(r.stage), r.revisionNumber, null, r.createdAt, '/drawings' + query]),
       ...data.productionOrders.map(o => ['Production order', o.orderNumber, label(o.status), null, o.createdAt, '/production' + query]),
@@ -153,19 +163,21 @@
         [p.workshopName, o.orderNumber, label(p.status), p.lastChangedByName, p.lastChangedAt, '/production' + query]))
     ].sort((a, b) => b[4].localeCompare(a[4]));
     const body = timeline.querySelector('tbody');
-    body.replaceChildren();
+    document.defaultView.ProjectNestList.paginateRows(body.closest('.workspace-list-frame'), rows, visibleRows => {
+      body.replaceChildren();
+      for (const [event, scope, state, actor, at, url] of visibleRows) {
+        const row = body.insertRow();
+        for (const value of [event, scope, state, actor, date(at)]) row.append(element('td', format(value), 'p-3 whitespace-nowrap'));
+        const cell = row.insertCell();
+        cell.className = 'p-3 text-right';
+        cell.append(link('View record', url));
+      }
+    });
     if (!rows.length) {
       const cell = body.insertRow().insertCell();
       cell.colSpan = 6;
       cell.className = 'p-4';
       cell.textContent = 'No operational activity recorded yet.';
-    }
-    for (const [event, scope, state, actor, at, url] of rows) {
-      const row = body.insertRow();
-      for (const value of [event, scope, state, actor, date(at)]) row.append(element('td', format(value), 'p-3 whitespace-nowrap'));
-      const cell = row.insertCell();
-      cell.className = 'p-3 text-right';
-      cell.append(link('View record', url));
     }
   }
 
@@ -176,18 +188,30 @@
       workspace = overview;
       canManage = user.permissions.includes('projects.manage');
       showProject();
+      if (!workspace.workshops) {
+        try {
+          const orders = await request('/api/production/orders?projectId=' + encodeURIComponent(projectId));
+          workspace.workshops = orders.flatMap(order => order.workshops
+            .filter(item => item.status !== 'NotApplicable')
+            .map(item => ({ orderNumber: order.orderNumber, name: item.workshopName,
+              owner: item.responsibleUserName, ownerId: item.responsibleUserId })));
+        } catch {
+          workspace.workshops = [];
+        }
+      }
       showTeam();
       main.hidden = false;
       status.hidden = true;
-      cards.textContent = 'Loading operational activity…';
+      activityStatus.hidden = false;
+      activityStatus.textContent = 'Loading operational activity…';
       timeline.hidden = true;
       try {
         showOperations(await request(base + '/timeline'));
         timeline.hidden = false;
         if (window.location.hash === '#timeline') timeline.scrollIntoView();
       } catch (error) {
-        cards.textContent = 'Unable to load operational activity. ' + error.message;
-        cards.append(button('Retry', load));
+        activityStatus.textContent = 'Unable to load operational activity. ' + error.message;
+        activityStatus.append(button('Retry', load));
       }
     } catch (error) {
       status.hidden = false;

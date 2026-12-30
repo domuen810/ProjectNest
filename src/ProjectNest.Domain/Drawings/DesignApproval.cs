@@ -14,9 +14,14 @@ public sealed class DesignApproval
     {
         if (initialDesign.DrawingStage != DrawingStage.InitialDesign || !initialDesign.IsCurrent)
             throw new ArgumentException("Select the current Initial Design revision.");
-        if (userId == Guid.Empty) throw new ArgumentException("An approver is required.");
         ProjectId = initialDesign.ProjectId;
         DrawingRevisionId = initialDesign.Id;
+        RecordApproval(userId);
+    }
+
+    public void RecordApproval(Guid userId)
+    {
+        if (userId == Guid.Empty) throw new ArgumentException("An approver is required.");
         ApprovedByUserId = userId;
         ApprovedAt = DateTime.UtcNow;
     }

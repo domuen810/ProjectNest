@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { WorkspaceTable } from '../../components/WorkspaceTable'
 import { fetchWorkshopAssignees, postRecord } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import type { IdentityUser, ProductionOrderRecord, RegisterProject, WorkshopProgressRecord } from '../../types'
@@ -63,6 +64,8 @@ export default function ProductionOperations({ order, project, refresh, refreshi
     ? packingProgress.status : 'Pending'
   const packingCompletion = packingStatus === 'Completed'
     ? packingProgress?.history?.find(change => change.newStatus === 'Completed') : undefined
+  const packingRecordedBy = packingCompletion
+    ? `${packingCompletion.changedBy} · ${formatDateTime(packingCompletion.changedAt)}` : undefined
   const milestoneHistory = order.milestones ?? []
   const pending = busy || refreshing
   const updatePath = '/projects/' + encodeURIComponent(order.projectId) + '/production/' + encodeURIComponent(order.id)
@@ -185,10 +188,12 @@ export default function ProductionOperations({ order, project, refresh, refreshi
       else if (!readiness.canApproveFinal) unavailable = 'Complete the applicable workshops, including Packing & Shipping.'
     }
 
+    const recordedBy = latest && status !== 'Pending'
+      ? `${latest.recordedByName} · ${formatDateTime(latest.recordedAt)}` : undefined
     return <tr key={milestone.type}>
-      <th scope="row">{milestone.title}</th>
+      <th scope="row" title={milestone.title}>{milestone.title}</th>
       <td><Badge value={status} />{latest?.note && <div>{latest.note}</div>}</td>
-      <td>{latest && status !== 'Pending' ? <>{latest.recordedByName} · {formatDateTime(latest.recordedAt)}</> : '—'}</td>
+      <td title={recordedBy}>{recordedBy ?? '—'}</td>
       <td>{canRecord && !unavailable ? <button className="button button-primary button-small" disabled={pending} onClick={() =>
         setOperation({ action: milestone.action, title: milestone.type === 'FinalApproval' ? 'Complete Production' : milestone.title })
       }>{milestone.type === 'FinalApproval' ? 'Complete Production' : 'Record'}</button> : unavailable === 'Recorded' ? '—' : unavailable || '—'}</td>
@@ -213,38 +218,34 @@ export default function ProductionOperations({ order, project, refresh, refreshi
         <div><button type="button" className="button button-secondary button-small" disabled={pending}
           onClick={() => void save(async () => refresh())}>Reload Order</button></div>
       </div>}
-      <div className="table-scroll" role="region" aria-label="Workshop Progress" tabIndex={0}>
-        <table className="data-table data-table--workshops">
-          <thead><tr><th>Workshop</th><th>Responsible User</th><th>Progress</th><th>Actions</th></tr></thead>
-          <tbody>{preparationWorkshops.map(renderWorkshopRows)}</tbody>
-        </table>
-      </div>
+      <WorkspaceTable label="Workshop Progress" details columns={[
+        ['Workshop', 'category'], ['Responsible User', 'person'], ['Progress', 'status'], ['Actions', 'description'],
+      ]}>
+        {preparationWorkshops.map(renderWorkshopRows)}
+      </WorkspaceTable>
     </section>
-    <section className="panel production-workshop-panel">
-      <div className="panel-heading"><h2 id={detailId + '-milestones'}>Production Milestones</h2></div>
-      <div className="table-scroll" role="region" aria-labelledby={detailId + '-milestones'} tabIndex={0}>
-        <table className="data-table data-table--workshops">
-          <thead><tr><th>Milestone</th><th>Status</th><th>Recorded By</th><th>Action</th></tr></thead>
-          <tbody>
-            {inspections.map(renderMilestone)}
-            <tr>
-              <th scope="row">{packing}</th>
-              <td><span aria-live="polite"><Badge value={packingStatus} /></span></td>
-              <td>{packingCompletion ? <>{packingCompletion.changedBy} · {formatDateTime(packingCompletion.changedAt)}</> : '—'}</td>
-              <td>{canUpdateWorkshops && packingStatus === 'Pending' ? (
-                <button type="button" className="button button-primary button-small"
-                  disabled={pending || !readiness?.preassemblyPassed}
-                  title={!readiness?.preassemblyPassed ? 'Pass Pre-assembly Inspection first.' : undefined}
-                  onClick={() => void save(async () => {
-                    await postRecord(updatePath, { action: 'complete-packing', updatedAt: order.updatedAt })
-                    refresh()
-                  })}>Mark Completed</button>
-              ) : '—'}</td>
-            </tr>
-            {renderMilestone(productionCompleted)}
-          </tbody>
-        </table>
-      </div>
+    <section className="panel production-workshop-panel production-milestones-panel">
+      <div className="panel-heading"><h2>Production Milestones</h2></div>
+      <WorkspaceTable label="Production Milestones" details columns={[
+        ['Milestone', 'name'], ['Status', 'status'], ['Recorded By', 'description'], ['Action', 'description'],
+      ]}>
+        {inspections.map(renderMilestone)}
+        <tr>
+          <th scope="row" title={packing}>{packing}</th>
+          <td><span aria-live="polite"><Badge value={packingStatus} /></span></td>
+          <td title={packingRecordedBy}>{packingRecordedBy ?? '—'}</td>
+          <td>{canUpdateWorkshops && packingStatus === 'Pending' ? (
+            <button type="button" className="button button-primary button-small"
+              disabled={pending || !readiness?.preassemblyPassed}
+              title={!readiness?.preassemblyPassed ? 'Pass Pre-assembly Inspection first.' : undefined}
+              onClick={() => void save(async () => {
+                await postRecord(updatePath, { action: 'complete-packing', updatedAt: order.updatedAt })
+                refresh()
+              })}>Mark Completed</button>
+          ) : '—'}</td>
+        </tr>
+        {renderMilestone(productionCompleted)}
+      </WorkspaceTable>
     </section>
     {operation && <OperationDialog operation={operation} order={order} close={() => setOperation(null)} refresh={refresh} />}
   </>

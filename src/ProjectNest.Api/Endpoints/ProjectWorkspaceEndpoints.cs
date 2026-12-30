@@ -91,6 +91,16 @@ public static class ProjectWorkspaceEndpoints
                 .Concat(assignments.SelectMany(x => new[] { x.UserId, x.AssignedByUserId, x.EndedByUserId ?? Guid.Empty }))
                 .Append(project.ResponsibleDesignerId ?? Guid.Empty).Distinct().ToArray();
             var users = await db.ProjectUsers.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, ct);
+            var workshops = await (from progress in db.ProductionStageProgresses
+                                   join order in db.ProductionOrders on progress.ProductionOrderId equals order.Id
+                                   join workshop in db.Workshops on progress.WorkshopId equals workshop.Id
+                                   join owner in db.ProjectUsers on progress.ResponsibleUserId equals (Guid?)owner.Id into owners
+                                   from owner in owners.DefaultIfEmpty()
+                                   where order.ProjectId == id && progress.Status != ProjectNest.Domain.Production.ProductionStageStatus.NotApplicable
+                                   orderby order.OrderNumber, workshop.Name
+                                   select new { order.OrderNumber, workshop.Name, OwnerId = progress.ResponsibleUserId, Owner = owner == null ? null : owner.Name }).ToListAsync(ct);
+            var surveys = await db.SurveyWorkOrders.AsNoTracking().Where(x => x.ProjectId == id)
+                .Include(x => x.Visits).ThenInclude(v => v.Personnel).ToListAsync(ct);
             var approvals = await (from a in db.DesignApprovals
                                   join revision in db.DrawingRevisions on a.DrawingRevisionId equals revision.Id
                                   join user in db.ProjectUsers on a.ApprovedByUserId equals user.Id
@@ -112,9 +122,11 @@ public static class ProjectWorkspaceEndpoints
             return Results.Ok(new
             {
                 ResponsibleDesignerName = project.ResponsibleDesignerId is Guid designer ? users.GetValueOrDefault(designer) : null,
+                Workshops = workshops,
+                SurveyPersonnel = surveys.SelectMany(x => x.Visits).SelectMany(v => v.Personnel).Select(p => p.Name).Distinct(),
                 Approval = approvals.FirstOrDefault(a => a.IsCurrent),
                 Assignments = assignments.Where(x => x.EndedAt == null)
-                    .Select(x => new { x.Id, Stage = x.Stage.ToString(), Name = users.GetValueOrDefault(x.UserId), x.AssignedAt }),
+                    .Select(x => new { x.Id, x.UserId, Stage = x.Stage.ToString(), Name = users.GetValueOrDefault(x.UserId), x.AssignedAt }),
                 History = history.Select(x => new { x.Event, x.Detail, Actor = users.GetValueOrDefault(x.Actor), x.At })
                     .Concat(approvals.Select(a => new { Event = "Design approved", Detail = $"Initial Design · Revision {a.RevisionNumber}", Actor = (string?)a.ApprovedBy, At = a.ApprovedAt }))
                     .OrderByDescending(x => x.At)

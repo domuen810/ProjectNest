@@ -103,7 +103,6 @@ export default function ProjectDetailPage() {
             <Link className="project-tab" to={`/surveys?projectId=${encodeURIComponent(project.id)}`}>Surveys</Link>
             <Link className="project-tab" to={`/drawings?projectId=${encodeURIComponent(project.id)}`}>Drawings</Link>
             <Link className="project-tab" to={`/production?projectId=${encodeURIComponent(project.id)}`}>Production</Link>
-            <a className="project-tab" href="#timeline">History</a>
           </nav>
 
           {isTimelineLoading && (

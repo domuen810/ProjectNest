@@ -24,9 +24,9 @@ public class Brand
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void ChangeCode(string code, bool referenced)
+    public void ChangeCode(string code)
     {
-        Code = DirectoryCode.Change(Code, code, referenced);
+        Code = DirectoryCode.Normalize(code);
         UpdatedAt = DateTime.UtcNow;
     }
 

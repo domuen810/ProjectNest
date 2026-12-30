@@ -51,17 +51,21 @@ public static class StoreEndpoints
         app.MapPut("/api/stores/{id:guid}", async Task<Results<NoContent, NotFound, ValidationProblem>> (
             Guid id,
             UpdateStoreIdentityRequest request,
+            IStoreCreationRepository references,
             ProjectNestDbContext dbContext,
             CancellationToken cancellationToken) =>
         {
             await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var owners = await dbContext.Stores.Where(s => s.Id == id)
+                .Select(s => new { s.BrandId, s.MallId }).SingleOrDefaultAsync(cancellationToken);
+            if (owners is null) return TypedResults.NotFound();
+            var brand = await references.GetBrandAsync(owners.BrandId, cancellationToken);
+            var mall = await references.GetMallAsync(owners.MallId, cancellationToken);
             var store = await ForWrite(dbContext, id, cancellationToken);
-            if (store is null) return TypedResults.NotFound();
+            if (brand is null || mall is null || store is null) return TypedResults.NotFound();
 
             try
             {
-                var brand = await dbContext.Brands.SingleAsync(b => b.Id == store.BrandId, cancellationToken);
-                var mall = await dbContext.Malls.SingleAsync(m => m.Id == store.MallId, cancellationToken);
                 store.UpdateIdentityDetails(brand, mall, request.ShopNumber, request.StoreType);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await tx.CommitAsync(cancellationToken);

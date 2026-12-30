@@ -75,12 +75,12 @@ export default function WorkshopDetails({ progress, order, canEdit, refreshing, 
           <button type="submit" className="button button-primary button-small" disabled={pending}>{busy ? 'Saving…' : 'Save Schedule'}</button>
         </div>
       </form> : <dl className="workshop-schedule">
-        <div><dt>Actual Start</dt><dd>{formatDateTime(actualStart)}</dd></div>
-        <div><dt>Expected Completion</dt><dd>{formatDate(progress.expectedCompletionDate)}
+        <div><dt>Actual Start</dt><dd><small>{formatDateTime(actualStart)}</small></dd></div>
+        <div><dt>Expected Completion</dt><dd><small>{formatDate(progress.expectedCompletionDate)}</small>
           {overdue && <span className="workflow-badge workflow-badge--error">Overdue</span>}</dd></div>
-        {completedAt && <div><dt>Actual Completion</dt><dd>{formatDateTime(completedAt)}</dd></div>}
+        {completedAt && <div><dt>Actual Completion</dt><dd><small>{formatDateTime(completedAt)}</small></dd></div>}
         {lastChange && <div><dt>Last Progress Update</dt>
-          <dd>{formatDateTime(lastChange.changedAt)} · {lastChange.changedBy}</dd></div>}
+          <dd><span><small>{formatDateTime(lastChange.changedAt)}</small> · {lastChange.changedBy}</span></dd></div>}
       </dl>}
       {progress.notes && <p className="workshop-detail-note"><strong>Progress Note</strong> {progress.notes}</p>}
     </section>

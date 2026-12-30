@@ -1,4 +1,4 @@
-import ProjectTabs, { projectLinks } from '../../components/ProjectTabs'
+import ProjectTabs from '../../components/ProjectTabs'
 import FileName, { isImageFile } from '../../components/FileName'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -11,7 +11,7 @@ import { confirmWorkspaceAction, dismissWorkspaceMenus } from '../../lib/popupDi
 import type { SurveyProjectOption, SurveyVisit, SurveyWorkspace, SurveyWorkspaceRecord, TimelineStoredFile } from '../../types'
 import { useIdentity } from '../identity/IdentityContext'
 import SurveyEditor from './SurveyEditor'
-import { surveyNumber, surveyPackCategories, surveyPreviewUrl, visitResultsCategories, visitTypeLabel } from './surveyTypes'
+import { surveyIdentifier, surveyNumber, surveyPackCategories, surveyPreviewUrl, visitResultsCategories, visitTypeLabel } from './surveyTypes'
 
 const card = 'bg-surface-container-lowest border border-outline-variant rounded-xl'
 const button = 'px-3 py-1.5 rounded-xl border border-outline-variant text-label-lg font-label-lg hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed'
@@ -350,8 +350,7 @@ function OrderDetail({ workspace, initial, edit }: {
   const [busy, setBusy] = useState(false)
   const sourceFileInput = useRef<HTMLInputElement>(null)
   const uploadCategory = useRef<string | null>(null)
-  const number = surveyNumber(order.surveyNumber)
-  const { Overview: projectUrl, Surveys } = projectLinks(record.projectId, order.id)
+  const number = surveyIdentifier(order.surveyNumber, record.projectNumber)
   const orderPath = '/surveys/work-orders/' + order.id
   const visitPath = orderPath + '/visits/' + visit?.id
   const latestType = order.visits.at(-1)?.surveyType ?? order.surveyType
@@ -459,7 +458,7 @@ function OrderDetail({ workspace, initial, edit }: {
   function downloadAllFiles(section: VisitFileSection) {
     const view = surface.current?.ownerDocument.defaultView
     if (view) {
-      const archiveName = `${number}-visit-${sequence}-${fileSections[section].slug}.zip`
+      const archiveName = `${surveyNumber(order.surveyNumber)}-visit-${sequence}-${fileSections[section].slug}.zip`
       void run(() => saveSurveySourceArchive(sourceFilesUrl + '?section=' + section, archiveName, view))
     }
   }
@@ -537,28 +536,15 @@ function OrderDetail({ workspace, initial, edit }: {
   </div>
 
   return <>
-    <div className="space-y-3">
-      <nav aria-label="Breadcrumb" className={'flex flex-wrap items-center gap-2 ' + small}>
-        <a target="_top" href="/projects">Projects</a> / <a target="_top" href={projectUrl}>{record.projectNumber}</a> /
-        <a target="_top" href={Surveys}>Surveys</a>
-      </nav>
-      <ProjectTabs projectId={record.projectId} active="Surveys" workOrderId={order.id} />
-    </div>
+    <ProjectTabs project={record} projectId={record.projectId} active="Surveys" workOrderId={order.id} />
     {error && <p role="alert" className="sticky top-2 z-10 rounded-xl bg-error-container text-on-error-container p-3">{error}</p>}
     <section ref={surface} aria-labelledby="survey-work-order-title" className={card + ' p-5 sm:p-6 space-y-5'}>
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 id="survey-work-order-title" className="workspace-record-title">Survey Work Order: {number}</h2>
+            <h2 id="survey-work-order-title" className="text-lg font-semibold leading-6">Survey Work Order: {number}</h2>
             {canManage && (active || paused) && <ActionMenu id="work-order-actions" label="Work Order Actions"
               groupLabel="Work order actions" items={workOrderActions} />}
           </div>
-          <p className={'flex flex-wrap items-center gap-x-2 gap-y-1 ' + small}>
-            <span className="font-semibold text-on-surface">{record.projectNumber}</span>
-            <span aria-hidden="true">·</span>
-            <span>{record.brandNameSnapshot} · {record.mallNameSnapshot}</span>
-          </p>
-        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:items-end">
           <span className={order.status === 'InProgress' ? blue : badge}>{status(order.status)}</span>
           <p className={small}><strong className="text-on-surface tabular-nums">{closedVisits} of {order.visits.length}</strong> visits closed</p>
@@ -588,7 +574,7 @@ function OrderDetail({ workspace, initial, edit }: {
               <select className="rounded-xl border-outline-variant text-body-sm" value={order.id}
                 disabled={changesPending} onChange={event => navigate(surveyPreviewUrl(event.target.value))}>
                 {orderHistory.map(item => <option key={item.workOrder.id} value={item.workOrder.id}>
-                  {surveyNumber(item.workOrder.surveyNumber)} · {status(item.workOrder.status)}
+                  {surveyIdentifier(item.workOrder.surveyNumber, item.projectNumber)} · {status(item.workOrder.status)}
                 </option>)}
               </select>
             </label>

@@ -4,9 +4,13 @@ import ProjectTabs from '../../components/ProjectTabs'
 import { fetchRegister, getErrorMessage } from '../../lib/api'
 import type { IdentityUser, RegisterProject } from '../../types'
 
-export const stageKeys = ['InitialDesign', 'MallSigned', 'Construction', 'ProductionOrder']
+export const drawingStages = [
+  ['InitialDesign', 'Initial Design'],
+  ['MallSigned', 'Mall Signed'],
+  ['Construction', 'Construction Drawings'],
+  ['ProductionOrder', 'Production Drawings'],
+] as const
 export const label = (value: string) => value.replace(/([a-z])([A-Z])/g, '$1 $2')
-export const stages = stageKeys.map(label)
 export const card = 'bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4'
 export const field = 'block w-full mt-1 px-3 py-2 rounded-xl border border-outline-variant text-body-md focus:border-zinc-800 focus:ring-zinc-800'
 export const button = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-outline-variant text-label-lg hover:bg-[#dc2626] hover:text-white disabled:opacity-50'
@@ -76,35 +80,25 @@ export function useSave() {
 }
 
 export function Badge({ value }: { value: string }) {
-  const tone = ['Approved', 'Completed', 'Passed'].includes(value) ? 'success'
+  const tone = ['Approved', 'Completed', 'Passed', 'Current'].includes(value) ? 'success'
     : ['Blocked', 'Cancelled', 'Failed'].includes(value) ? 'error'
     : ['Pending', 'Paused'].includes(value) ? 'pending' : 'neutral'
   return <span className={`workflow-badge workflow-badge--${tone}`}>{label(value)}</span>
 }
 
 export function ProjectHeader({ project, active, children, showNavigation = true }: {
-  project: RegisterProject; active: 'Overview' | 'Surveys' | 'Drawings' | 'Production' | 'History'
-  children?: ReactNode; showNavigation?: boolean
+  project: RegisterProject; active: 'Overview' | 'Surveys' | 'Drawings' | 'Production'
+  children?: ReactNode; showNavigation?: boolean; compact?: boolean
 }) {
   const { state } = useLocation()
   const drawingRegister = typeof state?.drawingRegister === 'string' && state.drawingRegister.startsWith('/drawings?')
     ? state.drawingRegister : '/drawings'
   return <>
+    <ProjectTabs project={project} active={active} projectId={project.id} />
     {showNavigation && <div className={row}>
-      <div className={muted}><Link to="/projects">Projects</Link> / {project.projectNumber} / {active}</div>
       {active === 'Drawings' && <Link className={link} to={drawingRegister}>← Return to Drawings Register</Link>}
       {active === 'Production' && <Link className={link} to={productionRegisterPath(state?.productionRegister)}>← Return to Production Register</Link>}
     </div>}
-    <section className={card}>
-      <div className={row}>
-        <div className="space-y-1">
-          <div className="flex gap-3 items-center"><h2 className="workspace-record-title">{project.projectNumber}</h2>
-            <Badge value={['Active', 'Paused', 'Cancelled', 'Completed'][project.status] ?? 'Unknown'} /></div>
-          <p className={muted}>{project.brandNameSnapshot} · {project.mallNameSnapshot} · Responsible Designer: {project.responsibleDesignerName || 'Unassigned'}</p>
-        </div>
-        {children}
-      </div>
-      <ProjectTabs active={active} projectId={project.id} />
-    </section>
+    {children}
   </>
 }

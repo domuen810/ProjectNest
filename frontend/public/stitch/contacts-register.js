@@ -1,6 +1,6 @@
 (function () {
   const get = id => document.getElementById(id);
-  const pageSize = 5;
+  const { pageSize } = document.defaultView.ProjectNestList;
   const body = get('contacts-body');
   const count = get('contacts-count');
   const headingCount = get('contacts-heading-count');

@@ -15,3 +15,45 @@
 }
 .project-sections a:hover { background: #f4f4f5; }
 .project-sections a[aria-current] { background: #fff5f5; color: #dc2626; font-weight: 600; }
+
+.project-workspace-heading {
+  display: grid;
+  gap: 14px;
+  font: 500 14px/20px Inter, sans-serif;
+  color: #52525b;
+  min-width: 0;
+}
+.project-workspace-title > a { color: inherit; text-decoration: none; margin-right: 6px; }
+.project-workspace-title > a:hover { text-decoration: underline; }
+.project-workspace-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-height: 30px;
+}
+.project-workspace-title h2 {
+  margin: 0;
+  color: #18181b;
+  font: 600 22px/30px Inter, sans-serif;
+  overflow-wrap: anywhere;
+}
+.project-workspace-title span {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #f4f4f5;
+  font-size: 13px;
+}
+.project-workspace-heading .project-sections { padding: 0; gap: 12px; }
+.project-workspace-heading .project-sections a {
+  padding: 8px 6px 10px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.project-workspace-heading .project-sections a[aria-current] { background: transparent; border-color: currentColor; }
+
+.project-workspace-title span[data-status="Active"] { background: #dcfce7; color: #166534; }
+.project-workspace-title span[data-status="Paused"] { background: #fef3c7; color: #92400e; }
+.project-workspace-title span[data-status="Cancelled"] { background: #fee2e2; color: #991b1b; }
+.project-workspace-title span[data-status="Completed"] { background: #dbeafe; color: #1e40af; }

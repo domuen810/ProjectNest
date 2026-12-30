@@ -82,8 +82,7 @@ it('applies the workshop and status to the same workshop and opens the persisted
   expect(screen.getByRole('button', { name: 'Remove Workshop Status filter Completed' })).toBeTruthy()
   fireEvent.click(screen.getByRole('link', { name: 'PO-123' }))
   expect(await screen.findByRole('heading', { name: 'PO-123' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: /Return to Production Register/ }).getAttribute('href'))
-    .toBe('/production?workshop=Metal&workshopStatus=Completed')
+  expect(screen.queryByRole('link', { name: /All Production Orders|Return to Production Register/ })).toBeNull()
   expect(screen.getByRole('link', { name: 'Drawings' }).getAttribute('href')).toBe('/drawings?projectId=p1')
 })
 
@@ -100,6 +99,7 @@ it('shows all workshops in progress or the next unstarted workshop in the produc
       activeOrder, { ...activeOrder, id: 'order2', orderNumber: 'PO-124', workshops: [order.workshops[1]] },
       { ...activeOrder, id: 'order3', orderNumber: 'PO-125',
         workshops: [...order.workshops, { ...electrical, status: 'NotStarted' }, carpentry] },
+      { ...activeOrder, id: 'order4', orderNumber: 'PO-126', status: 'Completed' },
     ])
     if (url === '/api/production/orders/order1') return Response.json(activeOrder)
     if (url.startsWith('/api/projects/register')) return Response.json([project])
@@ -118,6 +118,10 @@ it('shows all workshops in progress or the next unstarted workshop in the produc
   expect(within(idleRow).getAllByRole('cell')[2].textContent).toBe('')
   const waitingRow = screen.getByRole('row', { name: /PO-125/ })
   expect(within(waitingRow).getAllByRole('cell')[2].textContent).toBe('Carpentry')
+  const completedRow = screen.getByRole('row', { name: /PO-126/ })
+  const completedStatus = within(completedRow).getAllByRole('cell')[2]
+  expect(completedStatus.textContent).toBe('Completed')
+  expect(within(completedStatus).getByText('Completed').classList.contains('workflow-badge--success')).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
   fireEvent.change(screen.getByRole('combobox', { name: 'Order Status' }), { target: { value: 'Painting' } })
   expect(screen.getByRole('row', { name: /PO-123/ })).toBeTruthy()
@@ -127,7 +131,7 @@ it('shows all workshops in progress or the next unstarted workshop in the produc
   expect(within(heading.parentElement!).getByText('Electrical')).toBeTruthy()
 })
 
-it('creates an order with the selected project’s current production revision', async () => {
+it('creates an automatically numbered order with the selected project’s current production revision', async () => {
   const write = vi.fn()
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/projects/register') return Response.json([project,
@@ -141,7 +145,7 @@ it('creates an order with the selected project’s current production revision',
       write(JSON.parse(String(init?.body)))
       return Response.json({ id: order.id }, { status: 201 })
     }
-    if (url === '/api/production/orders/order1') return Response.json(order)
+    if (url === '/api/production/orders/order1') return Response.json({ ...order, orderNumber: 'PO-AF-ODC-2026-003' })
     return revisionResponse('first-drawing')
   }))
   workspace('/production/new')
@@ -149,11 +153,11 @@ it('creates an order with the selected project’s current production revision',
   expect(within(picker).getAllByRole('option')).toHaveLength(2)
   fireEvent.change(picker, { target: { value: 'p1' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  fireEvent.change(await screen.findByRole('textbox', { name: 'Order Number' }), { target: { value: 'PO-123' } })
-  fireEvent.change(screen.getByRole('textbox', { name: 'Scope' }), { target: { value: 'Front counter' } })
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Scope' }), { target: { value: 'Front counter' } })
+  expect(screen.queryByRole('textbox', { name: 'Order Number' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Create Production Order' }))
-  expect(await screen.findByRole('heading', { name: 'PO-123' })).toBeTruthy()
-  expect(write).toHaveBeenCalledWith({ orderNumber: 'PO-123', scope: 'Front counter', revisionId: 'new-drawing' })
+  expect(await screen.findByRole('heading', { name: 'PO-AF-ODC-2026-003' })).toBeTruthy()
+  expect(write).toHaveBeenCalledWith({ scope: 'Front counter', revisionId: 'new-drawing' })
 })
 
 it('adopts the current project drawing and only displays the updated drawing', async () => {
@@ -175,7 +179,11 @@ it('adopts the current project drawing and only displays the updated drawing', a
   workspace('/production/order1')
   await screen.findByRole('heading', { name: 'PO-123' })
   const actions = screen.getByText('Actions', { selector: 'summary' }).closest('details')!
-  actions.open = true
+  fireEvent.mouseEnter(actions)
+  expect(actions.open).toBe(true)
+  fireEvent.mouseLeave(actions)
+  expect(actions.open).toBe(false)
+  fireEvent.mouseEnter(actions)
   const open = screen.getByRole('button', { name: 'Adopt Current Project Drawing' })
   const dialog = screen.getByText('Adopt revision 003?').closest('dialog')!
   dialog.showModal = () => { dialog.open = true }
@@ -214,7 +222,7 @@ it('shows the project’s pending prerequisites and hides creation from staff wi
   workspace('/production?projectId=p1')
   expect(await screen.findByRole('heading', { name: 'No Production Order' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Approve the current Initial Design' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Add a Production Order drawing' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Add a production drawing' })).toBeTruthy()
   await waitFor(() => expect(screen.queryByRole('link', { name: 'Create Production Order' })).toBeNull())
 })
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import FileName from '../../components/FileName'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { downloadSurveyFile, getErrorMessage, surveyFileDownloadUrl } from '../../lib/api'
+import { surveyIdentifier } from '../surveys/surveyTypes'
 import type {
   DrawingRevision,
   Project,
@@ -16,7 +17,7 @@ const drawingStages = [
   { value: 'InitialDesign', label: 'Initial / Concept Design' },
   { value: 'MallSigned', label: 'Mall Submission & Sign-off' },
   { value: 'Construction', label: 'Construction Drawings' },
-  { value: 'ProductionOrder', label: 'Production Drawings & Release' },
+  { value: 'ProductionOrder', label: 'Production Drawings' },
 ] as const
 
 const statusLabels: Record<TimelineStageStatus, string> = {
@@ -85,7 +86,7 @@ function FileMetadata({
   )
 }
 
-function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
+function SurveyDetails({ projectNumber, workOrders }: { projectNumber: string; workOrders: SurveyWorkOrder[] }) {
   if (workOrders.length === 0) {
     return <p className="timeline-empty">No survey work orders are recorded for this project.</p>
   }
@@ -96,7 +97,7 @@ function SurveyDetails({ workOrders }: { workOrders: SurveyWorkOrder[] }) {
         <article className="timeline-record" key={workOrder.id}>
           <div className="timeline-record-heading">
             <div>
-              <h3>Survey · #{String(workOrder.surveyNumber).padStart(3, '0')}</h3>
+              <h3>Survey · {surveyIdentifier(workOrder.surveyNumber, projectNumber)}</h3>
               <p>Created {formatDateTime(workOrder.createdAt)}</p>
             </div>
             <span className="timeline-record-status">{displayValue(workOrder.status)}</span>
@@ -352,7 +353,7 @@ export default function ProjectLifecycleTimeline({
       status: timeline.surveyStatus,
       date: surveyDate,
       dateLabel: actualSurveyDate ? 'Visited' : 'Planned',
-      details: <SurveyDetails workOrders={timeline.surveyWorkOrders} />,
+      details: <SurveyDetails projectNumber={project.projectNumber} workOrders={timeline.surveyWorkOrders} />,
     },
     {
       id: 'design',

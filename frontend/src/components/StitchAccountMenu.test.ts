@@ -9,7 +9,7 @@ function setup(response: Promise<{ ok: boolean; status: number }>) {
   const frame = window.document.createElement('iframe')
   window.document.body.appendChild(frame)
   const document = frame.contentDocument!
-  document.body.innerHTML = '<header><img alt="Admin account avatar"></header>'
+  document.body.innerHTML = '<header><span data-workspace-account></span></header>'
   const navigate = vi.fn()
   const fetch = vi.fn(() => response)
   const frameWindow = { self: {}, top: { location: { assign: navigate } } }
@@ -26,7 +26,8 @@ describe('Stitch account menu', () => {
     for (const screen of screens) {
       const html = readFileSync(`public/stitch/screens/${screen}`, 'utf8')
       const document = new DOMParser().parseFromString(html, 'text/html')
-      expect(document.querySelector('img[alt="Admin account avatar"]'), screen).not.toBeNull()
+      expect(document.querySelector('header [data-workspace-account]'), screen).not.toBeNull()
+      expect(document.querySelector('header img[src^="data:image"], header button[aria-label="Notifications"], header button[aria-label="Help"]'), screen).toBeNull()
       expect(document.querySelector('script[src="../preview-notice.js"]'), screen).not.toBeNull()
     }
   })

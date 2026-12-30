@@ -35,9 +35,7 @@ public interface ISurveyRepository
 
     Task StartDueVisitsAsync(DateOnly today, CancellationToken cancellationToken);
 
-    Task<int> GetNextSurveyNumberAsync(
-        Guid projectId,
-        CancellationToken cancellationToken);
+    Task<int> GetNextSurveyNumberAsync(CancellationToken cancellationToken);
 
     Task<bool> ProjectExistsAsync(Guid projectId, CancellationToken cancellationToken);
     Task<bool> IsActiveUserAsync(Guid userId, CancellationToken cancellationToken);

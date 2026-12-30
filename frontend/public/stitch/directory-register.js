@@ -1,4 +1,5 @@
 (() => {
+  const { pageSize, paginateRows } = document.defaultView.ProjectNestList;
   const { actions, dialog, element, fileName, request } = directory;
   const kind = document.body.dataset.directory;
   const label = kind === 'brand' ? 'Brand' : 'Mall';
@@ -51,13 +52,15 @@
       if (!resources.files.length) files.append(element('p', 'No files attached.', 'text-body-sm'));
       get('detail-stores').textContent = 'Linked Stores · ' + (resources.stores.join(', ') || 'None');
       const contacts = get('detail-contacts');
-      contacts.replaceChildren();
-      for (const contact of resources.contacts) {
-        const tr = contacts.insertRow();
-        for (const value of [contact.name + (contact.isActive ? '' : ' (inactive)'), contact.position, contact.email, contact.phone]) {
-          tr.append(element('td', value || '—', 'py-3 px-4 text-body-sm'));
+      paginateRows(contacts.closest('.workspace-list-frame'), resources.contacts, visibleContacts => {
+        contacts.replaceChildren();
+        for (const contact of visibleContacts) {
+          const tr = contacts.insertRow();
+          for (const value of [contact.name + (contact.isActive ? '' : ' (inactive)'), contact.position, contact.email, contact.phone]) {
+            tr.append(element('td', value || '—', 'py-3 px-4 text-body-sm'));
+          }
         }
-      }
+      });
       if (!resources.contacts.length) {
         const cell = contacts.insertRow().insertCell();
         cell.colSpan = 4;
@@ -79,11 +82,12 @@
   async function edit(id) {
     const url = endpoint + '/' + encodeURIComponent(id);
     const row = await request(url);
+    const codeLocked = kind === 'mall' && row.codeLocked;
     const fields = columns.map(([key, caption]) => [
-      key === 'code' && row.codeLocked ? null : key, caption, row[key]
+      key === 'code' && codeLocked ? null : key, caption, row[key]
     ]);
     if (kind === 'mall') fields.push(['siteAccess', 'Site Access & Construction Hours', row.siteAccess]);
-    if (row.codeLocked) fields.push([null, 'Code locked', 'Already referenced']);
+    if (codeLocked) fields.push([null, 'Code locked', 'Already referenced']);
     dialog('Edit ' + label, fields, async data => {
       await request(url, 'PUT', { code: row.code, ...data });
       await refresh();
@@ -123,11 +127,11 @@
       columns.some(([key]) => row[key].toLocaleLowerCase().includes(query)));
     headingCount.textContent = matches.length;
     headingCount.hidden = false;
-    const total = Math.ceil(matches.length / 25);
+    const total = Math.ceil(matches.length / pageSize);
     page = Math.max(1, Math.min(target, total));
-    const start = (page - 1) * 25;
+    const start = (page - 1) * pageSize;
     body.replaceChildren();
-    const visible = matches.slice(start, start + 25);
+    const visible = matches.slice(start, start + pageSize);
     visible.forEach(addRow);
     if (visible.length) view(visible.find(row => row.id === selectedId)?.id ?? visible[0].id);
     else {

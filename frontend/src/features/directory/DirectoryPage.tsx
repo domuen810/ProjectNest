@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PaginatedWorkspaceTable, TableText } from '../../components/WorkspaceTable'
 import PageHeading from '../../components/PageHeading'
 import StatusBadge from '../../components/StatusBadge'
 import { fetchDirectory, fetchStores, getErrorMessage } from '../../lib/api'
@@ -53,20 +54,15 @@ export default function DirectoryPage() {
             <p>No {title.toLowerCase()} recorded.</p>
           </div>
         ) : (
-          <div className="table-scroll">
-            <table className="data-table data-table--directory">
-              <thead><tr><th>Name</th><th>{idLabel}</th><th>Status</th></tr></thead>
-              <tbody>
-                {entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td><strong>{entry.name}</strong></td>
-                    <td><code>{entry.code}</code></td>
-                    <td>{entry.isActive ? 'Active' : 'Inactive'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PaginatedWorkspaceTable label={title} columns={ [['Name', 'name'], [idLabel, 'code'], ['Status', 'status']] }
+            rows={entries.map((entry) => (
+              <tr key={entry.id}>
+                <td><strong><TableText value={entry.name} /></strong></td>
+                <td><code><TableText value={entry.code} identifier /></code></td>
+                <td className={entry.isActive ? 'workspace-active-text' : undefined}>{entry.isActive ? 'Active' : 'Inactive'}</td>
+              </tr>
+            ))}
+          />
         )}
       </section>
     )
@@ -84,31 +80,26 @@ export default function DirectoryPage() {
       {error && <div className="alert alert-error" role="alert">Directory could not be loaded: {error}</div>}
       {!isLoading && !error && (
         <>
-          <div className="split-panels">
+          <div className="split-panels workspace-register-card">
             <DirectoryTable title="Brands" entries={brands} idLabel="Brand Code" />
             <DirectoryTable title="Malls" entries={malls} idLabel="Mall Code" />
           </div>
           <Link className="text-link" to="/contacts">View saved contacts →</Link>
           {stores.length > 0 && (
-            <section className="panel">
+            <section className="panel workspace-register-card">
               <div className="panel-toolbar">
                 <h2>Store locations</h2>
                 <span className="count-chip">{stores.length} Stores</span>
               </div>
-              <div className="table-scroll">
-                <table className="data-table data-table--store-locations">
-                  <thead><tr><th>Brand</th><th>Mall</th><th>Store status</th></tr></thead>
-                  <tbody>
-                    {stores.map((store) => (
-                      <tr key={store.id}>
-                        <td>{store.brandName}</td>
-                        <td>{store.mallName}</td>
-                        <td><StatusBadge kind="store" value={store.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PaginatedWorkspaceTable label="Store locations" columns={ [['Brand', 'name'], ['Mall', 'name'], ['Store status', 'status']] }
+                rows={stores.map((store) => (
+                  <tr key={store.id}>
+                    <td><TableText value={store.brandName} /></td>
+                    <td><TableText value={store.mallName} /></td>
+                    <td><StatusBadge kind="store" value={store.status} /></td>
+                  </tr>
+                ))}
+              />
             </section>
           )}
         </>

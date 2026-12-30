@@ -86,9 +86,7 @@ public sealed class SurveyService(
                 "This project already has a survey work order. A replacement can only be created after cancellation.");
         }
 
-        var surveyNumber = await repository.GetNextSurveyNumberAsync(
-            projectId,
-            cancellationToken);
+        var surveyNumber = await repository.GetNextSurveyNumberAsync(cancellationToken);
         var workOrder = RunDomainAction(
             () => new SurveyWorkOrder(
                 projectId,
@@ -567,7 +565,7 @@ public sealed class SurveyService(
             content.Position = 0;
             var visits = workOrder.Visits.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id).ToList();
             var visitNumber = visits.IndexOf(visit) + 1;
-            var archiveName = $"SWO-{workOrder.SurveyNumber:D3}-visit-{visitNumber}-{selectedCategory?.ToString() ?? selectedSection?.ToString() ?? "source-files"}.zip";
+            var archiveName = $"SV{workOrder.SurveyNumber:D3}-visit-{visitNumber}-{selectedCategory?.ToString() ?? selectedSection?.ToString() ?? "source-files"}.zip";
             return new SurveyFileDownload(archiveName, "application/zip", content);
         }
         catch

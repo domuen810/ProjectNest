@@ -2,19 +2,23 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ProjectTabs, { projectLinks } from '../../components/ProjectTabs'
 import PageHeading from '../../components/PageHeading'
+import { TableText, WorkspaceTable, workspacePageSize, type WorkspaceColumn } from '../../components/WorkspaceTable'
 import { fetchDrawingRevision, fetchProductionOrder, fetchProductionOrders, fetchRegister, postRecord } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import type { DrawingRevisionRecord, IdentityUser, ProductionOrderRecord, RegisterProject } from '../../types'
 import { DrawingRevisionFiles, missingProductionDrawingFormats } from '../drawings/DrawingPages'
 import { useIdentity } from '../identity/IdentityContext'
 import ProductionOperations, { OperationDialog, preparationWorkshops, productionWorkshops } from './ProductionOperations'
-import { can, label, Load, loadProject, productionRegisterPath, revisionUrl, useSave } from '../workflow/shared'
+import { Badge, can, label, Load, loadProject, productionRegisterPath, revisionUrl, useSave } from '../workflow/shared'
 
 const orderPermission = 'production.order.create'
-const pageSize = 10
 const drawingFor = (project: RegisterProject) => project.currentDrawings.find(drawing => drawing.stage === 'ProductionOrder')
 const orderUrl = (orderId: string) => '/production/' + encodeURIComponent(orderId)
 const createUrl = (projectId: string) => '/production/new?' + new URLSearchParams({ projectId })
+const orderColumns = [
+  ['Proj. No.', 'project-id'], ['Order No.', 'order-id'], ['Status', 'progress'],
+  ['Current Drawing', 'revision'], ['Workshops', 'category'], ['Last Updated', 'date'],
+] as const satisfies readonly WorkspaceColumn[]
 
 function canManageOrders(user: IdentityUser | null) {
   return Boolean(user && (user.permissions.includes('production.manage') || user.permissions.includes('production.manage-assigned')) &&
@@ -30,7 +34,8 @@ function WorkshopSummary({ order, workshopNames = productionWorkshops }: { order
   const applicable = workshopNames.length - workshops.filter(workshop => workshop.status === 'NotApplicable').length
   const completed = workshops.filter(workshop => workshop.status === 'Completed').length
   const blocked = workshops.filter(workshop => workshop.status === 'Blocked').length
-  return <span className="production-workshop-summary">{completed} of {applicable} completed
+  const summary = `${completed} of ${applicable} completed`
+  return <span className="production-workshop-summary" title={summary + (blocked ? ` · ${blocked} blocked` : '')}>{summary}
     {blocked > 0 && <span className="production-blocked"> · {blocked} blocked</span>}
   </span>
 }
@@ -47,23 +52,27 @@ function currentWorkshopNames(order: ProductionOrderRecord) {
   return nextWorkshop ? [nextWorkshop] : []
 }
 
-function ProductionOrderStatus({ order }: { order: ProductionOrderRecord }) {
-  const current = currentWorkshopNames(order)
-  if (current.length === 0) return null
+function displayedOrderStatuses(order: ProductionOrderRecord) {
+  return order.status === 'Completed' ? ['Completed'] : currentWorkshopNames(order)
+}
 
-  return <span className="production-order-statuses">
-    {current.map(name => <span key={name} className="workflow-badge workflow-badge--neutral">{name}</span>)}
+function ProductionOrderStatus({ order }: { order: ProductionOrderRecord }) {
+  const statuses = displayedOrderStatuses(order)
+  if (statuses.length === 0) return null
+
+  return <span className="production-order-statuses" title={statuses.join(', ')}>
+    {statuses.map(status => <Badge key={status} value={status} />)}
   </span>
 }
 
 const filters = [
-  { key: 'status', title: 'Order Status', values: (o: ProductionOrderRecord) => [o.status, ...currentWorkshopNames(o)] },
-  { key: 'brand', title: 'Brand', values: (o: ProductionOrderRecord) => [o.brandName] },
-  { key: 'mall', title: 'Mall', values: (o: ProductionOrderRecord) => [o.mallName] },
-  { key: 'project', title: 'Project', values: (o: ProductionOrderRecord) => [o.projectNumber] },
-  { key: 'revision', title: 'Current Drawing Revision', values: (o: ProductionOrderRecord) => [o.currentDrawingRevisionNumber] },
-  { key: 'workshop', title: 'Workshop', values: (o: ProductionOrderRecord) => o.workshops.map(w => w.workshopName) },
-  { key: 'workshopStatus', title: 'Workshop Status', values: (o: ProductionOrderRecord) => o.workshops.map(w => w.status) },
+  { key: 'status', title: 'Order Status', allLabel: 'All Order Statuses', values: (o: ProductionOrderRecord) => [o.status, ...currentWorkshopNames(o)] },
+  { key: 'brand', title: 'Brand', allLabel: 'All Brands', values: (o: ProductionOrderRecord) => [o.brandName] },
+  { key: 'mall', title: 'Mall', allLabel: 'All Malls', values: (o: ProductionOrderRecord) => [o.mallName] },
+  { key: 'project', title: 'Project', allLabel: 'All Projects', values: (o: ProductionOrderRecord) => [o.projectNumber] },
+  { key: 'revision', title: 'Current Drawing Revision', allLabel: 'All Drawing Revisions', values: (o: ProductionOrderRecord) => [o.currentDrawingRevisionNumber] },
+  { key: 'workshop', title: 'Workshop', allLabel: 'All Workshops', values: (o: ProductionOrderRecord) => o.workshops.map(w => w.workshopName) },
+  { key: 'workshopStatus', title: 'Workshop Status', allLabel: 'All Workshop Statuses', values: (o: ProductionOrderRecord) => o.workshops.map(w => w.status) },
 ] as const
 
 const sorting = {
@@ -71,7 +80,7 @@ const sorting = {
   project: (a: ProductionOrderRecord, b: ProductionOrderRecord) => a.projectNumber.localeCompare(b.projectNumber),
   order: (a: ProductionOrderRecord, b: ProductionOrderRecord) => a.orderNumber.localeCompare(b.orderNumber),
   status: (a: ProductionOrderRecord, b: ProductionOrderRecord) =>
-    currentWorkshopNames(a).join(', ').localeCompare(currentWorkshopNames(b).join(', ')),
+    displayedOrderStatuses(a).join(', ').localeCompare(displayedOrderStatuses(b).join(', ')),
   blocked: (a: ProductionOrderRecord, b: ProductionOrderRecord) => countBlocked(b) - countBlocked(a),
 }
 
@@ -111,10 +120,10 @@ function ProductionRegister({ orders }: { orders: ProductionOrderRecord[] }) {
     ((!workshopName && !workshopStatus) || order.workshops.some(workshop =>
       (!workshopName || workshop.workshopName === workshopName) && (!workshopStatus || workshop.status === workshopStatus))))
     .sort(sortOrders)
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / workspacePageSize))
   const page = Math.min(pageCount, Math.max(1, Math.floor(Number(params.get('page'))) || 1))
-  const start = (page - 1) * pageSize
-  const visible = filtered.slice(start, start + pageSize)
+  const start = (page - 1) * workspacePageSize
+  const visible = filtered.slice(start, start + workspacePageSize)
   const selectedFilters = filters.flatMap(filter => {
     const value = params.get(filter.key)
     return value ? [{ ...filter, value: filterValueLabel(filter.key, value) }] : []
@@ -133,18 +142,22 @@ function ProductionRegister({ orders }: { orders: ProductionOrderRecord[] }) {
       <Link className="button button-primary" to="/production/new" state={returnState}>
         <span className="material-symbols-outlined" aria-hidden="true">add</span>Create Production Order
       </Link>} />
-    <section className="panel production-register-panel" aria-label="Search and filters">
+    <section className="panel production-register-panel production-register-search workspace-register-card" aria-label="Search and filters">
       <div className="production-register-toolbar">
         <label className="search-field">
           <span className="visually-hidden">Search Production Orders</span>
+          <span className="material-symbols-outlined" aria-hidden="true">search</span>
           <input type="search" placeholder="Search order, project, brand or mall" value={params.get('q') ?? ''}
             onChange={event => update('q', event.target.value)} />
         </label>
         <button type="button" className="button button-secondary" aria-expanded={filtersOpen} aria-controls="production-filters"
-          onClick={() => setFiltersOpen(open => !open)}>Filters{selectedFilters.length ? ` (${selectedFilters.length})` : ''}</button>
+          onClick={() => setFiltersOpen(open => !open)}>
+          <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+          Filters{selectedFilters.length ? ` (${selectedFilters.length})` : ''}
+        </button>
       </div>
       <div id="production-filters" hidden={!filtersOpen}>
-        <div className="field-grid field-grid-3 production-register-filters">
+        <div className="production-register-filters">
           <label className="field"><span>Sort by</span>
             <select value={sort || 'updated'} onChange={event => update('sort', event.target.value)}>
               <option value="updated">Last Updated</option>
@@ -154,10 +167,10 @@ function ProductionRegister({ orders }: { orders: ProductionOrderRecord[] }) {
               <option value="blocked">Blocked Workshops</option>
             </select>
           </label>
-          {filters.map(({ key, title, values }) =>
+          {filters.map(({ key, title, allLabel, values }) =>
             <label className="field" key={key}><span>{title}</span>
               <select value={params.get(key) ?? ''} onChange={event => update(key, event.target.value)}>
-                <option value="">All</option>
+                <option value="">{allLabel}</option>
                 {[...new Set(orders.flatMap(values))].sort().map(value =>
                   <option key={value} value={value}>{filterValueLabel(key, value)}</option>)}
               </select>
@@ -175,26 +188,26 @@ function ProductionRegister({ orders }: { orders: ProductionOrderRecord[] }) {
         }}>Clear filters</button>
       </div>}
     </section>
-    <section className="panel production-register-panel">
+    <section className="panel production-register-panel workspace-list-card">
       {filtered.length === 0 ? <div className="empty-state">
         <h2>{orders.length ? 'No orders match these filters' : 'No Production Orders recorded'}</h2>
         {orders.length > 0 && query && <button className="button button-secondary" onClick={() => update('q', '')}>Clear search</button>}
       </div> : <>
-        <div className="table-scroll" role="region" aria-label="Production Orders register" tabIndex={0}>
-          <table className="data-table data-table--production">
-            <thead><tr><th>Order</th><th>Project</th><th>Status</th>
-              <th>Current Drawing</th><th>Workshops</th><th>Last Updated</th></tr></thead>
-            <tbody>{visible.map(order => <tr key={order.id}>
-              <td><Link className="table-primary-link" to={orderUrl(order.id)} state={returnState}>{order.orderNumber}</Link></td>
-              <td><Link className="table-primary-link" to={projectLinks(order.projectId).Overview}>{order.projectNumber}</Link>
-                <small className="production-cell-note">{order.brandName} · {order.mallName}</small></td>
-              <td><ProductionOrderStatus order={order} /></td><td>Rev. {order.currentDrawingRevisionNumber}</td>
+        <WorkspaceTable label="Production Orders register" columns={orderColumns}>
+            {visible.map(order => <tr key={order.id}>
+              <td className="workspace-list-regular"><Link className="table-primary-link" to={projectLinks(order.projectId).Overview} aria-label={order.projectNumber}>
+                <TableText value={order.projectNumber} identifier />
+              </Link>
+                <small className="production-cell-note" title={`${order.brandName} · ${order.mallName}`}>{order.brandName} · {order.mallName}</small></td>
+              <td className="workspace-list-regular"><Link className="table-primary-link" to={orderUrl(order.id)} state={returnState} aria-label={order.orderNumber}>
+                <TableText value={order.orderNumber} identifier />
+              </Link></td>
+              <td><ProductionOrderStatus order={order} /></td><td><TableText value={`Rev. ${order.currentDrawingRevisionNumber}`} /></td>
               <td><WorkshopSummary order={order} /></td>
               <td>{formatDate(order.updatedAt)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-        <div className="projects-pagination">
+            </tr>)}
+        </WorkspaceTable>
+        <div className="workspace-list-footer projects-pagination">
           <span role="status">Showing {visible.length} of {filtered.length}</span>
           <nav aria-label="Production order pages">
             <button className="button button-secondary button-small" type="button" aria-label="Previous"
@@ -226,21 +239,14 @@ function ProjectProductionPage({ projectId }: { projectId: string }) {
   </Load>
 }
 
-function ProductionProjectContext({ project }: { project: RegisterProject }) {
-  return <div className="production-order-context">
-    <Link className="text-link" to={projectLinks(project.id).Overview}>{project.projectNumber}</Link>
-    <span>{project.brandNameSnapshot} · {project.mallNameSnapshot}</span>
-  </div>
-}
-
 function ProjectWithoutOrder({ project }: { project: RegisterProject }) {
   const { user } = useIdentity()
   const { state } = useLocation()
   const eligible = can(user, project, 'production', orderPermission) && project.approval && drawingFor(project)?.hasProductionFiles
   return <div className="page-stack">
-    <ProjectTabs projectId={project.id} active="Production" />
+    <ProjectTabs project={project} projectId={project.id} active="Production" />
     <section className="panel production-order-panel">
-      <ProductionProjectContext project={project} />
+
       <PageHeading title="No Production Order" actions={eligible &&
         <Link className="button button-primary" to={createUrl(project.id)} state={state}>
           <span className="material-symbols-outlined" aria-hidden="true">add</span>Create Production Order
@@ -258,11 +264,11 @@ function OrderPrerequisites({ project }: { project: RegisterProject }) {
     <div className="detail-item"><dt>Design Approval</dt><dd>{project.approval
       ? `Approved · Initial Design ${project.approval.revisionNumber}`
       : <Link className="text-link" to={drawingPage}>Approve the current Initial Design</Link>}</dd></div>
-    <div className="detail-item"><dt>Current Production Order Drawing</dt><dd>{drawing
+    <div className="detail-item"><dt>Current Production Drawing</dt><dd>{drawing
       ? <><Link className="text-link" to={drawingPage + '#drawing-' + drawing.id}>Revision {drawing.revisionNumber}</Link>
         {!drawing.hasProductionFiles && <p>Both a PDF and a DWG file are required. {can(user, project, 'drawings') &&
           <Link className="text-link" to={revisionUrl(project.id, 'ProductionOrder')}>Upload a complete revision</Link>}</p>}</>
-      : <Link className="text-link" to={drawingPage}>Add a Production Order drawing</Link>}</dd></div>
+      : <Link className="text-link" to={drawingPage}>Add a production drawing</Link>}</dd></div>
   </dl>
 }
 
@@ -295,7 +301,7 @@ export function CreateProductionOrderPage() {
                 {project.projectNumber} · {project.brandNameSnapshot} · {project.mallNameSnapshot}
               </option>)}
             </select>
-          </label> : <p>No eligible projects. Creation requires Design Approval, a current Production Order drawing with PDF and DWG files, and a project without an order.</p>}
+          </label> : <p>No eligible projects. Creation requires Design Approval, a current production drawing with PDF and DWG files, and a project without an order.</p>}
         </section>
         <div className="form-actions">
           <Link className="button button-secondary" to={productionRegisterPath(state?.productionRegister)}>Cancel</Link>
@@ -317,9 +323,9 @@ function CreateOrderForm({ project }: { project: RegisterProject }) {
   const ready = allowed && !project.hasProductionOrder && project.approval && drawing?.hasProductionFiles
 
   return <div className="page-stack">
-    <ProjectTabs projectId={project.id} active="Production" />
+    <ProjectTabs project={project} projectId={project.id} active="Production" />
     <section className="panel production-order-panel">
-      <ProductionProjectContext project={project} />
+
       <PageHeading title="Create Production Order" />
       {!ready && <OrderPrerequisites project={project} />}
       {project.hasProductionOrder && <Link className="text-link" to={returnPath}>Open the existing Production Order</Link>}
@@ -329,14 +335,12 @@ function CreateOrderForm({ project }: { project: RegisterProject }) {
         const form = new FormData(event.currentTarget)
         void save(async () => {
           const order = await postRecord(`/projects/${encodeURIComponent(project.id)}/production`, {
-            orderNumber: String(form.get('orderNumber') ?? ''),
             scope: String(form.get('scope') ?? ''),
             revisionId: drawing.id,
           })
           navigate(orderUrl(order.id), { replace: true, state })
         })
       }}>
-        <label className="field"><span>Order Number</span><input name="orderNumber" required /></label>
         <label className="field"><span>Scope</span><textarea name="scope" rows={4} required /></label>
         <OrderPrerequisites project={project} />
         {message}
@@ -371,8 +375,8 @@ function ProductionOrderDetail({ order, project, current, refresh, refreshing }:
   refreshing: boolean
 }) {
   const { user } = useIdentity()
-  const { state } = useLocation()
   const [starting, setStarting] = useState(false)
+  const actionsHovered = useRef(false)
   const confirmation = useRef<HTMLDialogElement>(null)
   const { busy, save, message } = useSave()
   const latest = drawingFor(project)
@@ -386,15 +390,23 @@ function ProductionOrderDetail({ order, project, current, refresh, refreshing }:
   const missingFormats = missingProductionDrawingFormats(current?.files.map(file => file.fileName) ?? [])
 
   return <div className="page-stack">
-    <ProjectTabs projectId={project.id} active="Production" />
+    <ProjectTabs project={project} projectId={project.id} active="Production" />
     <section className="panel detail-panel production-order-panel">
       <div className="production-order-header">
         <div className="production-order-identity">
-          <ProductionProjectContext project={project} />
+
           <div className="production-order-title">
             <h1 className="workspace-record-title">{order.orderNumber}</h1>
             <ProductionOrderStatus order={order} />
             {(canStart || canAdopt) && <details className="production-actions" data-dismiss-on-outside
+              onMouseEnter={event => {
+                actionsHovered.current = !event.currentTarget.open
+                event.currentTarget.open = true
+              }}
+              onMouseLeave={event => {
+                if (actionsHovered.current) event.currentTarget.open = false
+                actionsHovered.current = false
+              }}
               onKeyDown={event => {
                 if (event.key === 'Escape' && event.currentTarget.open) {
                   event.stopPropagation()
@@ -402,7 +414,11 @@ function ProductionOrderDetail({ order, project, current, refresh, refreshing }:
                   event.currentTarget.querySelector('summary')?.focus()
                 }
               }}>
-              <summary className="button button-secondary button-small">Actions <span aria-hidden="true">▾</span></summary>
+              <summary className="button button-secondary button-small" onClick={event => {
+                if (!actionsHovered.current || !event.currentTarget.closest('details')?.open) return
+                event.preventDefault()
+                actionsHovered.current = false
+              }}>Actions <span aria-hidden="true">▾</span></summary>
               <div className="production-action-list">
                 {canStart && <button className="button button-secondary button-small" disabled={refreshing} onClick={event => {
                   event.currentTarget.closest('details')?.removeAttribute('open')
@@ -416,8 +432,6 @@ function ProductionOrderDetail({ order, project, current, refresh, refreshing }:
             </details>}
           </div>
         </div>
-        <Link className="text-link production-register-link" aria-label="Return to Production Register"
-          to={productionRegisterPath(state?.productionRegister)}>All Production Orders</Link>
       </div>
       <div className="production-current-drawing">
         <div className="production-drawing-heading">

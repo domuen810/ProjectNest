@@ -63,7 +63,7 @@ const previews: Record<PreviewKey, PreviewDefinition> = {
       'Retain status-change history and rework records separately',
     ],
     records: [
-      { title: 'Production order', description: 'Has a manually entered order number unique within its Project, a scope, drawing references and its own lifecycle.' },
+      { title: 'Production order', description: 'Has an order number generated from the project number, a scope, drawing references and its own lifecycle.' },
       { title: 'Workshop progress', description: 'At most one progress record per order and Workshop; status is Not started, In progress, Completed or Blocked.' },
       { title: 'Operational history', description: 'Progress changes and rework are separate histories; no percentage-complete workflow is defined.' },
     ],
