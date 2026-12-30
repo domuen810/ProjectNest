@@ -1,3 +1,4 @@
+import SurveyRegisterPage from './SurveyRegisterPage'
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { bindSurveyRegister } from './surveyRegister'
@@ -192,12 +193,12 @@ describe('SurveyWorkspacePage', () => {
     })
     render(<MemoryRouter initialEntries={['/surveys?projectId=project-1']}>
       <Routes>
-        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Project register" />} />
+        <Route path="/surveys" element={<SurveyRegisterPage />} />
         <Route path="/projects/:projectId" element={<StitchScreen screen="05-project-overview" title="Project" />} />
       </Routes>
     </MemoryRouter>)
-    const doc = loadSurveyFrame('Project register', '06-surveys-register')
-    await waitFor(() => expect(doc.querySelector('h1')?.textContent).toContain('PRJ-001'))
+    const doc = document
+    await waitFor(() => expect(doc.querySelector('tbody')?.textContent).toContain('PRJ-001'))
     expect(mocks.fetchSurveyWorkspace).toHaveBeenCalledWith({ projectId: 'project-1' })
     doc.getElementById('clear-all-filters')!.click()
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
@@ -238,22 +239,22 @@ describe('SurveyWorkspacePage', () => {
     render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?projectId=project-1']}>
       <Routes>
         <Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
-        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Empty register" />} />
+        <Route path="/surveys" element={<SurveyRegisterPage />} />
       </Routes>
     </MemoryRouter>)
-    expect((await screen.findByTitle('Empty register')).getAttribute('src'))
-      .toBe('/stitch/screens/06-surveys-register.html?projectId=project-1')
+    await screen.findByText('Surveys', { selector: 'h2' })
+    expect(mocks.fetchSurveyWorkspace).toHaveBeenCalledWith({ projectId: 'project-1' })
   })
 
   it('creates from the register dialog and retries only failed uploads before opening the saved preview', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, personnelNames: ['Alex Surveyor'] })
     render(<MemoryRouter initialEntries={['/surveys']}>
       <Routes>
-        <Route path="/surveys" element={<StitchScreen screen="06-surveys-register" title="Survey register" />} />
+        <Route path="/surveys" element={<SurveyRegisterPage />} />
         <Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
       </Routes>
     </MemoryRouter>)
-    const doc = loadSurveyFrame('Survey register', '06-surveys-register')
+    const doc = document
     const ui = within(doc.body)
     await waitFor(() => expect((doc.getElementById('create-survey') as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(doc.getElementById('create-survey')!)

@@ -22,3 +22,5 @@
 .native-survey :where(input,select,textarea) { border: 1px solid #71717a; background-color: white; }
 .native-survey :where(input[type=checkbox], input[type=radio]) { width: 1rem; height: 1rem; }
 .native-survey :where(img,video) { display: block; max-width: 100%; height: auto; }
+.native-survey [hidden] { display: none !important; }
+.native-survey :where(:disabled) { cursor: default; }

@@ -1,3 +1,4 @@
+import SurveyRegisterPage from './features/surveys/SurveyRegisterPage'
 import SurveyPreview from './features/surveys/SurveyPreview'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { useEffect } from 'react'
@@ -71,7 +72,7 @@ export default function App() {
               <Route path="malls" element={<StitchScreen screen="14-malls-register" title="14 — Malls Register" />} />
               <Route path="contacts" element={<StitchScreen screen="15-contacts-register" title="15 — Saved Contacts Register" />} />
               <Route path="surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
-              <Route path="surveys" element={<StitchScreen screen="06-surveys-register" title="06 — Surveys Register" />} />
+              <Route path="surveys" element={<SurveyRegisterPage />} />
               <Route path="drawings" element={<DrawingsPreview />} />
               <Route path="drawings/new" element={<CreateDrawingRevisionPage />} />
               <Route path="production" element={<ProductionRegisterPage />} />

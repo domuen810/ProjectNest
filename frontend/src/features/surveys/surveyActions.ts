@@ -4,7 +4,7 @@ import { surveyPreviewUrl } from './surveyTypes'
 import type { SurveyWorkspaceRecord } from '../../types'
 import type { SurveyRow } from './surveyRegister'
 
-export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspaceRecord) => void) {
+export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspaceRecord) => void, signal?: AbortSignal) {
   const menu = doc.getElementById('survey-actions')!
   const [view, edit] = menu.querySelectorAll('a')
   const cancelOrder = menu.querySelector('button')!
@@ -27,20 +27,20 @@ export function surveyActions(doc: Document, onCancelled: (record: SurveyWorkspa
     const target = event.target as Node
     if (active && !menu.contains(target) && !active.contains(target)) closeMenu()
   }
-  doc.addEventListener('click', dismissOutside)
-  doc.addEventListener('focusin', dismissOutside)
+  doc.addEventListener('click', dismissOutside, { signal })
+  doc.addEventListener('focusin', dismissOutside, { signal })
   menu.addEventListener('mouseleave', event => {
     if (hoverOpen && !active?.contains(event.relatedTarget as Node | null)) closeMenu()
-  })
-  doc.addEventListener(dismissWorkspaceMenus, closeMenu)
+  }, { signal })
+  doc.addEventListener(dismissWorkspaceMenus, closeMenu, { signal })
   doc.addEventListener('keydown', event => {
     if (event.key === 'Escape' && active) {
       active.focus()
       closeMenu()
     }
-  })
-  doc.addEventListener('scroll', closeMenu, true)
-  doc.defaultView?.addEventListener('resize', closeMenu)
+  }, { signal })
+  doc.addEventListener('scroll', closeMenu, { capture: true, signal })
+  doc.defaultView?.addEventListener('resize', closeMenu, { signal })
 
   function confirmCancellation(row: SurveyRow) {
     active?.focus()

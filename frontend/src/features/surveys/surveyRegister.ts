@@ -69,25 +69,29 @@ function renderRow(template: HTMLTemplateElement, row: SurveyRow, bindActions: R
 }
 
 export function bindSurveyRegister(
-  doc: Document,
+  doc: Document | HTMLElement,
   projectId: string | null,
   onCreate?: (workspace: SurveyWorkspace, projectId: string) => void,
+  signal?: AbortSignal,
+  onProject?: (project?: SurveyWorkspace['projects'][number]) => void,
 ) {
+  const owner = doc.ownerDocument ?? doc as Document
+  const controller = new AbortController()
   const create = doc.querySelector<HTMLButtonElement>('#create-survey')!
   const template = doc.querySelector<HTMLTemplateElement>('#survey-row')!
   const body = doc.querySelector('tbody')!
-  const count = doc.getElementById('survey-count')!
+  const count = doc.querySelector<HTMLElement>('#survey-count')!
   const search = doc.querySelector<HTMLInputElement>('main input[type=search]')!
-  const toggle = doc.getElementById('toggle-advanced-filters')!
-  const filters = doc.getElementById('survey-filters')!
+  const toggle = doc.querySelector<HTMLElement>('#toggle-advanced-filters')!
+  const filters = doc.querySelector<HTMLElement>('#survey-filters')!
   const selects = Array.from(filters.querySelectorAll('select'))
   const plannedDate = filters.querySelector('input')!
-  const chips = doc.getElementById('active-chips-row')!
-  const clearAll = doc.getElementById('clear-all-filters')!
+  const chips = doc.querySelector<HTMLElement>('#active-chips-row')!
+  const clearAll = doc.querySelector<HTMLElement>('#clear-all-filters')!
   const projectFilter = filters.querySelector<HTMLSelectElement>('#filter-projectId')!
   if (projectId) projectFilter.parentElement!.hidden = true
   const filterFields = [search, ...selects, plannedDate].filter(field => !projectId || field !== projectFilter)
-  const footer = doc.getElementById('survey-pagination')!
+  const footer = doc.querySelector<HTMLElement>('#survey-pagination')!
   const summary = footer.firstElementChild!
   const controls = footer.lastElementChild!
   const [previous, current, normal, next] = controls.querySelectorAll('button')
@@ -95,7 +99,7 @@ export function bindSurveyRegister(
   let rows: SurveyRow[] = []
   let page = 1
   let workspace: SurveyWorkspace
-  const bindActions = surveyActions(doc, cancelled => {
+  const bindActions = surveyActions(owner, cancelled => {
     const workOrders = workspace.workOrders.map(record =>
       record.workOrder.id === cancelled.workOrder.id ? cancelled : record)
     const projectOrders = workOrders.filter(record => record.projectId === cancelled.projectId)
@@ -108,7 +112,7 @@ export function bindSurveyRegister(
     workspace = { ...workspace, workOrders, projects }
     rows = registerRows(workspace)
     draw()
-  })
+  }, controller.signal)
 
   toggle.onclick = () => {
     filters.hidden = !filters.hidden
@@ -129,7 +133,7 @@ export function bindSurveyRegister(
     for (const field of active) {
       const name = field === search ? 'Search' : field.labels![0].textContent
       const value = 'selectedOptions' in field ? field.selectedOptions[0].textContent : field.value.trim()
-      const chip = doc.createElement('button')
+      const chip = owner.createElement('button')
       chip.type = 'button'
       chip.className = 'filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-label-md hover:bg-surface-container-high'
       chip.textContent = `${name}: ${value} ×`
@@ -180,6 +184,7 @@ export function bindSurveyRegister(
     summary.textContent = 'Loading…'
     try {
       workspace = await fetchSurveyWorkspace(projectId ? { projectId } : {})
+      if (controller.signal.aborted) return
       if (projectId) {
         workspace = {
           ...workspace,
@@ -187,7 +192,8 @@ export function bindSurveyRegister(
           workOrders: workspace.workOrders.filter(record => record.projectId === projectId),
         }
         const project = workspace.projects[0]
-        doc.querySelector('h1')!.textContent = project
+        onProject?.(project)
+        if (!onProject) doc.querySelector('h1')!.textContent = project
           ? `${project.projectNumber} · ${project.brandNameSnapshot} · ${project.mallNameSnapshot} / Surveys`
           : 'Project Surveys'
       }
@@ -210,7 +216,7 @@ export function bindSurveyRegister(
         if (key === 'projectId' && projectId && !options.has(projectId)) options.set(projectId, 'Selected project')
         for (const [value, text] of options) {
           if (!value) continue
-          const option = doc.createElement('option')
+          const option = owner.createElement('option')
           option.value = value
           option.textContent = text
           select.append(option)
@@ -225,6 +231,7 @@ export function bindSurveyRegister(
       search.oninput = filters.onchange = filterChanged
       draw()
     } catch {
+      if (controller.signal.aborted) return
       count.hidden = true
       summary.textContent = 'Unable to load survey work orders.'
       const retry = normal.cloneNode(false) as HTMLButtonElement
@@ -233,5 +240,6 @@ export function bindSurveyRegister(
       controls.replaceChildren(retry)
     }
   }
+  signal?.addEventListener('abort', () => controller.abort(), { once: true })
   return load()
 }
