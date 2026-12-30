@@ -1,6 +1,6 @@
 module.exports = {
-      content: ['./src/features/drawings/DrawingRegister.tsx'],
-      important: '.native-register',
+      content: ['./src/features/drawings/DrawingRegister.tsx', './src/features/surveys/Survey{Preview,Editor}.tsx'],
+      important: ':is(.native-register, .native-survey)',
       plugins: [require('@tailwindcss/forms')({ strategy: 'class' })],
       corePlugins: { preflight: false },
       theme: {

@@ -285,6 +285,15 @@ function VisitActions({ visit, sequence, disabled, waiting, canConfirm, onEdit, 
 }
 
 export default function SurveyPreview() {
+  const { pathname, search } = useLocation()
+  return <div className="native-survey">
+    <div className="space-y-6">
+      <SurveyDetail key={pathname + search} />
+    </div>
+  </div>
+}
+
+function SurveyDetail() {
   const { workOrderId } = useParams()
   const params = new URLSearchParams(useLocation().search)
   const id = workOrderId === 'preview' ? params.get('workOrderId') : workOrderId

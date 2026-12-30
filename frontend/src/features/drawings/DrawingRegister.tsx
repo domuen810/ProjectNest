@@ -1,4 +1,3 @@
-import './register.css'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { projectLinks } from '../../components/ProjectTabs'

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { SurveyWorkspace } from '../types'
 import SurveyEditor from '../features/surveys/SurveyEditor'
-import SurveyPreview from '../features/surveys/SurveyPreview'
 import { surveyPreviewUrl } from '../features/surveys/surveyTypes'
 import { bindSurveyRegister } from '../features/surveys/surveyRegister'
 import { bindPopupDismissal } from '../lib/popupDismissal'
@@ -15,7 +14,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 function PreviewFrame({ src, title }: { src: string; title: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
   const navigate = useNavigate()
-  const { pathname, search, state } = useLocation()
+  const { state } = useLocation()
   const [overviewData, setOverviewData] = useState<{ id: string; projectNumber: string; brandNameSnapshot: string; mallNameSnapshot: string; status: number }>()
   const [sections, setSections] = useState<HTMLElement | null>(null)
   const url = new URL(src, window.location.origin)
@@ -23,7 +22,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   const overview = url.pathname.endsWith('/05-project-overview.html')
   const portfolio = url.pathname.endsWith('/02-company-portfolio-overview.html')
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const [preview, setPreview] = useState<HTMLElement | null>(null)
   const [creation, setCreation] = useState<{
     mount: HTMLElement; workspace: SurveyWorkspace; projectId: string
   } | null>(null)
@@ -96,7 +94,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       void bindSurveyRegister(doc, projectId,
         (workspace, projectId) => setCreation({ mount, workspace, projectId }))
     }
-    setPreview(doc?.getElementById('survey-preview') ?? null)
     if (showAnyway.current) return
     const fonts = doc?.fonts
     const currentLoad = ++loadId.current
@@ -133,7 +130,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
           onClose={() => setCreation(null)} onSaved={record => navigate(surveyPreviewUrl(record.workOrder.id))} />,
         creation.mount,
       )}
-      {preview && createPortal(<SurveyPreview key={pathname + search} />, preview)}
       <iframe
         ref={frameRef}
         aria-hidden={status !== 'ready'}

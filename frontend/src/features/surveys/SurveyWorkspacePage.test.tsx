@@ -152,6 +152,12 @@ const createdRecord: SurveyWorkspaceRecord = {
 
 describe('SurveyWorkspacePage', () => {
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function (value) {
+      this.returnValue = value ?? ''
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
     mocks.fetchSurveyWorkspace.mockResolvedValue(workspace)
     mocks.createSurveyWorkOrder.mockResolvedValue(createdRecord)
     mocks.transitionSurvey.mockResolvedValue(createdRecord)
@@ -308,9 +314,9 @@ describe('SurveyWorkspacePage', () => {
       first, { ...first, status: 'Planned', id: 'visit-2', surveyType: 'ReMeasurement' },
     ] } })
     render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1']}>
-      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="Survey preview" />} /></Routes>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} /></Routes>
     </MemoryRouter>)
-    const doc = loadSurveyFrame('Survey preview', '07-survey-detail')
+    const doc = document
     const ui = within(doc.body)
     fireEvent.click(await ui.findByRole('button', { name: 'Work Order Actions' }))
     fireEvent.click(ui.getByRole('button', { name: 'Edit Work Order' }))
@@ -368,9 +374,9 @@ describe('SurveyWorkspacePage', () => {
 
   function renderVisitPreview() {
     render(<MemoryRouter initialEntries={['/surveys/work-orders/preview?workOrderId=work-order-1']}>
-      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<StitchScreen screen="07-survey-detail" title="Survey preview" />} /></Routes>
+      <Routes><Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} /></Routes>
     </MemoryRouter>)
-    return within(loadSurveyFrame('Survey preview', '07-survey-detail').body)
+    return within(document.body)
   }
 
   it('opens the file picker from the upload category menu and uses the chosen category', async () => {
