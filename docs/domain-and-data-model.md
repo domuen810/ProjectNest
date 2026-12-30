@@ -568,7 +568,7 @@ Relationship:
 Project 1 ───── 0..* SurveyWorkOrder
 ```
 
-`SurveyNumber` is assigned automatically and is unique within its Project. Together with the Project number, it forms the human-readable survey identifier. A Project may have multiple cancelled Work Orders and at most one non-cancelled Work Order.
+`SurveyNumber` is assigned automatically from a single sequence across all Projects. The display label includes the Project Number after the sequence, for example `SV001-VF-SKP-2026-001`. A Project may have multiple cancelled Work Orders and at most one non-cancelled Work Order.
 
 Each new Visit sets the Work Order SurveyType to its own type. The latest Visit is determined by creation sequence, regardless of its planned date or cancellation. A completed Work Order cannot be reopened.
 
@@ -941,7 +941,7 @@ No separate Drawing Release workflow
 
 ## 6.1 ProductionOrder
 
-A Project may have one Production Order. The authorized user enters its order number and scope. Creation requires approval of the current Initial Design and a current Production Order drawing for the same Project. The order starts as Planned with that drawing as both the initial and current basis.
+A Project may have one Production Order. The authorized user enters its scope, and the system generates its order number from the Project Number at creation. Creation requires approval of the current Initial Design and a current Production Order drawing for the same Project. The order starts as Planned with that drawing as both the initial and current basis.
 
 ```text
 Project 1 ───── 0..1 ProductionOrder
@@ -1396,7 +1396,7 @@ UpdatedAt           required
 
 ## DirectoryFiles
 
-Each reference document links a private StoredFile to exactly one Brand or Mall. The owner ID determines file access. A Store or SavedContact reference locks the owner Code.
+Each reference document links a private StoredFile to exactly one Brand or Mall. The owner ID determines file access. A Store or SavedContact reference locks its Mall Code. A Brand Code change preserves the owner IDs and regenerates linked Store codes.
 
 ## ProjectNumberCounters
 
@@ -1501,7 +1501,7 @@ UpdatedAt           required
 ```text
 Id                          PK
 ProjectId                   FK → Projects
-SurveyNumber                required; unique within Project
+SurveyNumber                required; unique across Projects
 SurveyType                  required, updated on each new Visit
 Status                      required (Planned, InProgress, Paused, Completed, Cancelled)
 StatusBeforePause           optional; required while Paused
@@ -1957,7 +1957,7 @@ Partial revisions identify affected pages / areas.
 
 PRODUCTION
 
-Each ProductionOrder has a required OrderNumber, unique within its Project; MVP numbering is manual.
+New production orders use `PO-<ProjectNumber>` as their required OrderNumber. Existing orders retain their stored numbers.
 
 Each ProductionOrder has at most one ProductionStageProgress per Workshop.
 
