@@ -52,8 +52,18 @@ public static class DirectoryEndpoints
             var brand = await db.Brands.FromSql($"SELECT * FROM \"Brands\" WHERE \"Id\" = {id} FOR UPDATE")
                 .SingleOrDefaultAsync(ct);
             if (brand is null) return Results.NotFound();
-            brand.ChangeCode(input.Code, (await Brands(db, id).SingleAsync(ct)).CodeLocked);
+            var oldCode = brand.Code;
+            brand.ChangeCode(input.Code);
             brand.Rename(input.Name);
+            if (brand.Code != oldCode)
+            {
+                var stores = await (from store in db.Stores
+                                    join mall in db.Malls on store.MallId equals mall.Id
+                                    where store.BrandId == brand.Id
+                                    select new { Store = store, Mall = mall }).ToListAsync(ct);
+                foreach (var entry in stores)
+                    entry.Store.RefreshCode(brand, entry.Mall);
+            }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
@@ -179,8 +189,7 @@ public static class DirectoryEndpoints
 
     private static IQueryable<BrandResponse> Brands(ProjectNestDbContext db, Guid? id = null) =>
         db.Brands.AsNoTracking().Where(b => id == null || b.Id == id).OrderBy(b => b.Name)
-            .Select(b => new BrandResponse(b.Id, b.Name, b.Code, b.IsActive, b.CreatedAt, b.UpdatedAt,
-                db.Stores.Any(s => s.BrandId == b.Id) || db.SavedContacts.Any(c => c.BrandId == b.Id)));
+            .Select(b => new BrandResponse(b.Id, b.Name, b.Code, b.IsActive, b.CreatedAt, b.UpdatedAt, false));
 
     private static IQueryable<MallResponse> Malls(ProjectNestDbContext db, Guid? id = null) =>
         db.Malls.AsNoTracking().Where(m => id == null || m.Id == id).OrderBy(m => m.Name).ThenBy(m => m.City)
@@ -202,6 +211,7 @@ public static class DirectoryEndpoints
                 "IX_Brands_Code" => "This Brand Code is already in use.",
                 "IX_Malls_Code" => "This Mall Code is already in use.",
                 "IX_Brands_NormalizedName" => "This Brand Name is already in use.",
+                "IX_Stores_StoreCode" => "This Brand Code would duplicate an existing Store Code.",
                 _ => "This Mall Name is already in use in that city."
             };
             return Results.Conflict(new { message });

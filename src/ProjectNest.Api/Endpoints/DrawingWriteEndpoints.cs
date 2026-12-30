@@ -25,10 +25,13 @@ public static class DrawingWriteEndpoints
             if (!httpRequest.HasFormContentType) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
             if (!await antiforgery.IsRequestValidAsync(httpRequest.HttpContext)) return Results.BadRequest("A valid request token is required.");
             var form = await httpRequest.ReadFormAsync(ct);
+            var firstVersion = bool.TryParse(form["firstVersion"], out var initialUpload) && initialUpload;
+            var scope = DrawingChangeScope.FullSet;
+            var reason = DrawingChangeReason.Other;
             if (!Guid.TryParse(form["projectId"], out var projectId) ||
                 !Enum.TryParse<DrawingStage>(form["stage"], true, out var stage) || !Enum.IsDefined(stage) ||
-                !Enum.TryParse<DrawingChangeScope>(form["changeScope"], true, out var scope) || !Enum.IsDefined(scope) ||
-                !Enum.TryParse<DrawingChangeReason>(form["changeReason"], true, out var reason) || !Enum.IsDefined(reason))
+                (!firstVersion && (!Enum.TryParse(form["changeScope"], true, out scope) || !Enum.IsDefined(scope) ||
+                    !Enum.TryParse(form["changeReason"], true, out reason) || !Enum.IsDefined(reason))))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["Select a valid Project, Stage, Change Scope, and Change Reason."] });
             }
@@ -71,6 +74,8 @@ public static class DrawingWriteEndpoints
             try
             {
                 var revisions = await db.DrawingRevisions.Where(item => item.ProjectId == projectId && item.DrawingStage == stage).ToListAsync(ct);
+                if (firstVersion && revisions.Count > 0)
+                    return Results.Problem("A version already exists. Reload the drawings and use Add Revision.", statusCode: StatusCodes.Status409Conflict);
                 var previousCurrent = revisions.SingleOrDefault(item => item.IsCurrent);
                 var numericNumbers = revisions.Select(item => int.TryParse(item.RevisionNumber, out var number) ? number : 0);
                 var nextNumber = Math.Max(revisions.Count, numericNumbers.DefaultIfEmpty(0).Max()) + 1;

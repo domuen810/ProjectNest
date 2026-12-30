@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using ProjectNest.Domain.Identity;
 using ProjectNest.Domain.Drawings;
+using ProjectNest.Domain.Production;
 using ProjectNest.Domain.Contacts;
 using ProjectNest.Domain.Stores;
 using ProjectNest.Domain.Projects;
@@ -32,6 +33,10 @@ public static class ProjectEndpoints
             Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
             var productionDrawingsWithFiles = DrawingWriteEndpoints.WithProductionDrawingFiles(db.DrawingRevisions)
                 .Where(revision => revision.DrawingStage == DrawingStage.ProductionOrder);
+            var activeProductionOrders = db.ProductionOrders.Where(order => order.Status != ProductionOrderStatus.Cancelled);
+            var activeWorkshopProgress = from order in activeProductionOrders
+                                         join progress in db.ProductionStageProgresses on order.Id equals progress.ProductionOrderId
+                                         select new { order.ProjectId, progress.Status };
             return await (
                 from project in db.Projects.AsNoTracking()
                 where !projectId.HasValue || project.Id == projectId.Value
@@ -51,6 +56,15 @@ public static class ProjectEndpoints
                     HasQualityControlAssignment = db.ProjectStageAssignments.Any(a => a.ProjectId == project.Id &&
                         a.Stage == ProjectStage.QualityControl && a.UserId == userId && a.EndedAt == null),
                     HasProductionOrder = db.ProductionOrders.Any(order => order.ProjectId == project.Id),
+                    ProductionStatus = ProjectLifecycleTimelineService.GetProductionStatus(
+                        activeProductionOrders.Where(order => order.ProjectId == project.Id)
+                            .GroupBy(order => order.ProjectId)
+                            .Select(orders => EF.Functions.ArrayAgg(orders.Select(order => order.Status)))
+                            .FirstOrDefault() ?? Array.Empty<ProductionOrderStatus>(),
+                        activeWorkshopProgress.Where(progress => progress.ProjectId == project.Id)
+                            .GroupBy(progress => progress.ProjectId)
+                            .Select(workshops => EF.Functions.ArrayAgg(workshops.Select(progress => progress.Status)))
+                            .FirstOrDefault() ?? Array.Empty<ProductionStageStatus>()),
                     Approval = (from approval in db.DesignApprovals
                                 join actor in db.ProjectUsers on approval.ApprovedByUserId equals actor.Id
                                 join revision in db.DrawingRevisions on approval.DrawingRevisionId equals revision.Id
@@ -285,8 +299,12 @@ public static class ProjectEndpoints
             var validationErrors = new Dictionary<string, string[]>();
             var createdAt = DateTime.UtcNow;
             var year = ProjectNumbering.CreationYear(createdAt);
-            var number = await sequence.NextAsync(store.BrandId, store.MallId, year, cancellationToken);
-            var generatedProjectNumber = ProjectNumbering.Format(destination.BrandCode, destination.MallCode, year, number);
+            string generatedProjectNumber;
+            do
+            {
+                var number = await sequence.NextAsync(store.BrandId, store.MallId, year, cancellationToken);
+                generatedProjectNumber = ProjectNumbering.Format(destination.BrandCode, destination.MallCode, year, number);
+            } while (await dbContext.Projects.AnyAsync(project => project.ProjectNumber == generatedProjectNumber, cancellationToken));
             Project project;
             try
             {
@@ -376,12 +394,18 @@ public static class ProjectEndpoints
             !string.IsNullOrWhiteSpace(Store.ShopNumber) && Store.StoreType.HasValue;
     }
 
-    private static Task<ProjectStore?> LoadStoreAsync(ProjectNestDbContext db, Guid id, CancellationToken ct) =>
-        (from store in db.Stores.FromSqlInterpolated($"SELECT * FROM \"Stores\" WHERE \"Id\" = {id} FOR UPDATE")
-         join brand in db.Brands on store.BrandId equals brand.Id
-         join mall in db.Malls on store.MallId equals mall.Id
-         select new ProjectStore(store, brand.Name, mall.Name, brand.Code, mall.Code, brand.IsActive && mall.IsActive))
-        .SingleOrDefaultAsync(ct);
+    private static async Task<ProjectStore?> LoadStoreAsync(ProjectNestDbContext db, Guid id, CancellationToken ct)
+    {
+        // Brand edits lock the Brand before refreshing its Stores. Use the same order here.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM "Brands" WHERE "Id" = (SELECT "BrandId" FROM "Stores" WHERE "Id" = {id}) FOR NO KEY UPDATE
+            """, ct);
+        return await (from store in db.Stores.FromSqlInterpolated($"SELECT * FROM \"Stores\" WHERE \"Id\" = {id} FOR UPDATE")
+                      join brand in db.Brands on store.BrandId equals brand.Id
+                      join mall in db.Malls on store.MallId equals mall.Id
+                      select new ProjectStore(store, brand.Name, mall.Name, brand.Code, mall.Code, brand.IsActive && mall.IsActive))
+            .SingleOrDefaultAsync(ct);
+    }
 
     private static async Task AddFirstContactsAsync(ProjectNestDbContext db, Store store, Project project,
         bool brandChanged, bool mallChanged, CancellationToken ct)
@@ -389,8 +413,6 @@ public static class ProjectEndpoints
         // Serialize the first-contact check across different stores sharing the same owner.
         if (brandChanged && project.BrandContactName is { } brandName)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM \"Brands\" WHERE \"Id\" = {store.BrandId} FOR NO KEY UPDATE", ct);
             if (!await db.SavedContacts.AnyAsync(c => c.BrandId == store.BrandId && c.IsActive, ct))
             {
                 db.SavedContacts.Add(new SavedContact(store.BrandId, null, brandName,
