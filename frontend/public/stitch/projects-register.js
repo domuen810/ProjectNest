@@ -1,8 +1,9 @@
 (function () {
-  const pageSize = 5;
+  const { pageSize } = document.defaultView.ProjectNestList;
   const initialBrand = new URLSearchParams(window.location.search).get('brand');
   const names = {
     status: ['Active', 'Paused', 'Cancelled', 'Completed'],
+    productionStatus: { NotStarted: 'Not Started', InProgress: 'In Progress', Completed: 'Completed', Blocked: 'Blocked' },
     nature: ['New', 'Renovation'],
     category: ['Permanent Counter', 'Independent Beauty Room'],
     counter: ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter'],
@@ -56,6 +57,14 @@
     return td;
   }
 
+  function statusBadge(row, label, colors) {
+    const badge = document.createElement('span');
+    badge.textContent = label;
+    badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md border ' +
+      (colors || 'bg-surface-container text-on-surface border-outline-variant');
+    cell(row, '').replaceChildren(badge);
+  }
+
   async function responseError(response) {
     try {
       const body = await response.json();
@@ -76,11 +85,17 @@
     if (restoreFocus) trigger.focus();
   }
 
-  function toggleActions(trigger, project) {
-    const wasOpen = activeAction?.trigger === trigger;
+  function toggleActions(trigger, project, hover = false) {
+    if (activeAction?.trigger === trigger) {
+      if (hover) return;
+      if (activeAction.hover) {
+        activeAction.hover = false;
+        editLink.focus({ preventScroll: true });
+      } else closeActions(true);
+      return;
+    }
     closeActions();
-    if (wasOpen) return;
-    activeAction = { trigger, project };
+    activeAction = { trigger, project, hover };
     trigger.setAttribute('aria-expanded', 'true');
     editLink.href = `/projects/new?edit=${encodeURIComponent(project.id)}`;
     actions.hidden = false;
@@ -88,11 +103,15 @@
     const rect = trigger.getBoundingClientRect();
     const left = Math.min(rect.right - actions.offsetWidth, window.innerWidth - actions.offsetWidth - 8);
     const top = rect.bottom + actions.offsetHeight + 8 <= window.innerHeight
-      ? rect.bottom + 4 : rect.top - actions.offsetHeight - 4;
+      ? rect.bottom : rect.top - actions.offsetHeight;
     actions.style.left = `${Math.max(8, left)}px`;
     actions.style.top = `${Math.max(8, top)}px`;
-    editLink.focus({ preventScroll: true });
+    if (!hover) editLink.focus({ preventScroll: true });
   }
+
+  actions.addEventListener('mouseleave', event => {
+    if (activeAction?.hover && !activeAction.trigger.contains(event.relatedTarget)) closeActions();
+  });
 
   function dismissOutside(event) {
     if (activeAction && !actions.contains(event.target) && !activeAction.trigger.contains(event.target)) {
@@ -144,12 +163,15 @@
     row.className = 'hover:bg-surface-container-low transition-colors duration-150';
     const url = `/projects/${encodeURIComponent(project.id)}`;
     const number = cell(row, '');
+    number.classList.add('workspace-list-regular');
     const link = document.createElement('a');
     link.href = url;
     link.target = '_top';
     link.className = 'hover:underline';
     link.textContent = project.projectNumber;
     number.replaceChildren(link);
+    const projectStatus = enumName(project.status, names.status);
+    statusBadge(row, projectStatus, projectStatus === 'Active' && 'bg-emerald-50 text-emerald-700 border-emerald-200/80');
     cell(row, storeName(project));
     const category = cell(row, enumName(project.projectNature, names.nature));
     const categoryDetail = document.createElement('div');
@@ -159,21 +181,22 @@
     cell(row, enumName(project.counterType, names.counter));
     cell(row, project.openingDate);
     cell(row, project.responsibleDesignerId ? project.responsibleDesignerName || 'Name unavailable' : 'Unassigned');
-    const statusCell = cell(row, '');
-    const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-label-md bg-surface-container text-on-surface border border-outline-variant';
-    badge.textContent = enumName(project.status, names.status);
-    statusCell.replaceChildren(badge);
+    const productionStatus = cell(row, names.productionStatus[project.productionStatus] || '-');
+    productionStatus.classList.add('project-production-status');
     cell(row, project.createdAt?.slice(0, 10));
     const actionCell = cell(row, '');
     actionCell.classList.add('text-center');
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container';
-    trigger.textContent = '⋯';
+    trigger.textContent = '⋮';
     trigger.setAttribute('aria-label', `Actions for ${project.projectNumber}`);
     trigger.setAttribute('aria-controls', actions.id);
     trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener('mouseenter', () => toggleActions(trigger, project, true));
+    trigger.addEventListener('mouseleave', event => {
+      if (activeAction?.trigger === trigger && activeAction.hover && !actions.contains(event.relatedTarget)) closeActions();
+    });
     trigger.addEventListener('click', () => toggleActions(trigger, project));
     actionCell.replaceChildren(trigger);
     body.appendChild(row);
@@ -220,6 +243,48 @@
     }
   }
 
+  const columns = [
+    project => project.projectNumber,
+    project => enumName(project.status, names.status),
+    storeName,
+    project => enumName(project.projectNature, names.nature) + ' ' + enumName(project.projectCategory, names.category),
+    project => enumName(project.counterType, names.counter),
+    project => project.openingDate,
+    project => project.responsibleDesignerId ? project.responsibleDesignerName || 'Name unavailable' : 'Unassigned',
+    project => names.productionStatus[project.productionStatus],
+    project => project.createdAt,
+  ];
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  let sortColumn = 0;
+  let ascending = true;
+  const headers = Array.from(body.closest('table').querySelectorAll('thead th')).slice(0, columns.length);
+  function updateSort() {
+    headers.forEach((header, index) => {
+      const selected = index === sortColumn;
+      if (selected) header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+      else header.removeAttribute('aria-sort');
+      header.querySelector('span').textContent = selected ? (ascending ? ' ↑' : ' ↓') : '';
+    });
+  }
+  headers.forEach((header, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'project-sort-button w-full text-left uppercase hover:underline';
+    button.textContent = header.textContent.trim();
+    const arrow = document.createElement('span');
+    arrow.setAttribute('aria-hidden', 'true');
+    button.append(arrow);
+    button.addEventListener('click', () => {
+      ascending = index !== sortColumn || !ascending;
+      sortColumn = index;
+      currentPage = 1;
+      updateSort();
+      render();
+    });
+    header.replaceChildren(button);
+  });
+  updateSort();
+
   function render() {
     if (!loaded) return;
     const openingStart = controls['opening-date-from'].value;
@@ -243,6 +308,13 @@
         (controls['counter-type'].value === 'All' || controls['counter-type'].value === counter) &&
         (controls.designer.value === 'All' || controls.designer.value === designer) &&
         inRange(project.openingDate, openingStart, openingEnd);
+    });
+    const value = columns[sortColumn];
+    matches.sort((a, b) => {
+      const left = value(a);
+      const right = value(b);
+      if (!left || !right) return Number(!left) - Number(!right);
+      return collator.compare(left, right) * (ascending ? 1 : -1);
     });
     headingCount.textContent = matches.length;
     headingCount.hidden = false;

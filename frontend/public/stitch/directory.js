@@ -34,12 +34,17 @@ const directory = (() => {
   menu.hidden = true;
   document.body.append(menu);
   let trigger;
+  let hoverOpen = false;
   function closeMenu(restoreFocus = false) {
     menu.hidden = true;
     trigger?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger?.focus();
     trigger = null;
+    hoverOpen = false;
   }
+  menu.addEventListener('mouseleave', event => {
+    if (hoverOpen && !trigger.contains(event.relatedTarget)) closeMenu();
+  });
   document.addEventListener('click', event => {
     if (!menu.contains(event.target)) closeMenu();
   });
@@ -59,17 +64,23 @@ const directory = (() => {
   });
 
   function actions(name, entries) {
-    const button = element('button', '⋯', 'directory-trigger');
+    const button = element('button', '⋮', 'directory-trigger');
     button.type = 'button';
     button.setAttribute('aria-label', 'Actions for ' + name);
     button.setAttribute('aria-haspopup', 'menu');
     button.setAttribute('aria-expanded', 'false');
-    button.addEventListener('click', event => {
-      event.stopPropagation();
-      const wasOpen = trigger === button;
+    function toggleMenu(hover = false) {
+      if (trigger === button) {
+        if (hover) return;
+        if (hoverOpen) {
+          hoverOpen = false;
+          menu.firstElementChild.focus({ preventScroll: true });
+        } else closeMenu(true);
+        return;
+      }
       closeMenu();
-      if (wasOpen) return;
       trigger = button;
+      hoverOpen = hover;
       trigger.setAttribute('aria-expanded', 'true');
       menu.replaceChildren();
       for (const [title, run] of entries) {
@@ -86,8 +97,16 @@ const directory = (() => {
       menu.hidden = false;
       menu.style.left = Math.max(6, rect.right - menu.offsetWidth) + 'px';
       menu.style.top = (rect.bottom + menu.offsetHeight + 6 < window.innerHeight
-        ? rect.bottom + 3 : Math.max(6, rect.top - menu.offsetHeight - 3)) + 'px';
-      menu.firstElementChild.focus({ preventScroll: true });
+        ? rect.bottom : Math.max(6, rect.top - menu.offsetHeight)) + 'px';
+      if (!hover) menu.firstElementChild.focus({ preventScroll: true });
+    }
+    button.addEventListener('mouseenter', () => toggleMenu(true));
+    button.addEventListener('mouseleave', event => {
+      if (trigger === button && hoverOpen && !menu.contains(event.relatedTarget)) closeMenu();
+    });
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      toggleMenu();
     });
     return button;
   }

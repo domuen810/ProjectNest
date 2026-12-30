@@ -252,6 +252,16 @@
   });
   openingDateInput.addEventListener('paste', (event) => event.preventDefault());
   openingDateInput.addEventListener('drop', (event) => event.preventDefault());
+  function syncShare({ target }) {
+    if (target.id !== 'brand-pct' && target.id !== 'mall-pct') return;
+    const other = byId(target.id === 'brand-pct' ? 'mall-pct' : 'brand-pct');
+    const share = target.valueAsNumber;
+    other.value = share >= 0 && share <= 100
+      ? String(Number((100 - share).toFixed(12))) : '';
+    updateAllocation();
+  }
+  form.addEventListener('input', syncShare);
+  form.addEventListener('change', syncShare);
   form.addEventListener('input', () => { dirty = true; updateConditions(); updateAllocation(); });
   form.addEventListener('change', () => { dirty = true; updateConditions(); });
   byId('cancel-project').addEventListener('click', async () => {

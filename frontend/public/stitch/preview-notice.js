@@ -23,15 +23,14 @@ for (const link of document.querySelectorAll('a[href]')) {
   }
 }
 
-document.querySelectorAll('header button[aria-label="Notifications"],header button[aria-label="Help"]').forEach(button => button.remove())
 const adminLinks = document.querySelectorAll('aside a[href="/organization"]')
 adminLinks.forEach(link => link.style.display = 'none')
-const portrait = document.querySelector('img[alt="Admin account avatar"]')
+const accountPlaceholder = document.querySelector('[data-workspace-account]')
 const accountAvatar = document.createElement('button')
 accountAvatar.type = 'button'
 accountAvatar.className = 'w-8 h-8 rounded-full bg-primary text-on-primary text-label-md font-label-md shrink-0'
 accountAvatar.textContent = '…'
-portrait?.replaceWith(accountAvatar)
+accountPlaceholder?.replaceWith(accountAvatar)
 const profileLabel = accountAvatar.nextElementSibling
 if (profileLabel?.tagName === 'SPAN') profileLabel.textContent = ''
 fetch('/api/identity/me').then(response => response.ok ? response.json() : null).then(user => {
