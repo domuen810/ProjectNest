@@ -4,6 +4,7 @@ import {
   createIdentityUser,
   fetchIdentityUsers,
   fetchJobPositions,
+  fetchMilestonePermissions,
   fetchSystemRoles,
   getErrorMessage,
   updateIdentityUser,
@@ -13,6 +14,8 @@ import type { IdentityUser, JobPosition, SystemRole } from '../../types'
 type UserForm = {
   name: string
   email: string
+  confirmPassword: string
+  milestonePermissionCodes: string[]
   password: string
   jobPositionCode: string
   systemRoleCodes: string[]
@@ -22,6 +25,8 @@ type UserForm = {
 const emptyForm: UserForm = {
   name: '',
   email: '',
+  confirmPassword: '',
+  milestonePermissionCodes: [],
   password: '',
   jobPositionCode: '',
   systemRoleCodes: [],
@@ -31,6 +36,7 @@ const emptyForm: UserForm = {
 export default function OrganizationPage() {
   const isInvitePage = useLocation().pathname === '/organization/new'
   const [users, setUsers] = useState<IdentityUser[]>([])
+  const [grants, setGrants] = useState<{ code: string; name: string }[]>([])
   const [roles, setRoles] = useState<SystemRole[]>([])
   const [positions, setPositions] = useState<JobPosition[]>([])
   const [form, setForm] = useState<UserForm>(emptyForm)
@@ -44,13 +50,15 @@ export default function OrganizationPage() {
     setIsLoading(true)
     setError(null)
     try {
-      const [loadedUsers, loadedRoles, loadedPositions] = await Promise.all([
+      const [loadedUsers, loadedRoles, loadedPositions, loadedGrants] = await Promise.all([
         fetchIdentityUsers(signal),
         fetchSystemRoles(signal),
         fetchJobPositions(signal),
+        fetchMilestonePermissions(signal),
       ])
       setUsers(loadedUsers)
       setRoles(loadedRoles)
+      setGrants(loadedGrants)
       setPositions(loadedPositions)
       setForm((current) => ({
         ...current,
@@ -80,6 +88,8 @@ export default function OrganizationPage() {
       email: user.email,
       password: '',
       jobPositionCode: user.jobPositionCode,
+      confirmPassword: '',
+      milestonePermissionCodes: [...user.milestonePermissionCodes],
       systemRoleCodes: [...user.systemRoleCodes],
       isActive: user.isActive,
     })
@@ -98,6 +108,14 @@ export default function OrganizationPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!form.systemRoleCodes.length) {
+      setError('Select at least one system role.')
+      return
+    }
+    if (!selectedUserId && form.password !== form.confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
     setIsSubmitting(true)
     setError(null)
     setSuccess(null)
@@ -109,6 +127,7 @@ export default function OrganizationPage() {
           jobPositionCode: form.jobPositionCode,
           isActive: form.isActive,
           systemRoleCodes: form.systemRoleCodes,
+          milestonePermissionCodes: form.milestonePermissionCodes,
         })
         setUsers((current) => current.map((user) => user.id === updatedUser.id ? updatedUser : user))
         setSuccess('User account updated.')
@@ -119,6 +138,7 @@ export default function OrganizationPage() {
           password: form.password,
           jobPositionCode: form.jobPositionCode,
           systemRoleCodes: form.systemRoleCodes,
+          milestonePermissionCodes: form.milestonePermissionCodes,
         })
         setUsers((current) => [...current, createdUser].sort((a, b) => a.name.localeCompare(b.name)))
         setSuccess('User created.')
@@ -128,6 +148,8 @@ export default function OrganizationPage() {
           email: createdUser.email,
           password: '',
           jobPositionCode: createdUser.jobPositionCode,
+          confirmPassword: '',
+          milestonePermissionCodes: createdUser.milestonePermissionCodes,
           systemRoleCodes: createdUser.systemRoleCodes,
           isActive: createdUser.isActive,
         })
@@ -239,6 +261,11 @@ export default function OrganizationPage() {
                     required
                   />
                 </label>
+                <label className="field">
+                  <span>Confirm password</span>
+                  <input type="password" autoComplete="new-password" required value={form.confirmPassword}
+                    onChange={event => setForm({ ...form, confirmPassword: event.target.value })} />
+                </label>
               </>
             )}
 
@@ -269,6 +296,21 @@ export default function OrganizationPage() {
               ))}
             </fieldset>
 
+            <fieldset className="identity-role-list">
+              <legend>Milestone permissions</legend>
+              {grants.map(grant => <label key={grant.code} className="identity-role-option">
+                <input type="checkbox" checked={form.milestonePermissionCodes.includes(grant.code)}
+                  onChange={event => {
+                    const checked = event.target.checked
+                    setForm(previous => ({
+                      ...previous,
+                      milestonePermissionCodes: checked ? [...previous.milestonePermissionCodes, grant.code]
+                        : previous.milestonePermissionCodes.filter(code => code !== grant.code),
+                    }))
+                  }} />
+                <span><strong>{grant.name}</strong><small>{grant.code}</small></span>
+              </label>)}
+            </fieldset>
             {selectedUserId && (
               <label className="identity-active-option">
                 <input

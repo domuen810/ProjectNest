@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const script = (file: string) => readFileSync('public/stitch/' + file, 'utf8')
+const script = (file: string) => readFileSync('test/fixtures/stitch/' + file, 'utf8')
 
 function mount(screen: string, fetch: ReturnType<typeof vi.fn>) {
   const frame = document.createElement('iframe')

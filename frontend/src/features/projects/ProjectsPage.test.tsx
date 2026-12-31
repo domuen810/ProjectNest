@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../lib/api', () => mocks)
+vi.mock('../identity/IdentityContext', () => ({ useIdentity: () => ({ user: { permissions: [] } }) }))
 
 const projects: Project[] = [
   {
@@ -25,7 +26,7 @@ const projects: Project[] = [
     brandPaymentPercentage: 60,
     mallPaymentPercentage: 40,
     status: 0,
-    responsibleDesignerId: 'designer-1',
+    responsibleDesignerId: 'designer-1', responsibleDesignerName: 'Sam Lee', productionStatus: 'Completed',
     createdAt: '2026-01-12T10:00:00Z',
   },
   {
@@ -74,7 +75,11 @@ describe('ProjectsPage', () => {
     const row = await screen.findByRole('row', { name: /LB-CM-2026-001/ })
     expect(row.textContent).toContain('Lumen Beauty')
     expect(row.textContent).toContain('Central Mall')
-    expect(row.textContent).toContain('Assigned')
+    expect(row.textContent).toContain('Sam Lee')
+    expect(row.textContent).toContain('Completed')
+    expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
+      'Proj. No. ↑', 'Status', 'Store', 'Category', 'Counter Type', 'Opening', 'Designer', 'Prod. Status', 'Created', 'Actions',
+    ])
     expect(row.textContent).toContain('Active')
     expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
     expect(screen.getByRole('status', { name: 'Projects count' }).textContent).toBe('2')

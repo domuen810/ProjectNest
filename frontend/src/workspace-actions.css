@@ -463,7 +463,7 @@
   opacity: .55;
 }
 
-:root :is(button, a.button, a[data-workspace-action], a[href*="?edit="], a[download], a[href$="/download"], label:has(input[type="file"]:not(:disabled))):not(:disabled):not([aria-disabled="true"]):not([role="tab"]):not([aria-controls^="visit-details-"]):not(.project-sort-button, .survey-visit-toggle, .workshop-disclosure, .store-disclosure, .directory-file-dropzone):not(.workshop-photo-info .workspace-file-preview-trigger, .workshop-photo-download):not(.drawing-revision-form .button-secondary, .drawing-create-cancel, .workspace-list-footer button):hover {
+:root :is(button, a.button, a[data-workspace-action], a[href*="?edit="], a[download], a[href$="/download"], label:has(input[type="file"]:not(:disabled))):not(:disabled):not([aria-disabled="true"]):not([role="tab"]):not([aria-controls^="visit-details-"]):not(.directory-trigger, .directory-menu button, .project-sort-button, .survey-visit-toggle, .workshop-disclosure, .store-disclosure, .directory-file-dropzone):not(.workshop-photo-info .workspace-file-preview-trigger, .workshop-photo-download):not(.drawing-revision-form .button-secondary, .drawing-create-cancel, .workspace-list-footer button):hover {
   border-color: var(--workspace-action-hover);
   background-color: var(--workspace-action-hover);
   color: #fff;

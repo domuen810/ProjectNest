@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import StatusBadge from '../../components/StatusBadge'
@@ -10,7 +11,17 @@ const natures = ['New', 'Renovation']
 const categories = ['Permanent Counter', 'Independent Beauty Room']
 const counterTypes = ['Full Island', 'Half Island', 'Combined Counter', 'Wall Counter']
 const statuses = ['Active', 'Paused', 'Cancelled', 'Completed']
-const pageSize = 5
+import { TableActions, workspacePageSize as pageSize } from '../../components/WorkspaceTable'
+import { confirmWorkspaceAction } from '../../lib/popupDismissal'
+import { useIdentity } from '../identity/IdentityContext'
+import { getApiErrorMessages, RECORD_COUNTS_CHANGED_EVENT } from '../../lib/api'
+
+const productionLabels: Record<string, string> = {
+  NotStarted: 'Not Started', InProgress: 'In Progress', Completed: 'Completed', Blocked: 'Blocked',
+}
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+const headings = ['Proj. No.', 'Status', 'Store', 'Category', 'Counter Type', 'Opening', 'Designer', 'Prod. Status', 'Created']
+
 
 type DateRange = { start: string; end: string }
 
@@ -41,6 +52,27 @@ function SelectField({
 }
 
 export default function ProjectsPage() {
+  const { user } = useIdentity()
+  const manage = user?.permissions.includes('projects.manage')
+  const [sort, setSort] = useState({ column: 0, ascending: true })
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  async function remove(project: Project) {
+    if (!manage || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      if (!await confirmWorkspaceAction(document, 'Delete Project ' + project.projectNumber + '?', 'This cannot be undone.', 'Delete Project')) return
+      const response = await fetch('/api/projects/' + encodeURIComponent(project.id), { method: 'DELETE' })
+      if (response.status !== 204) throw new Error((await getApiErrorMessages(response)).join(' '))
+      setProjects(previous => previous?.filter(row => row.id !== project.id) ?? null)
+      window.dispatchEvent(new Event(RECORD_COUNTS_CHANGED_EVENT))
+    } catch (reason) {
+      setDeleteError(getErrorMessage(reason))
+    } finally {
+      setDeleting(false)
+    }
+  }
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [stores, setStores] = useState<Store[]>([])
   const [projectError, setProjectError] = useState<string | null>(null)
@@ -49,7 +81,14 @@ export default function ProjectsPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
   const [category, setCategory] = useState('All')
-  const [brand, setBrand] = useState('All')
+  const [params] = useSearchParams()
+  const brandId = params.get('brandId')
+  const brandName = params.get('brand')
+  const [brand, setBrand] = useState(brandName || 'All')
+  useEffect(() => {
+    const match = stores.find(store => store.brandId === brandId)
+    setBrand(match?.brandName || brandName || 'All')
+  }, [stores, brandId, brandName])
   const [mall, setMall] = useState('All')
   const [nature, setNature] = useState('All')
   const [counterType, setCounterType] = useState('All')
@@ -110,7 +149,8 @@ export default function ProjectsPage() {
         ? '—'
         : counterTypes[project.counterType] ?? `Unknown (${project.counterType})`,
       statusName: statuses[project.status] ?? `Unknown (${project.status})`,
-      designerName: project.responsibleDesignerId ? 'Assigned' : 'Unassigned',
+      designerName: project.responsibleDesignerId ? project.responsibleDesignerName || 'Name unavailable' : 'Unassigned',
+      production: productionLabels[project.productionStatus ?? ''],
     }
   }), [storesById, visibleProjects])
 
@@ -133,6 +173,7 @@ export default function ProjectsPage() {
         counterTypeName,
         statusName,
         designerName,
+        project.responsibleDesignerId ? 'Assigned' : 'Unassigned',
       ].some((value) => value.toLocaleLowerCase().includes(normalized))) &&
       (status === 'All' || statusName === status) &&
       (category === 'All' || categoryName === category) &&
@@ -140,7 +181,7 @@ export default function ProjectsPage() {
       (mall === 'All' || mallName === mall) &&
       (nature === 'All' || natureName === nature) &&
       (counterType === 'All' || counterTypeName === counterType) &&
-      (designer === 'All' || (designerName === 'Assigned' ? 'assigned' : 'unassigned') === designer.toLowerCase()) &&
+      (designer === 'All' || (project.responsibleDesignerId ? 'assigned' : 'unassigned') === designer.toLowerCase()) &&
       withinDateRange(project.openingDate, openingDateRange))
   }, [brand, category, counterType, designer, mall, nature, openingDateRange, query, rows, status])
 
@@ -150,7 +191,20 @@ export default function ProjectsPage() {
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize))
   const visiblePage = Math.min(currentPage, pageCount)
-  const visibleRows = filteredRows.slice((visiblePage - 1) * pageSize, visiblePage * pageSize)
+  const sortedRows = useMemo(() => {
+    function value(row: typeof rows[number]) {
+      const { project } = row
+      return [project.projectNumber, row.statusName, row.storeName, row.natureName + ' ' + row.categoryName,
+        project.counterType == null ? '' : row.counterTypeName, project.openingDate, row.designerName, row.production, project.createdAt][sort.column]
+    }
+    return [...filteredRows].sort((a, b) => {
+      const left = value(a)
+      const right = value(b)
+      if (!left || !right) return Number(!left) - Number(!right)
+      return collator.compare(left, right) * (sort.ascending ? 1 : -1)
+    })
+  }, [filteredRows, sort])
+  const visibleRows = sortedRows.slice((visiblePage - 1) * pageSize, visiblePage * pageSize)
   const brandOptions = [...new Set(rows.map((row) => row.brandName))].sort()
   const mallOptions = [...new Set(rows.map((row) => row.mallName))].sort()
   const counterOptions = [...new Set(rows.map((row) => row.counterTypeName).filter((value) => value !== '—'))].sort()
@@ -174,11 +228,12 @@ export default function ProjectsPage() {
           <p>{projectError}</p>
         </div>
       )}
+      {deleteError && <p role="alert">Project could not be deleted. {deleteError}</p>}
       {storeError && <p className="page-footnote" role="status">Store details are unavailable: {storeError}</p>}
 
       <div className="stitch-projects-heading">
-        <RegisterTitle title="Projects" count={isLoading || projectError ? undefined : visibleProjects.length} />
-        <Link className="stitch-create-project" to="/projects/new">+ Create Project</Link>
+        <RegisterTitle title="Projects" count={isLoading || projectError ? undefined : filteredRows.length} />
+        {manage && <Link className="stitch-create-project" to="/projects/new">+ Create Project</Link>}
       </div>
 
       <section className="stitch-projects-filters" aria-label="Search and Filters">
@@ -290,36 +345,46 @@ export default function ProjectsPage() {
               <table className="stitch-projects-table">
                 <colgroup>
                   <col className="projects-col-number" />
+                  <col className="projects-col-status" />
                   <col className="projects-col-store" />
                   <col className="projects-col-nature" />
                   <col className="projects-col-counter" />
                   <col className="projects-col-opening" />
                   <col className="projects-col-designer" />
-                  <col className="projects-col-status" />
+                  <col className="projects-col-production" />
                   <col className="projects-col-created" />
                   <col className="projects-col-actions" />
                 </colgroup>
                 <thead>
                   <tr>
-                    <th>Project Number</th><th>Store</th><th>Project Nature · Category</th>
-                    <th>Counter Type</th><th>Opening Date</th><th>Responsible Designer</th>
-                    <th>Project Status</th><th>Created Date</th><th>Actions</th>
+                    {headings.map((name, column) => <th key={name} scope="col"
+                      aria-sort={sort.column === column ? sort.ascending ? 'ascending' : 'descending' : undefined}>
+                      <button type="button" className="project-sort-button" onClick={() => {
+                        setSort({ column, ascending: column !== sort.column || !sort.ascending })
+                        setCurrentPage(1)
+                      }}>{name}<span aria-hidden="true">{sort.column === column && (sort.ascending ? ' ↑' : ' ↓')}</span></button>
+                    </th>)}
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map(({ project, storeName, natureName, categoryName, counterTypeName, designerName }) => (
+                  {visibleRows.map(({ project, storeName, natureName, categoryName, counterTypeName, designerName, production }) => (
                     <tr key={project.id}>
                       <td><Link to={`/projects/${encodeURIComponent(project.id)}`}>{project.projectNumber}</Link></td>
+                      <td><StatusBadge kind="project" value={project.status} /></td>
                       <td className="stitch-project-store" title={`Store ID: ${project.storeId}`}>{storeName}</td>
                       <td><span>{natureName}</span><small>{categoryName}</small></td>
                       <td className={counterTypeName === '—' ? 'stitch-muted' : ''}>{counterTypeName}</td>
                       <td>{formatDate(project.openingDate)}</td>
                       <td className={designerName === 'Unassigned' ? 'stitch-unassigned' : ''} title={project.responsibleDesignerId ?? undefined}>{designerName}</td>
-                      <td><StatusBadge kind="project" value={project.status} /></td>
+                      <td>{production || '-'}</td>
                       <td className="stitch-created-date">{formatDate(project.createdAt)}</td>
-                      <td className="stitch-project-actions">
-                        <Link to={`/projects/${encodeURIComponent(project.id)}`}>Open Project</Link>
-                        <button aria-label="More actions are not available" disabled title="Additional Project actions are not available yet" type="button">⋯</button>
+                      <td className="workspace-list-actions-cell">
+                        <TableActions label={project.projectNumber}>
+                          <Link to={'/projects/' + encodeURIComponent(project.id)}>Open Project</Link>
+                          {manage && <Link to={'/projects/new?edit=' + encodeURIComponent(project.id)}>Edit</Link>}
+                          {manage && <button disabled={deleting} onClick={() => void remove(project)}>Delete</button>}
+                        </TableActions>
                       </td>
                     </tr>
                   ))}

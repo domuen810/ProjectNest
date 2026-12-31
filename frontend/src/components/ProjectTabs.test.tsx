@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DrawingsPreview } from './StitchScreen'
+import DrawingsPreview from './DrawingsPreview'
 import { CreateDrawingRevisionPage } from '../features/drawings/DrawingPages'
 
 vi.mock('../features/identity/IdentityContext', () => ({

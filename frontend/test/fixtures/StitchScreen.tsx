@@ -1,10 +1,9 @@
-import DrawingRegister from '../features/drawings/DrawingRegister'
-import { ProjectDrawingsPage } from '../features/drawings/DrawingPages'
-import ProjectTabs, { projectLinks } from './ProjectTabs'
+export { default as DrawingsPreview } from '../../src/components/DrawingsPreview'
+import ProjectTabs, { projectLinks } from '../../src/components/ProjectTabs'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { bindPopupDismissal } from '../lib/popupDismissal'
-import { RECORD_COUNTS_CHANGED_EVENT } from '../lib/api'
+import { bindPopupDismissal } from '../../src/lib/popupDismissal'
+import { RECORD_COUNTS_CHANGED_EVENT } from '../../src/lib/api'
 import { useLocation, useParams } from 'react-router-dom'
 
 function PreviewFrame({ src, title }: { src: string; title: string }) {
@@ -125,14 +124,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
       />
     </div>
   )
-}
-
-export function DrawingsPreview() {
-  const params = new URLSearchParams(useLocation().search)
-  const projectId = params.get('projectId')
-  return projectId
-    ? <ProjectDrawingsPage projectId={projectId} />
-    : <div className="native-register"><div className="space-y-6"><DrawingRegister /></div></div>
 }
 
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {

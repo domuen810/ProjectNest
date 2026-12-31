@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import StitchScreen from './StitchScreen'
+import StitchScreen from '../../test/fixtures/StitchScreen'
 
 describe('StitchScreen', () => {
   it('forwards the overview brand to the project register', () => {
@@ -97,7 +97,7 @@ describe('StitchScreen', () => {
   })
 
   it('links each drawing stage to its corresponding revision preview', () => {
-    const html = readFileSync('public/stitch/screens/08-project-drawings.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/08-project-drawings.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const links = Array.from(document.querySelectorAll('a'))
       .filter((element) => element.textContent?.includes('+ Add Revision'))
@@ -110,7 +110,7 @@ describe('StitchScreen', () => {
   })
 
   it('links Create Project from the register to the top-level creation route', () => {
-    const html = readFileSync('public/stitch/screens/03-projects-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/03-projects-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const link = Array.from(document.querySelectorAll('a'))
       .find((element) => element.textContent?.includes('+ Create Project'))
@@ -120,7 +120,7 @@ describe('StitchScreen', () => {
   })
 
   it('provides a dialog trigger rather than navigating to an empty preview', () => {
-    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/06-surveys-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     expect(document.getElementById('create-survey')?.getAttribute('aria-haspopup')).toBe('dialog')
     expect(document.querySelector('a[href="/surveys/work-orders/preview"]')).toBeNull()
@@ -129,7 +129,7 @@ describe('StitchScreen', () => {
   it('omits preview copy from the production register while keeping Create Order', () => {
     const { container } = render(<MemoryRouter><StitchScreen screen="10-production-register" title="Production" /></MemoryRouter>)
     expect(within(container).queryByRole('note')).toBeNull()
-    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/10-production-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const main = document.querySelector('main')
     expect(main?.textContent).not.toMatch(/Authorized Scope|Cross-project register|Starts with Project selection/)
@@ -137,7 +137,7 @@ describe('StitchScreen', () => {
   })
 
   it('links Create Order from the production register to the creation preview', () => {
-    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/10-production-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const link = Array.from(document.querySelectorAll('a'))
       .find((element) => element.textContent?.includes('+ Create Order'))
@@ -147,7 +147,7 @@ describe('StitchScreen', () => {
   })
 
   it('links the sample production order to its detail preview', () => {
-    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/10-production-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const link = Array.from(document.querySelectorAll('a'))
       .find((element) => element.textContent?.trim() === 'PO-2026-018')
@@ -157,7 +157,7 @@ describe('StitchScreen', () => {
   })
 
   it('links sample project numbers in the production preview to the project preview', () => {
-    const html = readFileSync('public/stitch/screens/10-production-register.html', 'utf8')
+    const html = readFileSync('test/fixtures/stitch/screens/10-production-register.html', 'utf8')
     const document = new DOMParser().parseFromString(html, 'text/html')
     const links = Array.from(document.querySelectorAll('a'))
       .filter((element) => /^[A-Z0-9]+-[A-Z0-9]+-\d{4}-\d+$/.test(element.textContent?.trim() ?? ''))

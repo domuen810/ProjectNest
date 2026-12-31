@@ -1,11 +1,11 @@
+import { StrictMode } from 'react'
 import SurveyRegisterPage from './SurveyRegisterPage'
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
-import { bindSurveyRegister } from './surveyRegister'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import StitchScreen from '../../components/StitchScreen'
+import StitchScreen from '../../../test/fixtures/StitchScreen'
 import SurveyPreview from './SurveyPreview'
 import SurveyWorkspacePage from './SurveyWorkspacePage'
 import type { SurveyWorkspace, SurveyWorkspaceRecord } from '../../types'
@@ -175,7 +175,7 @@ describe('SurveyWorkspacePage', () => {
   function loadSurveyFrame(title: string, name: string) {
     const frame = screen.getByTitle(title) as HTMLIFrameElement
     const doc = frame.contentDocument!
-    const html = readFileSync(`public/stitch/screens/${name}.html`, 'utf8')
+    const html = readFileSync(`test/fixtures/stitch/screens/${name}.html`, 'utf8')
     doc.open()
     doc.write(html.slice(html.indexOf('<body'), html.indexOf('<script src="../preview-notice.js">')) + '</body>')
     doc.close()
@@ -248,13 +248,15 @@ describe('SurveyWorkspacePage', () => {
 
   it('creates from the register dialog and retries only failed uploads before opening the saved preview', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, personnelNames: ['Alex Surveyor'] })
-    render(<MemoryRouter initialEntries={['/surveys']}>
+    render(<StrictMode><MemoryRouter initialEntries={['/surveys']}>
       <Routes>
         <Route path="/surveys" element={<SurveyRegisterPage />} />
         <Route path="/surveys/work-orders/:workOrderId" element={<SurveyPreview />} />
       </Routes>
-    </MemoryRouter>)
+    </MemoryRouter></StrictMode>)
     const doc = document
+    await screen.findByRole('button', { name: 'Previous' })
+    expect(screen.queryByText('Unable to load survey work orders.')).toBeNull()
     const ui = within(doc.body)
     await waitFor(() => expect((doc.getElementById('create-survey') as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(doc.getElementById('create-survey')!)
@@ -785,9 +787,7 @@ describe('SurveyWorkspacePage', () => {
     expect(ui.queryByRole('textbox', { name: 'Notes' })).toBeNull()
   })
 
-  it('loads and filters real work orders inside the original register template', async () => {
-    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
-    const doc = new DOMParser().parseFromString(html, 'text/html')
+  it('loads and filters real work orders in the native register', async () => {
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
       workOrders: Array.from({ length: 26 }, (_, index) => ({
@@ -795,55 +795,52 @@ describe('SurveyWorkspacePage', () => {
         workOrder: { ...createdRecord.workOrder, id: String(index), surveyNumber: index + 1 },
       })),
     })
-    await bindSurveyRegister(doc, null)
+    render(<MemoryRouter><SurveyRegisterPage /></MemoryRouter>)
+    const doc = document
+    await screen.findByRole('button', { name: 'Previous' })
     expect(doc.querySelector('main h2')?.textContent).toBe('Surveys')
     expect(doc.getElementById('survey-count')?.textContent).toBe('26')
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(25)
     expect(doc.querySelector('tbody')?.textContent).toContain('Alex Surveyor')
-    doc.querySelector<HTMLButtonElement>('#survey-pagination button:last-child')!.click()
+    fireEvent.click(doc.querySelector<HTMLButtonElement>('#survey-pagination button:last-child')!)
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(doc.querySelector('tbody')?.textContent).toContain('SV026')
     const filters = doc.getElementById('survey-filters')!
     expect(filters.hidden).toBe(true)
-    doc.getElementById('toggle-advanced-filters')!.click()
+    fireEvent.click(doc.getElementById('toggle-advanced-filters')!)
     expect(filters.hidden).toBe(false)
     const brand = filters.querySelector<HTMLSelectElement>('[name=brand]')!
-    brand.value = 'Brand One'
-    brand.dispatchEvent(new Event('change', { bubbles: true }))
+    fireEvent.change(brand, { target: { value: 'Brand One' } })
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(25)
     const search = doc.querySelector<HTMLInputElement>('input[type=search]')!
-    search.value = 'sv002-prj-001'
-    search.dispatchEvent(new Event('input'))
+    fireEvent.change(search, { target: { value: 'sv002-prj-001' } })
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(doc.querySelector('tbody')?.textContent).toContain('SV002')
   })
 
   it('shows Active filters and Clear all on expansion, even before selection and after clearing', async () => {
-    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
-    const doc = new DOMParser().parseFromString(html, 'text/html')
-    await bindSurveyRegister(doc, null)
+    render(<MemoryRouter><SurveyRegisterPage /></MemoryRouter>)
+    const doc = document
+    await screen.findByRole('button', { name: 'Previous' })
     const toggle = doc.getElementById('toggle-advanced-filters')!
     const row = doc.getElementById('active-chips-row')!
     const clear = doc.getElementById('clear-all-filters')!
     expect(row.hidden).toBe(true)
-    toggle.click()
+    fireEvent.click(toggle)
     expect(row.hidden).toBe(false)
     expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Clear all$/)
     const status = doc.querySelector<HTMLSelectElement>('#filter-visitStatus')!
-    status.value = 'Planned'
-    status.dispatchEvent(new Event('change', { bubbles: true }))
+    fireEvent.change(status, { target: { value: 'Planned' } })
     expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Visit Status: Planned ×\s*Clear all$/)
-    clear.click()
+    fireEvent.click(clear)
     expect(status.value).toBe('')
     expect(row.hidden).toBe(false)
     expect(row.textContent?.trim()).toMatch(/^Active filters:\s*Clear all$/)
-    toggle.click()
+    fireEvent.click(toggle)
     expect(row.hidden).toBe(true)
   })
 
   it('matches a single planned date and keeps removable filters visible when collapsed', async () => {
-    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
-    const doc = new DOMParser().parseFromString(html, 'text/html')
     mocks.fetchSurveyWorkspace.mockResolvedValue({
       ...workspace,
       workOrders: ['2026-12-09', '2026-12-10', '2026-12-11'].map((plannedSurveyDate, index) => ({
@@ -852,32 +849,31 @@ describe('SurveyWorkspacePage', () => {
           visits: [{ ...createdRecord.workOrder.visits[0], plannedDate: plannedSurveyDate }] },
       })),
     })
-    await bindSurveyRegister(doc, null)
+    render(<MemoryRouter><SurveyRegisterPage /></MemoryRouter>)
+    const doc = document
+    await screen.findByRole('button', { name: 'Previous' })
     const project = doc.querySelector<HTMLSelectElement>('#filter-projectId')!
-    project.value = 'project-1'
-    project.dispatchEvent(new Event('change', { bubbles: true }))
+    fireEvent.change(project, { target: { value: 'project-1' } })
     const chips = doc.getElementById('active-chips-row')!
     expect(chips.textContent).toContain('Project No.: PRJ-001')
     const dates = doc.querySelectorAll<HTMLInputElement>('#survey-filters input[type=date]')
     expect(dates).toHaveLength(1)
     const toggle = doc.getElementById('toggle-advanced-filters')!
-    toggle.click()
-    dates[0].value = '2026-12-10'
-    dates[0].dispatchEvent(new Event('change', { bubbles: true }))
-    toggle.click()
+    fireEvent.click(toggle)
+    fireEvent.change(dates[0], { target: { value: '2026-12-10' } })
+    fireEvent.click(toggle)
     expect(chips.hidden).toBe(false)
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(doc.querySelector('tbody')?.textContent).toContain('SV002')
     const dateChip = Array.from(chips.querySelectorAll('button'))
       .find(button => button.textContent.includes('Planned Date: 2026-12-10'))
-    dateChip!.click()
+    fireEvent.click(dateChip!)
     expect(dates[0].value).toBe('')
     expect(doc.querySelectorAll('tbody tr')).toHaveLength(3)
     const search = doc.querySelector<HTMLInputElement>('main input[type=search]')!
-    search.value = 'SV003'
-    search.dispatchEvent(new Event('input'))
+    fireEvent.change(search, { target: { value: 'SV003' } })
     expect(chips.querySelectorAll('.filter-chip')).toHaveLength(2)
-    doc.getElementById('clear-all-filters')!.click()
+    fireEvent.click(doc.getElementById('clear-all-filters')!)
     expect(chips.hidden).toBe(true)
     expect(search.value).toBe('')
     expect(doc.querySelector<HTMLSelectElement>('#filter-projectId')!.value).toBe('')
@@ -885,13 +881,11 @@ describe('SurveyWorkspacePage', () => {
   })
 
   it('offers all filters, links to the saved preview and deletes only after confirmation', async () => {
-    const html = readFileSync('public/stitch/screens/06-surveys-register.html', 'utf8')
-    const doc = new DOMParser().parseFromString(html, 'text/html')
-    const dialog = doc.querySelector('dialog')!
-    dialog.showModal = () => { dialog.open = true }
-    dialog.close = () => { dialog.open = false }
     mocks.fetchSurveyWorkspace.mockResolvedValue({ ...workspace, workOrders: [createdRecord] })
-    await bindSurveyRegister(doc, null)
+    render(<MemoryRouter><SurveyRegisterPage /></MemoryRouter>)
+    const doc = document
+    await screen.findByRole('button', { name: 'Previous' })
+    const dialog = doc.querySelector('dialog')!
     const choices = (name: string) => Array.from(doc.querySelectorAll(`#filter-${name} option`), option => option.textContent)
     expect(doc.querySelector('#filter-status')).toBeNull()
     const headings = Array.from(doc.querySelectorAll('thead th'), header => header.textContent)
@@ -911,22 +905,22 @@ describe('SurveyWorkspacePage', () => {
     expect(orderLink.target).toBe('_top')
     const open = vi.fn((event: Event) => event.preventDefault())
     orderLink.addEventListener('click', open)
-    doc.querySelector<HTMLTableCellElement>('tbody td')!.click()
+    fireEvent.click(doc.querySelector<HTMLTableCellElement>('tbody td')!)
     expect(open).toHaveBeenCalledTimes(1)
     const actions = doc.querySelector<HTMLButtonElement>('tbody button')!
-    actions.dispatchEvent(new MouseEvent('mouseenter'))
+    fireEvent.mouseEnter(actions)
     expect(open).toHaveBeenCalledTimes(1)
     const menu = doc.getElementById('survey-actions')!
     expect(menu.hidden).toBe(false)
     const [view, edit] = menu.querySelectorAll('a')
-    actions.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: view }))
+    fireEvent.mouseLeave(actions, { relatedTarget: view })
     expect(menu.hidden).toBe(false)
     expect(view.getAttribute('href')).toBe('/surveys/work-orders/preview?workOrderId=work-order-1')
     expect(orderLink.href).toBe(view.href)
     expect(edit.getAttribute('href')).toBe(view.getAttribute('href') + '&edit=1')
-    menu.querySelector('button')!.click()
+    fireEvent.click(menu.querySelector('button')!)
     expect(dialog.open).toBe(true)
-    const save = () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    const save = () => fireEvent.submit(dialog.querySelector('form')!)
     expect(mocks.transitionSurvey).not.toHaveBeenCalled()
     mocks.transitionSurvey.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce({
       ...createdRecord,

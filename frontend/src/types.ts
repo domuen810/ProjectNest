@@ -13,6 +13,8 @@ export type Store = {
 }
 
 export type Project = {
+  responsibleDesignerName?: string | null
+  productionStatus?: string | null
   id: string
   projectNumber: string
   storeId: string
@@ -315,6 +317,7 @@ export type CreateIdentityUserRequest = {
   password: string
   jobPositionCode: string
   systemRoleCodes: string[]
+  milestonePermissionCodes: string[]
 }
 
 export type UpdateIdentityUserRequest = {
@@ -323,6 +326,7 @@ export type UpdateIdentityUserRequest = {
   jobPositionCode: string
   isActive: boolean
   systemRoleCodes: string[]
+  milestonePermissionCodes: string[]
 }
 
 export type RegisterProject = Pick<Project, 'id' | 'projectNumber' | 'brandNameSnapshot' | 'mallNameSnapshot' |

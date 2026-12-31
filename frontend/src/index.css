@@ -1,5 +1,5 @@
-@import "/stitch/project-sections.css";
-@import "/stitch/workspace-actions.css";
+@import "./project-sections.css";
+@import "./workspace-actions.css";
 :root {
   --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Wix Madefor Display', sans-serif;
@@ -5938,3 +5938,25 @@ body {
 @media (max-width: 768px) {
   .main-content:has(> .stitch-preview-screen) > .workspace-top { padding: 18px 16px 0; }
 }
+
+.stitch-projects-table .projects-col-number { width: 205px; }
+.stitch-projects-table .projects-col-production { width: 150px; }
+.stitch-projects-table td:first-child { overflow-wrap: anywhere; white-space: normal; }
+.stitch-projects-table td:first-child a { white-space: normal; }
+.stitch-projects-table th .project-sort-button {
+  display: inline-flex;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.project-stage-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px 24px; }
+.project-stage-people dt { color: var(--muted); font-size: 12px; }
+.project-stage-people dd { margin: 0; overflow-wrap: anywhere; }
+.project-business-log { list-style: none; padding: 0; max-height: 440px; overflow: auto; scrollbar-width: none; }
+.project-business-log li { display: flex; align-items: center; height: 44px; min-width: max-content; white-space: nowrap; gap: 16px; border-bottom: 1px solid var(--line); }
+.project-business-log li span:last-child { margin-left: auto; }

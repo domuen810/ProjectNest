@@ -1,223 +1,178 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchProjects, fetchProductionOrders, fetchStores, fetchSurveyWorkspace, getErrorMessage } from '../../lib/api'
-import type { Project, ProductionOrderRecord, Store, SurveyWorkspace } from '../../types'
+import './overview.css'
 
-type MetricProps = {
-  label: string
-  value: number | string
-  detail?: string
-  pending?: boolean
+type Project = { id: string; brandNameSnapshot: string; openingDate: string; status: number }
+type Brand = { name: string; count: number }
+type Stage = { projectId: string; status: string; stage: string }
+type Survey = { workOrder: { status: string } }
+
+async function load<T>(path: string, signal: AbortSignal, field?: string): Promise<T[] | null> {
+  try {
+    const response = await fetch('/api/' + path, { cache: 'no-store', signal })
+    if (!response.ok) return null
+    const data = await response.json()
+    const rows = field ? data[field] : data
+    return Array.isArray(rows) ? rows : null
+  } catch {
+    return null
+  }
 }
 
-function SummaryMetric({ label, value, detail, pending = false }: MetricProps) {
-  return (
-    <div className={`portfolio-metric${pending ? ' portfolio-metric-pending' : ''}`}>
-      <span className="portfolio-metric-label">{label}</span>
-      <strong className="portfolio-metric-value">{value}</strong>
-      {detail && <span className="portfolio-metric-detail">{detail}</span>}
+async function overview(signal: AbortSignal) {
+  const [projects, brands, surveys, drawings, orders] = await Promise.all([
+    load<Project>('projects/register', signal),
+    load<{ name: string }>('project-reference/brands', signal),
+    load<Survey>('surveys', signal, 'workOrders'),
+    load<Stage>('drawings', signal),
+    load<Stage>('production/orders', signal),
+  ])
+  const failed = Object.entries({ Projects: projects, Brands: brands, Surveys: surveys, Drawings: drawings, Production: orders })
+    .filter(([, rows]) => !rows).map(([name]) => name)
+  const counts = new Map((brands ?? []).map(brand => [brand.name, 0]))
+  for (const { brandNameSnapshot: name } of projects ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const distribution = Array.from(counts, ([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const active = projects?.filter(project => project.status === 0)
+  const upcoming = active?.filter(project => {
+    const date = Date.parse(project.openingDate)
+    return date >= today && date < today + 30 * 86400000
+  }).length
+  const started = new Set(drawings?.map(row => row.projectId))
+  const finished = new Set([
+    ...(drawings ?? []).filter(row => row.stage === 'ProductionOrder').map(row => row.projectId),
+    ...(orders ?? []).filter(row => ['InProduction', 'Completed'].includes(row.status)).map(row => row.projectId),
+  ])
+  const designing = new Set([...started].filter(id => !finished.has(id)))
+  const factory = new Set(orders?.filter(row => row.status === 'InProduction').map(row => row.projectId))
+  const summary = [
+    ['Total Projects', projects?.length, 'All projects including cancelled', '#47745f'],
+    ['In Design', drawings && orders ? active?.filter(row => designing.has(row.id)).length : null, 'Active projects with design work underway', '#506f95'],
+    ['In Production', orders ? projects?.filter(row => factory.has(row.id)).length : null, 'Projects with active factory orders'],
+    ['Upcoming Opening', upcoming, 'Opening within the next 30 days'],
+    ['Paused', projects?.filter(row => row.status === 1).length, '', '#a25858'],
+    ['Completed', projects?.filter(row => row.status === 3).length, '', '#ad692f'],
+  ] as const
+  const workflow = [
+    ['Surveys', 'Survey Work Orders', surveys?.filter(row => row.workOrder.status === 'InProgress').length,
+      surveys?.filter(row => row.workOrder.status === 'Completed').length],
+    ['Drawings', 'Project Drawing Progress', drawings && orders ? designing.size : null, drawings && orders ? finished.size : null],
+    ['Production', 'Production Orders', orders?.filter(row => row.status === 'InProduction').length,
+      orders?.filter(row => row.status === 'Completed').length],
+  ] as const
+  return { failed, summary, workflow, distribution: projects ? distribution : null }
+}
+
+// Split near half the project count along the longer edge of each rectangle.
+type Tile = Brand & { left: number; top: number; width: number; height: number }
+
+function tiles(rows: Brand[], ratio: number, left = 0, top = 0, width = 100, height = 100): Tile[] {
+  if (!rows.length) return []
+  if (rows.length === 1) return [{ ...rows[0], left, top, width, height }]
+  const total = rows.reduce((sum, row) => sum + row.count, 0)
+  let split = 1
+  let weight = rows[0].count
+  while (split < rows.length - 1 && Math.abs(total / 2 - weight - rows[split].count) < Math.abs(total / 2 - weight)) {
+    weight += rows[split++].count
+  }
+  const horizontal = width * ratio >= height
+  const w = horizontal ? width * weight / total : width
+  const h = horizontal ? height : height * weight / total
+  return [
+    ...tiles(rows.slice(0, split), ratio, left, top, w, h),
+    ...tiles(rows.slice(split), ratio, horizontal ? left + w : left, horizontal ? top : top + h,
+      horizontal ? width - w : width, horizontal ? height : height - h),
+  ]
+}
+
+function BrandMap({ rows }: { rows: Brand[] | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [ratio, setRatio] = useState(1.6)
+  const positive = rows?.filter(row => row.count > 0) ?? []
+  const empty = rows?.filter(row => !row.count) ?? []
+  useLayoutEffect(() => {
+    const element = ref.current!
+    function resize() {
+      const { width, height } = element.getBoundingClientRect()
+      if (width && height) setRatio(width / height)
+    }
+    resize()
+    if (!window.ResizeObserver) return
+    const observer = new ResizeObserver(resize)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [rows])
+  return <div className="brand-list" role="region" aria-label="Projects by brand">
+    <div className="brand-treemap" ref={ref} hidden={!positive.length}>
+      {tiles(positive, ratio).map(({ name, count, left, top, width, height }) =>
+        <Link key={name} className="brand-entry brand-tile" to={'/projects?' + new URLSearchParams({ brand: name })}
+          title={name + ' · ' + count + (count === 1 ? ' project' : ' projects')}
+          style={{ left: left + '%', top: top + '%', width: 'calc(' + width + '% - 4px)', height: 'calc(' + height + '% - 4px)' }}>
+          <span>{name}</span><span>{count}</span>
+        </Link>)}
     </div>
-  )
-}
-
-function WorkloadMetric({
-  label,
-  inProgress,
-  completed,
-  note,
-}: {
-  label: string
-  inProgress: number | string
-  completed: number | string
-  note?: string
-}) {
-  return (
-    <article className="workflow-metric-card">
-      <div className="workflow-metric-heading">
-        <h3>{label}</h3>
-        <span>{label === 'Surveys' ? 'Survey Work Orders' : label === 'Drawings' ? 'Drawing Revisions' : 'Production Orders'}</span>
-      </div>
-      <dl>
-        <div><dt>In Progress</dt><dd>{inProgress}</dd></div>
-        <div><dt>Completed</dt><dd>{completed}</dd></div>
-      </dl>
-      {note && <p>{note}</p>}
-    </article>
-  )
+    <div className="brand-zero-grid" hidden={!!rows?.length && !empty.length}>
+      {empty.map(({ name }) => <Link key={name} className="brand-entry" to={'/projects?' + new URLSearchParams({ brand: name })}>
+        <span>{name}</span><span>0</span>
+      </Link>)}
+      {!rows?.length && <span className="brand-entry"><span>—</span><span>{rows ? 0 : '—'}</span></span>}
+    </div>
+  </div>
 }
 
 export default function DashboardPage() {
-  const [projects, setProjects] = useState<Project[] | null>(null)
-  const [surveyWorkspace, setSurveyWorkspace] = useState<SurveyWorkspace | null>(null)
-  const [productionOrders, setProductionOrders] = useState<ProductionOrderRecord[] | null>(null)
-  const [stores, setStores] = useState<Store[] | null>(null)
-  const [projectError, setProjectError] = useState<string | null>(null)
-  const [surveyError, setSurveyError] = useState<string | null>(null)
-  const [productionError, setProductionError] = useState<string | null>(null)
-  const [storeError, setStoreError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
+  const [data, setData] = useState<Awaited<ReturnType<typeof overview>>>()
   useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadOverview() {
-      const [projectResult, surveyResult, productionResult, storeResult] = await Promise.allSettled([
-        fetchProjects(controller.signal),
-        fetchSurveyWorkspace({}, controller.signal),
-        fetchProductionOrders(undefined, controller.signal),
-        fetchStores(controller.signal),
-      ])
-
-      if (controller.signal.aborted) return
-
-      if (projectResult.status === 'fulfilled') {
-        setProjects(projectResult.value)
-        setProjectError(null)
-      } else {
-        setProjectError(getErrorMessage(projectResult.reason))
-      }
-
-      if (surveyResult.status === 'fulfilled') {
-        setSurveyWorkspace(surveyResult.value)
-        setSurveyError(null)
-      } else {
-        setSurveyError(getErrorMessage(surveyResult.reason))
-      }
-
-      if (productionResult.status === 'fulfilled') {
-        setProductionOrders(productionResult.value)
-        setProductionError(null)
-      } else {
-        setProductionError(getErrorMessage(productionResult.reason))
-      }
-
-      if (storeResult.status === 'fulfilled') {
-        setStores(storeResult.value)
-        setStoreError(null)
-      } else {
-        setStoreError(getErrorMessage(storeResult.reason))
-      }
-
-      setIsLoading(false)
+    let controller: AbortController | undefined
+    function refresh() {
+      if (document.hidden) return
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      void overview(signal).then(result => { if (!signal.aborted) setData(result) })
     }
-
-    void loadOverview()
-    return () => controller.abort()
+    refresh()
+    const timer = window.setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    document.addEventListener('projectnest:refresh-overview', refresh)
+    return () => {
+      controller?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      document.removeEventListener('projectnest:refresh-overview', refresh)
+    }
   }, [])
-
-  const projectsByBrand = useMemo(() => {
-    const counts = new Map<string, { name: string; count: number }>()
-    const storeById = new Map((stores ?? []).map((store) => [store.id, store]))
-    for (const project of projects ?? []) {
-      const store = storeById.get(project.storeId)
-      const key = store?.brandId ?? `snapshot:${project.brandNameSnapshot}`
-      const current = counts.get(key)
-      counts.set(key, { name: store?.brandName ?? project.brandNameSnapshot, count: (current?.count ?? 0) + 1 })
-    }
-    return [...counts.entries()].map(([id, value]) => ({ id, ...value })).sort((a, b) => a.name.localeCompare(b.name))
-  }, [projects, stores])
-
-  const pausedProjects = projects?.filter((project) => project.status === 1).length
-  const completedProjects = projects?.filter((project) => project.status === 3).length
-  const inProgressSurveyOrders = surveyWorkspace?.workOrders.filter(
-    ({ workOrder }) => workOrder.status === 'InProgress',
-  ).length
-  const completedSurveyOrders = surveyWorkspace?.workOrders.filter(
-    ({ workOrder }) => workOrder.status === 'Completed',
-  ).length
-  const inProductionProjects = new Set((productionOrders ?? []).filter((order) => order.status === 'InProduction').map((order) => order.projectId)).size
-  const inProductionOrders = productionOrders?.filter((order) => order.status === 'InProduction').length
-  const completedProductionOrders = productionOrders?.filter((order) => order.status === 'Completed').length
-
-  return (
-    <div className="portfolio-overview page-stack">
-      <header className="portfolio-page-heading">
-        <div>
-          <p className="eyebrow">Overview</p>
-          <h1>Company Portfolio Overview</h1>
-        </div>
-      </header>
-
-      {projectError && <div className="alert alert-error" role="alert">Projects unavailable: {projectError}</div>}
-
-      <div className="portfolio-overview-grid">
-        <section className="portfolio-panel portfolio-summary" aria-labelledby="portfolio-summary-title">
-          <div className="portfolio-panel-heading">
-            <div>
-              <h2 id="portfolio-summary-title">Project Portfolio Summary</h2>
-              <p>Project-level measures. In Design and In Production are independent and may overlap; values are not additive.</p>
-            </div>
-          </div>
-          <div className="portfolio-summary-grid" aria-label="Project portfolio metrics">
-            <SummaryMetric label="Total Projects" value={isLoading ? '—' : projectError ? 'Unavailable' : projects?.length ?? 0} detail="Distinct Projects; includes Cancelled" />
-            <SummaryMetric label="In Design" value="Definition pending" detail="No approved Project counting predicate" pending />
-            <SummaryMetric label="In Production" value={productionError ? 'Unavailable' : isLoading ? '—' : inProductionProjects} detail="Distinct Projects with a Production Order In Production" pending={Boolean(productionError)} />
-            <SummaryMetric label="Upcoming Opening" value="Definition pending" detail="Opening-date window and status scope pending" pending />
-            <SummaryMetric label="Paused" value={isLoading ? '—' : projectError ? 'Unavailable' : pausedProjects ?? 0} detail="Project Status: Paused" />
-            <SummaryMetric label="Completed" value={isLoading ? '—' : projectError ? 'Unavailable' : completedProjects ?? 0} detail="Project Status: Completed" />
-          </div>
-        </section>
-
-        <section className="portfolio-panel portfolio-brand-panel" aria-labelledby="brand-distribution-title">
-          <div className="portfolio-panel-heading">
-            <div>
-              <h2 id="brand-distribution-title">Project Distribution by Brand</h2>
-            </div>
-          </div>
-          {isLoading && <div className="state-block">Loading Project distribution…</div>}
-          {!isLoading && !projectError && projectsByBrand.length === 0 && (
-            <p className="portfolio-empty">No Projects recorded.</p>
-          )}
-          {!storeError && !projectError && projectsByBrand.length > 0 && (
-            <div className="portfolio-brand-table-wrap">
-              <table className="portfolio-brand-table">
-                <thead><tr><th>Brand</th><th>Projects</th></tr></thead>
-                <tbody>
-                  {projectsByBrand.map(({ id, name, count }) => (
-                    <tr key={id}>
-                      <th scope="row"><Link to={id.startsWith('snapshot:') ? `/projects?brand=${encodeURIComponent(name)}` : `/projects?brandId=${encodeURIComponent(id)}`}>{name}</Link></th>
-                      <td>{count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {storeError && !projectError && <div className="state-block state-error">Brand distribution unavailable: {storeError}</div>}
-        </section>
-      </div>
-
-      <section className="portfolio-panel portfolio-workflow-panel" aria-labelledby="workflow-overview-title">
-        <div className="portfolio-panel-heading">
-          <div>
-            <h2 id="workflow-overview-title">Workflow Overview</h2>
-          </div>
-        </div>
-        <div className="workflow-metric-grid">
-          <WorkloadMetric
-            label="Surveys"
-            inProgress={surveyError ? 'Unavailable' : isLoading ? '—' : inProgressSurveyOrders ?? 0}
-            completed={surveyError ? 'Unavailable' : isLoading ? '—' : completedSurveyOrders ?? 0}
-            note={surveyError ? 'Survey Work Orders could not be loaded.' : undefined}
-          />
-          <WorkloadMetric
-            label="Drawings"
-            inProgress="Definition pending"
-            completed="Definition pending"
-            note="No approved mapping from Drawing Revision/Stage to these workload states."
-          />
-          <WorkloadMetric
-            label="Production"
-            inProgress={productionError ? 'Unavailable' : isLoading ? '—' : inProductionOrders ?? 0}
-            completed={productionError ? 'Unavailable' : isLoading ? '—' : completedProductionOrders ?? 0}
-            note={productionError ? 'Production Orders could not be loaded.' : undefined}
-          />
+  return <div className="company-overview">
+    {!data && <p role="status">Loading…</p>}
+    {!!data?.failed.length && <p role="status">Unable to load {data.failed.join(', ')}</p>}
+    <div className="portfolio-panels">
+      <section>
+        <h2>Project Portfolio Summary</h2>
+        <div className="overview-metrics">
+          {data?.summary.map(([label, value, detail, color]) => <article key={label}>
+            <div>{label}<strong style={{ color }}>{value ?? '—'}</strong></div>
+            {detail && <p>{detail}</p>}
+          </article>)}
         </div>
       </section>
-      <footer className="portfolio-page-footnote">
-        <span>Project metrics and record-level workload are counted separately.</span>
-        <span>Data scope follows the authorized workspace.</span>
-      </footer>
+      <section className="brand-distribution">
+        <h2>Project Distribution by Brand</h2>
+        {data && <BrandMap rows={data.distribution} />}
+      </section>
     </div>
-  )
+    <section>
+      <h2>Workflow Overview</h2>
+      <div className="overview-workflows">
+        {data?.workflow.map(([label, detail, progress, completed]) => <article key={label}>
+          <h3>{label}</h3>
+          <p>{detail}</p>
+          <div>In Progress<span>{progress ?? '—'}</span></div>
+          <div>Completed<span>{completed ?? '—'}</span></div>
+        </article>)}
+      </div>
+    </section>
+  </div>
 }

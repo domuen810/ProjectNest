@@ -1,3 +1,4 @@
+import { observeColumns } from './WorkspaceTable'
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'node:fs'
 import { createEvent, fireEvent, waitFor, within } from '@testing-library/react'
@@ -7,9 +8,9 @@ function documentFor(screen: string) {
   const frame = document.createElement('iframe')
   document.body.appendChild(frame)
   const page = frame.contentDocument!
-  const html = readFileSync(`public/stitch/screens/${screen}.html`, 'utf8')
+  const html = readFileSync(`test/fixtures/stitch/screens/${screen}.html`, 'utf8')
   page.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML
-  new Function('document', 'MutationObserver', readFileSync('public/stitch/workspace-list.js', 'utf8'))(page, MutationObserver)
+  new Function('document', 'MutationObserver', readFileSync('test/fixtures/stitch/workspace-list.js', 'utf8'))(page, MutationObserver)
   for (const dialog of page.querySelectorAll('dialog')) {
     dialog.showModal = () => { dialog.open = true }
     dialog.close = () => { dialog.open = false }
@@ -30,7 +31,7 @@ describe('Project Stitch workflow', () => {
       if (path === failedPath) return response({}, 503)
       return response(data[path] ?? (path === '/api/surveys' ? { workOrders: [] } : []))
     }
-    new Function('document', 'fetch', readFileSync('public/stitch/portfolio-overview.js', 'utf8'))(page, fetch)
+    new Function('document', 'fetch', readFileSync('test/fixtures/stitch/portfolio-overview.js', 'utf8'))(page, fetch)
     await waitFor(() => expect(page.getElementById('overview-update')?.textContent).not.toBe('Loading…'))
     return page
   }
@@ -56,7 +57,7 @@ describe('Project Stitch workflow', () => {
       const frame = page.defaultView!
       const replaceState = vi.fn()
       const context = { location: url, top: { location: url, history: { replaceState } }, addEventListener: frame.addEventListener.bind(frame) }
-      const script = readFileSync('public/stitch/projects-register.js', 'utf8')
+      const script = readFileSync('test/fixtures/stitch/projects-register.js', 'utf8')
       new Function('document', 'window', 'fetch', script)(page, context, async () => response(projects))
       await waitFor(() => expect(page.getElementById('projects-heading-count')?.textContent).toBe(String(expected)))
       expect(page.getElementById('projects-heading')?.textContent).toBe('Projects')
@@ -182,8 +183,8 @@ describe('Project Stitch workflow', () => {
       ])
       throw new Error(path)
     }
-    new Function('document', 'fetch', readFileSync('public/stitch/directory.js', 'utf8') +
-      readFileSync('public/stitch/stores-register.js', 'utf8'))(page, fetch)
+    new Function('document', 'fetch', readFileSync('test/fixtures/stitch/directory.js', 'utf8') +
+      readFileSync('test/fixtures/stitch/stores-register.js', 'utf8'))(page, fetch)
     const rows = () => page.querySelectorAll('#stores-body > [data-store-row]')
     const details = (index: number) => rows()[index].nextElementSibling as HTMLElement
     const disclose = (index: number) => rows()[index].querySelector<HTMLButtonElement>('.store-disclosure')!
@@ -236,7 +237,7 @@ describe('Project Stitch workflow', () => {
   it('sets stable column widths and retains full text for asynchronously rendered register rows', async () => {
     const page = documentFor('12-stores-register')
     const table = page.querySelector<HTMLTableElement>('table[data-list-columns]')!
-    const script = readFileSync('public/stitch/workspace-list.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/workspace-list.js', 'utf8')
     new Function('document', 'MutationObserver', script)(page, MutationObserver)
 
     expect(Array.from(table.querySelectorAll('col'), col => col.getAttribute('data-list-col')))
@@ -273,9 +274,7 @@ describe('Project Stitch workflow', () => {
       measureText: (value: string) => ({ width: value.length * 7 }),
     } as CanvasRenderingContext2D)
     for (const cell of table.tHead!.rows[0].cells) cell.style.paddingInline = '8px'
-    const script = readFileSync('public/stitch/workspace-list.js', 'utf8')
-    new Function('document', 'MutationObserver', script)(page, MutationObserver)
-    const stop = view.ProjectNestList!.observeColumns(table)
+    const stop = observeColumns(table)
     const colWidth = (kind: string) => parseFloat(table.querySelector<HTMLElement>(`col[data-list-col="${kind}"]`)!.style.width)
 
     expect(colWidth('date')).toBeGreaterThanOrEqual('PLANNED DATE'.length * 7 + 16)
@@ -304,7 +303,7 @@ describe('Project Stitch workflow', () => {
       { ...common, id: 'p1', projectNumber: 'P1', responsibleDesignerId: 'd1', responsibleDesignerName: 'Lee Chen', productionStatus: 'Completed' },
       { ...common, id: 'p2', projectNumber: 'P2', responsibleDesignerId: null, responsibleDesignerName: null, productionStatus: null },
     ]))
-    const script = readFileSync('public/stitch/projects-register.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, fetch)
     const names = () => Array.from(page.querySelectorAll('#projects-body td:nth-child(7)'), cell => cell.textContent)
     await waitFor(() => expect(names()).toEqual(['Lee Chen', 'Unassigned']))
@@ -352,7 +351,7 @@ describe('Project Stitch workflow', () => {
       createdAt: '2026-01-01T00:00:00Z',
     }))
     const fetch = vi.fn(async () => response(projects))
-    const script = readFileSync('public/stitch/projects-register.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, fetch)
     await waitFor(() => expect(page.getElementById('projects-count')?.textContent).toBe('Showing 25 of 52'))
     const nav = within(page.querySelector('nav[aria-label="Pagination"]')!)
@@ -388,7 +387,7 @@ describe('Project Stitch workflow', () => {
 
   it('shows an empty state for an empty project register', async () => {
     const page = documentFor('03-projects-register')
-    const script = readFileSync('public/stitch/projects-register.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, async () => response([]))
     await waitFor(() => expect(page.getElementById('projects-status')?.textContent).toBe('No projects recorded.'))
     expect(page.getElementById('projects-count')?.textContent).toBe('Showing 0 of 0')
@@ -396,7 +395,7 @@ describe('Project Stitch workflow', () => {
 
   it('reports an API failure without showing sample records or pagination', async () => {
     const page = documentFor('03-projects-register')
-    const script = readFileSync('public/stitch/projects-register.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/projects-register.js', 'utf8')
     new Function('document', 'fetch', script)(page, async () => response({}, 503))
     await waitFor(() => expect(page.getElementById('projects-status')?.textContent).toContain('503'))
     expect(page.querySelectorAll('#projects-body tr')).toHaveLength(0)
@@ -432,7 +431,7 @@ describe('Project Stitch workflow', () => {
       }
       throw new Error(`Unexpected request: ${path}`)
     })
-    const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/project-create.js', 'utf8')
     new Function('document', 'fetch', 'window', 'Option', script)(page, fetch, { top: { location: { assign } } }, Option)
     await waitFor(() => expect(page.querySelectorAll('#brand-select option')).toHaveLength(2))
     const counterFields = ['existing-counter-relation-field', 'existing-counter-removal-field']
@@ -522,8 +521,8 @@ describe('Project Stitch workflow', () => {
 
   it('uses the red error color for required markers on all Stitch screens', () => {
     let markerCount = 0
-    for (const screen of readdirSync('public/stitch/screens').filter((name) => name.endsWith('.html'))) {
-      const html = readFileSync(`public/stitch/screens/${screen}`, 'utf8')
+    for (const screen of readdirSync('test/fixtures/stitch/screens').filter((name) => name.endsWith('.html'))) {
+      const html = readFileSync(`test/fixtures/stitch/screens/${screen}`, 'utf8')
       const page = new DOMParser().parseFromString(html, 'text/html')
       for (const marker of page.querySelectorAll('span')) {
         if (marker.textContent?.trim() !== '*') continue
@@ -536,7 +535,7 @@ describe('Project Stitch workflow', () => {
 
   it('only shows dependent fields while their conditions are satisfied', async () => {
     const page = documentFor('04-create-project')
-    const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/project-create.js', 'utf8')
     const references: Record<string, unknown> = {
       '/api/project-reference/brands': [{ id: 'b1', name: 'Brand', code: 'AF' }],
       '/api/project-reference/malls': [{ id: 'm1', name: 'Mall', code: 'ODC' }],
@@ -586,7 +585,7 @@ describe('Project Stitch workflow', () => {
       if (path === '/api/stores' && _options?.method === 'POST') return response({ errors: { shopNumber: ['Duplicate Store.'] } }, 400)
       return response([])
     })
-    const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/project-create.js', 'utf8')
     new Function('document', 'fetch', 'window', 'Option', script)(
       page, fetch, { top: { location: { assign: vi.fn() } } }, Option,
     )
@@ -604,7 +603,7 @@ describe('Project Stitch workflow', () => {
   it('explains when no eligible Designer is available', async () => {
     const page = documentFor('04-create-project')
     const fetch = vi.fn(async () => response([]))
-    const script = readFileSync('public/stitch/project-create.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/project-create.js', 'utf8')
     new Function('document', 'fetch', 'window', 'Option', script)(
       page, fetch, { top: { location: { assign: vi.fn() } } }, Option,
     )
@@ -629,7 +628,7 @@ describe('Project Stitch workflow', () => {
       if (path === '/api/projects/p1/timeline') return response({}, 403)
       throw new Error(`Unexpected request: ${path}`)
     })
-    const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/directory.js', 'utf8') + readFileSync('test/fixtures/stitch/project-overview.js', 'utf8')
     new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
     await waitFor(() => expect(page.getElementById('activity-status')?.textContent).toContain('Unable to load operational activity'))
     expect(JSON.parse(page.getElementById('project-overview-header')!.dataset.project!)).toMatchObject({ projectNumber: 'S-001', brandNameSnapshot: 'Real Brand', mallNameSnapshot: 'Real Mall' })
@@ -658,7 +657,7 @@ describe('Project Stitch workflow', () => {
       })
       throw new Error(`Unexpected request: ${path}`)
     })
-    const script = readFileSync('public/stitch/directory.js', 'utf8') + readFileSync('public/stitch/project-overview.js', 'utf8')
+    const script = readFileSync('test/fixtures/stitch/directory.js', 'utf8') + readFileSync('test/fixtures/stitch/project-overview.js', 'utf8')
     new Function('document', 'fetch', 'window', script)(page, fetch, { location: { search: '?projectId=p1' }, addEventListener() {} })
     await waitFor(() => expect(page.getElementById('project-timeline')?.textContent).toContain('SV008-S-001 · Follow Up Survey'))
     expect(page.getElementById('project-key-facts')?.textContent).toContain('Real Designer')
