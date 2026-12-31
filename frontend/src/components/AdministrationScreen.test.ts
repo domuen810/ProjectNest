@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const html = readFileSync('public/stitch/screens/16-administration.html', 'utf8')
+const html = readFileSync('test/fixtures/stitch/screens/16-administration.html', 'utf8')
 
 function setup() {
   const frame = document.createElement('iframe')
@@ -52,7 +52,7 @@ function setup() {
   const prototype = Object.getPrototypeOf(frameDocument.createElement('dialog'))
   prototype.showModal = function () { this.open = true }
   prototype.close = function () { this.open = false; this.onclose?.() }
-  const scripts = ['workspace-list.js', 'directory.js'].map(file => readFileSync(`public/stitch/${file}`, 'utf8')).join('\n')
+  const scripts = ['workspace-list.js', 'directory.js'].map(file => readFileSync(`test/fixtures/stitch/${file}`, 'utf8')).join('\n')
   new Function('document', 'fetch', 'FormData', scripts + script)(
     frameDocument, fetch, FormData,
   )

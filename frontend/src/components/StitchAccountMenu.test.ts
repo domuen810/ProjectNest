@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const script = readFileSync('public/stitch/preview-notice.js', 'utf8')
+const script = readFileSync('test/fixtures/stitch/preview-notice.js', 'utf8')
 
 function setup(response: Promise<{ ok: boolean; status: number }>) {
   const frame = window.document.createElement('iframe')
@@ -22,9 +22,9 @@ describe('Stitch account menu', () => {
   afterEach(() => window.document.body.replaceChildren())
 
   it('is available on each Stitch workspace screen', () => {
-    const screens = readdirSync('public/stitch/screens').filter((name) => name.endsWith('.html'))
+    const screens = readdirSync('test/fixtures/stitch/screens').filter((name) => name.endsWith('.html'))
     for (const screen of screens) {
-      const html = readFileSync(`public/stitch/screens/${screen}`, 'utf8')
+      const html = readFileSync(`test/fixtures/stitch/screens/${screen}`, 'utf8')
       const document = new DOMParser().parseFromString(html, 'text/html')
       expect(document.querySelector('header [data-workspace-account]'), screen).not.toBeNull()
       expect(document.querySelector('header img[src^="data:image"], header button[aria-label="Notifications"], header button[aria-label="Help"]'), screen).toBeNull()

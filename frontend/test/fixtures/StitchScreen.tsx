@@ -1,22 +1,14 @@
-import DrawingRegister from '../features/drawings/DrawingRegister'
-import { ProjectDrawingsPage } from '../features/drawings/DrawingPages'
-import ProjectTabs, { projectLinks } from './ProjectTabs'
+export { default as DrawingsPreview } from '../../src/components/DrawingsPreview'
+import ProjectTabs, { projectLinks } from '../../src/components/ProjectTabs'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
-import type { SurveyWorkspace } from '../types'
-import SurveyEditor from '../features/surveys/SurveyEditor'
-import SurveyPreview from '../features/surveys/SurveyPreview'
-import { surveyPreviewUrl } from '../features/surveys/surveyTypes'
-import { bindSurveyRegister } from '../features/surveys/surveyRegister'
-import { bindPopupDismissal } from '../lib/popupDismissal'
-import { RECORD_COUNTS_CHANGED_EVENT } from '../lib/api'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { bindPopupDismissal } from '../../src/lib/popupDismissal'
+import { RECORD_COUNTS_CHANGED_EVENT } from '../../src/lib/api'
+import { useLocation, useParams } from 'react-router-dom'
 
 function PreviewFrame({ src, title }: { src: string; title: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'slow' | 'error'>('loading')
-  const navigate = useNavigate()
-  const { pathname, search, state } = useLocation()
-  const [register, setRegister] = useState<HTMLElement | null>(null)
+  const { state } = useLocation()
   const [overviewData, setOverviewData] = useState<{ id: string; projectNumber: string; brandNameSnapshot: string; mallNameSnapshot: string; status: number }>()
   const [sections, setSections] = useState<HTMLElement | null>(null)
   const url = new URL(src, window.location.origin)
@@ -24,10 +16,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   const overview = url.pathname.endsWith('/05-project-overview.html')
   const portfolio = url.pathname.endsWith('/02-company-portfolio-overview.html')
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const [preview, setPreview] = useState<HTMLElement | null>(null)
-  const [creation, setCreation] = useState<{
-    mount: HTMLElement; workspace: SurveyWorkspace; projectId: string
-  } | null>(null)
   const loadId = useRef(0)
   const cleanupPopups = useRef<() => void>(undefined)
   const showAnyway = useRef(false)
@@ -71,7 +59,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
         doc.head.append(stylesheet)
       }
     }
-    setRegister(doc?.getElementById('drawing-register') ?? null)
     const tabs = doc?.getElementById('project-sections')
     if (doc && tabs && projectId) {
       const header = doc.getElementById('project-overview-header')
@@ -93,12 +80,6 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
         link.target = '_top'
       })
     }
-    const mount = doc?.getElementById('survey-editor')
-    if (doc && mount) {
-      void bindSurveyRegister(doc, projectId,
-        (workspace, projectId) => setCreation({ mount, workspace, projectId }))
-    }
-    setPreview(doc?.getElementById('survey-preview') ?? null)
     if (showAnyway.current) return
     const fonts = doc?.fonts
     const currentLoad = ++loadId.current
@@ -126,17 +107,10 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
           </div>
         </div>
       )}
-      {register && createPortal(<DrawingRegister />, register)}
       {sections && projectId && createPortal(
         <ProjectTabs project={overview && overviewData?.id === projectId ? overviewData : undefined} projectId={projectId} active={overview ? 'Overview' : 'Surveys'} />,
         sections,
       )}
-      {creation && createPortal(
-        <SurveyEditor workspace={creation.workspace} target={{ mode: 'create', projectId: creation.projectId }}
-          onClose={() => setCreation(null)} onSaved={record => navigate(surveyPreviewUrl(record.workOrder.id))} />,
-        creation.mount,
-      )}
-      {preview && createPortal(<SurveyPreview key={pathname + search} />, preview)}
       <iframe
         ref={frameRef}
         aria-hidden={status !== 'ready'}
@@ -152,22 +126,11 @@ function PreviewFrame({ src, title }: { src: string; title: string }) {
   )
 }
 
-export function DrawingsPreview() {
-  const params = new URLSearchParams(useLocation().search)
-  const projectId = params.get('projectId')
-  return projectId
-    ? <ProjectDrawingsPage projectId={projectId} />
-    : <StitchScreen screen="08a-drawings-register" title="08a — Global Drawings Register" />
-}
-
 export default function StitchScreen({ screen, title }: { screen: string; title: string }) {
   const { search, hash } = useLocation()
   const { projectId } = useParams()
   const params = new URLSearchParams(search)
   const query = new URLSearchParams()
-  const surveyRegister = screen === '06-surveys-register'
-  const selectedProject = params.get('projectId')
-  if (surveyRegister && selectedProject) query.set('projectId', selectedProject)
   const brand = params.get('brand')
   if (screen === '03-projects-register' && brand) query.set('brand', brand)
   const editing = screen === '04-create-project' && params.has('edit')

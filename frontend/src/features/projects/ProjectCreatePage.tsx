@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   createStore,
-  createProject,
+  createProject, fetchProject,
   fetchProjectBrands,
   fetchProjectMalls,
   fetchStores,
@@ -105,8 +105,55 @@ function Field({
   )
 }
 
+type SavedContact = { name: string; position?: string; phone?: string; email?: string }
+
+function SavedContacts({ owner, id, choose }: {
+  owner: 'brand' | 'mall'
+  id: string
+  choose: (contact: SavedContact) => void
+}) {
+  const [contacts, setContacts] = useState<SavedContact[]>()
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function load() {
+    setError('')
+    setLoading(true)
+    try {
+      const response = await fetch('/api/project-reference/contacts?' + owner + 'Id=' + encodeURIComponent(id))
+      if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+      setContacts(await response.json())
+    } catch (reason) {
+      setError(getErrorMessage(reason))
+    } finally {
+      setLoading(false)
+    }
+  }
+  return <div className="field">
+    <button className="button button-secondary" type="button" disabled={!id || loading}
+      aria-expanded={!!contacts} onClick={() => contacts ? setContacts(undefined) : void load()}>
+      {owner === 'brand' ? 'Brand' : 'Mall'} · Saved Contacts
+    </button>
+    {error && <span role="alert">{error}</span>}
+    {contacts?.length === 0 && <small>No active Saved Contacts. Enter contact details manually.</small>}
+    {contacts?.map((contact, index) => <button key={index} className="button button-secondary" type="button"
+      onClick={() => { choose(contact); setContacts(undefined) }}>
+      {[contact.name, contact.position, contact.phone].filter(Boolean).join(' — ')}
+    </button>)}
+  </div>
+}
+
 export default function ProjectCreatePage() {
+  const [params] = useSearchParams()
+  const editId = params.get('edit')
+  return <ProjectFormPage key={editId ?? "create"} editId={editId} />
+}
+
+function ProjectFormPage({ editId }: { editId: string | null }) {
   const navigate = useNavigate()
+  const [original, setOriginal] = useState<Awaited<ReturnType<typeof fetchProject>>>()
+  const [areaReason, setAreaReason] = useState('')
+  const [designers, setDesigners] = useState<{ id: string; name: string }[]>([])
   const [form, setForm] = useState(initialForm)
   const [stores, setStores] = useState<Store[] | null>(null)
   const [brands, setBrands] = useState<ProjectBrandOption[]>([])
@@ -126,12 +173,31 @@ export default function ProjectCreatePage() {
 
     async function loadStores() {
       try {
-        const [storeOptions, brandOptions, mallOptions] = await Promise.all([
+        const [storeOptions, brandOptions, mallOptions, project, designerOptions] = await Promise.all([
           fetchStores(controller.signal),
           fetchProjectBrands(controller.signal),
           fetchProjectMalls(controller.signal),
+          editId ? fetchProject(encodeURIComponent(editId), controller.signal) : null,
+          fetch('/api/project-reference/designers', { signal: controller.signal }).then(async response => {
+            if (!response.ok) throw new Error((await getApiErrorMessages(response)).join(' '))
+            return response.json()
+          }),
         ])
+        if (controller.signal.aborted) return
+        if (project) {
+          const store = storeOptions.find(item => item.id === project.storeId)
+          const values = { ...initialForm }
+          for (const key of Object.keys(values) as (keyof ProjectForm)[]) {
+            values[key] = String(Reflect.get(project, key) ?? '')
+          }
+          values.brandId = store?.brandId ?? ''
+          values.mallId = store?.mallId ?? ''
+          values.openingDate = project.openingDate.slice(0, 10)
+          setForm(values)
+          setOriginal(project)
+        }
         setStores(storeOptions)
+        setDesigners(designerOptions)
         setBrands(brandOptions)
         setMalls(mallOptions)
         setStoresError(null)
@@ -148,15 +214,23 @@ export default function ProjectCreatePage() {
 
     void loadStores()
     return () => controller.abort()
-  }, [])
+  }, [editId])
 
   function update<K extends keyof ProjectForm>(field: K, value: ProjectForm[K]) {
-    setForm((current) => ({ ...current, [field]: value }))
+    setForm(current => {
+      const next = { ...current, [field]: value }
+      if (field === 'brandPaymentPercentage' || field === 'mallPaymentPercentage') {
+        const other = field === 'brandPaymentPercentage' ? 'mallPaymentPercentage' : 'brandPaymentPercentage'
+        const share = Number(value)
+        next[other] = value !== '' && share >= 0 && share <= 100 ? String(Number((100 - share).toFixed(12))) : ''
+      }
+      return next
+    })
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || (editId && original?.id !== editId)) return
 
     setIsSubmitting(true)
     setErrors([])
@@ -265,15 +339,20 @@ export default function ProjectCreatePage() {
     }
 
     try {
-      const response = await createProject(request)
+      const response = editId ? await fetch('/api/projects/' + encodeURIComponent(editId), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...request, updatedAt: original?.updatedAt, measuredAreaChangeReason: optionalText(areaReason) }),
+      }) : await createProject(request)
       if (!response.ok) {
         setErrors(await getApiErrorMessages(response))
         return
       }
 
-      navigate('/projects', {
+      const created = editId || response.status === 204 ? null : await response.json()
+      navigate(created?.id ? '/projects/' + created.id : '/projects', {
         replace: true,
-        state: { notice: 'Project created successfully.' },
+        state: { notice: editId ? 'Project updated.' : 'Project created successfully.' },
       })
     } catch (error: unknown) {
       setErrors([getErrorMessage(error)])
@@ -340,7 +419,7 @@ export default function ProjectCreatePage() {
       <header className="page-heading">
         <div>
           <p className="eyebrow">Projects / Create</p>
-          <h1>Create Project</h1>
+          <h1>{editId ? 'Edit Project' : 'Create Project'}</h1>
         </div>
         <Link className="button button-secondary" to="/projects">
           Cancel
@@ -661,12 +740,27 @@ export default function ProjectCreatePage() {
             <Field label="Measured area (㎡)">
               <input name="measuredArea" type="number" step="any" value={form.measuredArea} onChange={(event) => update('measuredArea', event.target.value)} />
             </Field>
-            <Field label="Responsible Designer user ID">
-              <input name="responsibleDesignerId" value={form.responsibleDesignerId} onChange={(event) => update('responsibleDesignerId', event.target.value)} />
+            {editId && form.measuredArea !== String(original?.measuredArea ?? '') &&
+              <Field label="Measured area change reason">
+                <input required value={areaReason} onChange={event => setAreaReason(event.target.value)} />
+              </Field>}
+            <Field label="Responsible Designer">
+              <select name="responsibleDesignerId" value={form.responsibleDesignerId}
+                disabled={!designers.length} onChange={event => update('responsibleDesignerId', event.target.value)}>
+                <option disabled={!!original?.responsibleDesignerId} value="">Select Designer</option>
+                {original?.responsibleDesignerId && !designers.some(d => d.id === original.responsibleDesignerId) &&
+                  <option value={original.responsibleDesignerId}>Current designer (inactive or unavailable)</option>}
+                {designers.map(designer => <option key={designer.id} value={designer.id}>{designer.name}</option>)}
+              </select>
+              {!designers.length && !isLoadingStores && <small>No active users with the Designer job position are available.</small>}
             </Field>
             <Field label="Initial requirements">
               <textarea name="initialRequirements" value={form.initialRequirements} onChange={(event) => update('initialRequirements', event.target.value)} />
             </Field>
+            <SavedContacts key={"brand-" + form.brandId} owner="brand" id={form.brandId} choose={contact => setForm(previous => ({
+              ...previous, brandContactName: contact.name, brandContactPosition: contact.position ?? '',
+              brandContactPhone: contact.phone ?? '', brandContactEmail: contact.email ?? '',
+            }))} />
             <Field label="Brand contact name">
               <input name="brandContactName" value={form.brandContactName} onChange={(event) => update('brandContactName', event.target.value)} />
             </Field>
@@ -679,6 +773,10 @@ export default function ProjectCreatePage() {
             <Field label="Brand contact email">
               <input name="brandContactEmail" value={form.brandContactEmail} onChange={(event) => update('brandContactEmail', event.target.value)} />
             </Field>
+            <SavedContacts key={"mall-" + form.mallId} owner="mall" id={form.mallId} choose={contact => setForm(previous => ({
+              ...previous, mallContactName: contact.name, mallContactPosition: contact.position ?? '',
+              mallContactPhone: contact.phone ?? '', mallContactEmail: contact.email ?? '',
+            }))} />
             <Field label="Mall contact name">
               <input name="mallContactName" value={form.mallContactName} onChange={(event) => update('mallContactName', event.target.value)} />
             </Field>
@@ -696,7 +794,7 @@ export default function ProjectCreatePage() {
 
         {errors.length > 0 && (
           <div className="alert alert-error" role="alert">
-            <strong>Project could not be created</strong>
+            <strong>{editId ? 'Project could not be updated' : 'Project could not be created'}</strong>
             <ul>{errors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}</ul>
           </div>
         )}
@@ -705,7 +803,7 @@ export default function ProjectCreatePage() {
           <div className="button-row">
             <Link className="button button-secondary" to="/projects">Cancel</Link>
             <button className="button button-primary" type="submit" disabled={isSubmitting || isLoadingStores || stores === null || stores.length === 0}>
-              {isSubmitting ? 'Creating project…' : 'Create project'}
+              {isSubmitting ? 'Saving…' : editId ? 'Save changes' : 'Create project'}
             </button>
           </div>
         </div>

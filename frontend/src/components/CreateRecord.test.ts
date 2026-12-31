@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-const read = (path: string) => readFileSync('public/stitch/' + path, 'utf8')
+const read = (path: string) => readFileSync('test/fixtures/stitch/' + path, 'utf8')
 
 function mount(screen: string, responses: Record<string, unknown>, listing = false) {
   const frame = document.createElement('iframe')

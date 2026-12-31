@@ -1,9 +1,8 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DrawingsPreview } from './StitchScreen'
+import DrawingsPreview from './DrawingsPreview'
 import { CreateDrawingRevisionPage } from '../features/drawings/DrawingPages'
 
 vi.mock('../features/identity/IdentityContext', () => ({
@@ -38,8 +37,7 @@ async function openDrawingList() {
       <Route path="/drawings/new" element={<CreateDrawingRevisionPage />} />
     </Routes>
   </MemoryRouter>)
-  const doc = loadFrame('08a-drawings-register', '08a — Global Drawings Register')
-  const list = within(doc.body)
+  const list = within(document.body)
   await list.findByText('Showing 25 of 26')
   expect(request.mock.calls[0]).toContain('/api/projects/register')
   return list
@@ -55,6 +53,7 @@ it('shows 25 projects per page and resets pagination when searching or filtering
   fireEvent.click(next)
   expect(list.getByText('Showing 1 of 26')).toBeTruthy()
   fireEvent.change(list.getByRole('searchbox'), { target: { value: 'plaza 66' } })
+  fireEvent.click(list.getByRole('button', { name: 'Filters' }))
   fireEvent.change(list.getByRole('combobox', { name: 'Designer' }), { target: { value: 'Noah Lee' } })
   expect(list.getByRole('link', { name: 'KIE-P66-2026-001' })).toBeTruthy()
   fireEvent.change(list.getByRole('combobox', { name: 'Drawing Stage' }), { target: { value: 'No revisions' } })
@@ -202,16 +201,3 @@ it('shows the current initial design as pending while retaining the previous app
   expect((await screen.findByText('Approved')).classList.contains('workflow-badge--success')).toBe(true)
   expect(screen.queryByRole('button', { name: 'Approve Design' })).toBeNull()
 })
-
-function loadFrame(name: string, title = 'Drawing preview') {
-  const frame = screen.getByTitle(title) as HTMLIFrameElement
-  const doc = frame.contentDocument!
-  const html = readFileSync(`public/stitch/screens/${name}.html`, 'utf8')
-  doc.open()
-  const main = html.indexOf('<main')
-  doc.write(html.slice(html.indexOf('<body'), html.indexOf('<script', main)) + '</body>')
-  doc.close()
-  Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() } })
-  fireEvent.load(frame)
-  return doc
-}

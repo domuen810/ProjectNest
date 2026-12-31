@@ -811,6 +811,10 @@ export async function fetchSystemRoles(
   return identityRequest('/identity/roles', { signal })
 }
 
+export function fetchMilestonePermissions(signal?: AbortSignal): Promise<{ code: string; name: string }[]> {
+  return identityRequest('/identity/milestone-permissions', { signal })
+}
+
 export async function fetchJobPositions(
   signal?: AbortSignal,
 ): Promise<JobPosition[]> {
